@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>單字拼圖</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+TC:wght@400;500;600&display=swap">
+<style>
+/* 固定一套配色：深酒紅、象牙白、灰玫瑰、香檳 */
+:root{color-scheme:light;--bg:#35101b;--deep:#280a13;--ivory:#fbf7f3;--text:#2c171d;--wine:#6b1a30;--rose:#c9aca6;--champ:#ead9c0;--ok:#2f5d4a;--red:#a3182f;
+--d:"Cormorant Garamond","Noto Serif TC","Songti TC",serif;--b:"EB Garamond","Noto Serif TC","Songti TC",serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ivory);font:400 17px/1.65 var(--b);font-variant-numeric:lining-nums;overflow-x:clip}
+h1,h2{font-family:var(--d);font-weight:600;margin:0}
+main{max-width:1240px;margin:auto;padding:28px max(16px,3vw) 44px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 28px;margin-bottom:20px}
+h1{font-size:clamp(34px,5vw,50px);line-height:1.1;overflow-wrap:anywhere}
+#stat{margin:0 0 0 auto;font-size:18px}#stat b{font:600 27px var(--d);font-variant-numeric:lining-nums;color:var(--champ)}
+.play{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:28px;align-items:stretch}
+#board{display:block;width:100%;height:auto;background:var(--deep);touch-action:manipulation;box-shadow:0 0 0 1px var(--champ),0 24px 50px #0006}
+.p{cursor:pointer;outline:none}
+.p path{stroke:#8f6c69;stroke-width:2;stroke-linejoin:round}
+.p text{font:500 46px var(--d);fill:#4a2029;font-variant-numeric:lining-nums;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.p:hover path{fill:#eadad3}.p:focus-visible path,.p.on path{fill:var(--wine);stroke:var(--champ);stroke-width:5}.p:focus-visible text,.p.on text{fill:var(--ivory)}
+.p.off{pointer-events:none;transform-box:fill-box;transform-origin:center;animation:off .8s cubic-bezier(.4,0,.6,1) forwards}
+.p.no{animation:no .35s}
+@keyframes off{to{transform:translateY(-30px) scale(1.06);opacity:0}}
+@keyframes no{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+aside,#nf,#words li{background:var(--ivory);color:var(--text)}
+aside{padding:30px 28px;display:flex;flex-direction:column;gap:16px}
+h1,h2{font-variant-numeric:lining-nums}aside h2{font-size:28px;line-height:1.2}aside p{margin:0}
+#q{display:flex;flex-direction:column;gap:18px}#qh{color:var(--wine)}
+#sent{font-size:22px;line-height:1.5}
+#sent u{text-decoration:none;display:inline-block;min-width:4em;border-bottom:1px solid var(--wine);text-align:center;line-height:1.25;color:var(--wine);font-style:italic}
+#opts{display:grid;gap:10px}
+button,select,.file{min-height:46px;font:500 17px var(--b);color:inherit;background:transparent;border:1px solid currentColor;border-radius:2px;padding:8px 18px;cursor:pointer;transition:background .2s,color .2s;font-variant-numeric:lining-nums}
+option{background:var(--ivory);color:var(--text)}option:disabled{color:#8b7a7c}
+#opts button{text-align:left;font-size:19px;border-color:#b79f9b;overflow-wrap:anywhere}
+#opts button:disabled{cursor:default;color:#6d5a5d}#opts button.good{background:var(--ok);color:var(--ivory);border-color:var(--ok)}#opts button.bad{color:var(--red);border-color:var(--red);text-decoration:line-through}
+#opts button:hover:enabled{background:#f1e6e0;border-color:var(--wine)}
+:is(button,select,input):focus-visible,.file:focus-within{outline:2px solid var(--champ);outline-offset:3px}
+:is(aside,#nf,#words) :is(button,input):focus-visible{outline-color:var(--wine)}
+.main,.go{background:var(--champ);color:var(--text);border-color:var(--champ)}.main:hover,.go:hover{background:var(--ivory)}
+:is(aside,#nf) .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}:is(aside,#nf) .main:hover{background:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+#verdict{font:600 24px/1.3 var(--d)}#verdict.y{color:var(--ok)}#verdict.n{color:var(--red)}
+#friends{margin-top:52px;text-align:center}#friends h2{font-size:34px}#fc{margin:4px 0 24px;color:var(--champ)}
+#fl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px 16px}
+#fl button{display:grid;justify-items:center;gap:10px;width:100%;border:0;padding:4px;font-size:17px;line-height:1.3;align-content:start}#fl button:disabled{cursor:default;color:var(--rose)}
+#fl i{display:grid;place-items:center;width:min(100%,128px);aspect-ratio:1;border-radius:50%;border:1px solid #c9aca680;background-color:var(--deep);font:italic 500 48px var(--d);color:var(--rose);transition:box-shadow .2s}
+#fl .met i{border-color:var(--champ)}#fl .now i{box-shadow:0 0 0 4px var(--bg),0 0 0 5px var(--champ)}#fl button:hover:enabled i{box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--champ)}
+#fl .new i{animation:new 1s ease-out}@keyframes new{from{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}}
+#wrong{margin-top:44px}#wrong h2{margin:0 0 6px;font-size:32px}
+#wl{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));column-gap:36px}
+#wl li{padding:16px 0;border-top:1px solid #ead9c066}#wl b{font:600 25px var(--d);color:var(--champ)}#wl p{margin:2px 0 0}
+footer{margin-top:40px;font-size:15px;color:var(--rose)}
+.in{max-width:1240px;margin:auto;padding:36px max(16px,3vw)}
+.top .in{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between}
+#bank:not(.first) .top{background:var(--deep)}
+.top h1{font-size:clamp(44px,7vw,68px)}.top p{margin:8px 0 0;text-wrap:balance;font-size:18px;color:var(--champ)}
+.go{font-size:20px;min-height:56px;padding:10px 40px}
+#words{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:14px}
+#words li{padding:18px 22px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;gap:2px 12px}
+#words b{font:600 28px/1.2 var(--d);color:var(--wine)}#words p{margin:0;grid-column:1/-1}#words .en{font-style:italic}
+#words button{grid-column:2;grid-row:1;font-size:15px;padding:4px 14px;min-height:44px;border-color:#b79f9b}
+#bank.first .top{min-height:100vh;min-height:100dvh;display:grid;align-items:center}
+.first .top .in{display:grid;justify-content:center;justify-items:center;text-align:center;gap:32px;width:100%}.first h1{font-size:clamp(64px,13vw,116px)}
+#art{display:none}.first #art{display:block;width:min(100%,500px)}#art path{stroke:#8f6c69;stroke-width:2}#art text{font:italic 500 84px var(--d);text-anchor:middle;dominant-baseline:central;fill:var(--wine)}
+#who{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:16px}
+#nf{display:grid;gap:18px;width:min(100%,500px);padding:48px clamp(24px,6vw,44px)}#nf h1{font-size:40px}
+#nf input{font:500 22px var(--b);min-height:54px;padding:8px 2px;border:0;border-bottom:1px solid var(--wine);border-radius:0;background:transparent;color:var(--text);width:100%}
+#ne{margin:0;color:var(--red)}#ne:empty{display:none}
+@media(min-width:861px){.tall{grid-template-columns:minmax(0,560px) minmax(300px,1fr)}aside{padding:44px 44px}}
+@media(max-width:700px){#fl{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:860px){.play,.tall{grid-template-columns:minmax(0,1fr)}#stat{margin:0}
+aside.open{position:fixed;inset:auto 0 0;z-index:5;max-height:76%;overflow:auto;padding:22px 18px 24px;box-shadow:0 0 0 100vmax #0007}
+#opts{grid-template-columns:1fr 1fr}#opts button{font-size:17px;padding:8px 12px}#sent{font-size:20px}}
+@media(prefers-reduced-motion:reduce){.p.off,.p.no,#fl .new i{animation-duration:.01s}button{transition:none}}
+</style></head><body>
+<section id="bank" lang="en"><div class="top"><div class="in"><div><h1>Word Bank</h1><p id="b-p"></p></div><svg id="art" viewBox="-20 -20 640 440" aria-hidden="true"></svg><button class="go" id="b-go" type="button"></button></div></div>
+<div class="in" id="b-list" hidden><ul id="words"></ul></div></section>
+<section id="who" lang="en" hidden><form id="nf" novalidate><h1 id="nh"><label for="name">What is your name?</label></h1><input id="name" maxlength="20" autocomplete="nickname"><p id="ne" role="alert"></p><button class="main" type="submit">Start the game</button><button id="n-back" type="button">Back</button></form></section>
+<main id="game" lang="en" hidden>
+<header><h1 id="gt">Word Puzzle</h1><p id="stat" aria-live="polite"></p><button id="g-bank" type="button">Word bank</button></header>
+<div class="play tall">
+<svg id="board" viewBox="0 0 960 1200" role="group" aria-label="Puzzle board"><g id="pic"></g><g id="pcs"></g></svg>
+<aside id="panel">
+<div id="idle"><h2 id="it"></h2><p id="ip" style="margin-top:8px"></p><div class="row" id="ib" style="margin-top:14px"></div></div>
+<div id="q" hidden>
+<h2 id="qh" tabindex="-1" style="outline:none"></h2><p id="sent" lang="en"></p><div id="opts" lang="en"></div>
+<div id="fb" hidden><p id="verdict" role="status"></p><p id="mean"></p>
+<div class="row" style="margin-top:12px"><button class="main" id="next" type="button"></button><button id="say" type="button">Listen</button></div></div></div>
+</aside></div>
+<section id="friends"><h2>Animal companions</h2><p id="fc"></p><ul id="fl"></ul></section>
+<p id="msg" role="status" style="margin:16px 0 0;text-align:center"></p>
+<section id="wrong" hidden><h2>Words to review</h2><p style="margin:0 0 12px">Answer a word correctly once and it leaves this list.</p><ul id="wl"></ul></section>
+<footer>The 50 words come from Level 6 of the CEEC high school English word list (Taiwan). The sentences, definitions and choices were written with AI; they are not past exam questions. Your name and progress are saved only in this browser.</footer>
+</main>
+<script src="questions.js"></script>
+<script>{
+const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const mix=a=>{a=[...a];for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const byWord=Object.fromEntries(QUESTIONS.map(([w,s,d,m,t,e])=>[w,{w,s,e,a:s.match(/\[(.+)\]/)[1],d:d.split('|'),m,t}]));
+const seq=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join('');
+const rnd=i=>{const x=Math.sin(i*127.1+3)*43758.5;return x-Math.floor(x)};
+/* 狀態 */
+const fresh=()=>({n:12,gone:[],pic:0,queue:[],pool:'all',open:null,ok:0,miss:0,won:false,seen:[]});
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+/* 每個名字各存一份進度 */
+const slot=n=>KEY+':'+n.toLowerCase();
+let S={v:2,g:null,wrong:[],};
+const save=()=>{try{localStorage.setItem(slot(S.name),JSON.stringify(S));localStorage.setItem(KEY+'-last',JSON.stringify(S.name))}catch{}};
+const DIM={12:[4,3],24:[6,4],48:[8,6]};
+/* 每張地圖：檔名、動物、徽章裁切（原圖 1122x1402 的左、上、邊長） */
+const MAP={p:['eagle.jpg','sea eagle',735,165,330],t:['tortoise.jpg','giant tortoise',150,580,340],c:['cat.jpg','Maine Coon cat',165,360,340],s:['serow.jpg','serow',115,295,360],d:['redpanda.jpg','red panda',700,590,330],o:['owl.jpg','eagle owl',115,480,300]};
+/* 地圖順序：破一張才解鎖下一張。S.lv = 已破到第幾張 */
+const ORDER=Object.keys(MAP),clear=()=>{const i=ORDER.indexOf(S.g.pic);if(S.g.won&&i>=0)S.lv=Math.max(S.lv||0,i+1)};
+const dim=()=>[...DIM[S.g.n]].reverse();
+/* 拼圖形狀：左右或上下相鄰的兩塊共用同一條邊 */
+const TAB=[[.25,0,.44,-.05,.4,.06],[.37,.12,.33,.14,.33,.2],[.33,.28,.41,.31,.5,.31],[.59,.31,.67,.28,.67,.2],[.67,.14,.63,.12,.6,.06],[.56,-.05,.75,0,1,0]];
+const edge=(x,y,X,Y,s)=>{if(!s)return`L${X} ${Y}`;const dx=X-x,dy=Y-y,L=Math.hypot(dx,dy),k=.75*Math.min(W/dim()[0],H/dim()[1])/L;
+return TAB.map(c=>'C'+[0,2,4].map(i=>{const t=c[i],v=c[i+1]*s*k;return(x+dx*t-dy*v).toFixed(1)+' '+(y+dy*t+dx*v).toFixed(1)}).join(' ')).join('')};
+const sign=(k,r,c)=>rnd(r*17+c*5+k*200)>.5?1:-1;
+const FILL=['#d8c2bb','#cfb5af','#dfccc4','#c9aca6'];
+function drawPic(){const im=document.createElementNS('http://www.w3.org/2000/svg','image');for(const[k,v]of Object.entries({width:W,height:H,preserveAspectRatio:'xMidYMid slice',href:MAP[S.g.pic][0]}))im.setAttribute(k,v);$('pic').replaceChildren(im)}
+function drawPieces(){const[C,R]=dim(),w=W/C,h=H/R;let o='';
+ for(let r=0;r<R;r++)for(let c=0;c<C;c++){const i=r*C+c;if(S.g.gone.includes(i))continue;const x=c*w,y=r*h,X=x+w,Y=y+h;
+ const d=`M${x} ${y}`+edge(x,y,X,y,r&&sign(0,r,c))+edge(X,y,X,Y,c<C-1&&sign(1,r,c+1))+edge(X,Y,x,Y,r<R-1&&-sign(0,r+1,c))+edge(x,Y,x,y,c&&-sign(1,r,c))+'z';
+ o+=`<g class="p" id="p${i}" data-i="${i}" role="button" tabindex="0" aria-label="Piece ${i+1}"><path d="${d}" fill="${FILL[(r*3+c*5+(r&c))%4]}"/><text x="${x+w/2}" y="${y+h/2}">${i+1}</text></g>`}
+ $('pcs').innerHTML=o}
+const btn=(t,f,m)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;if(m)b.className='main';return b};
+function stat(){const g=S.g,t=g.ok+g.miss;$('stat').innerHTML=`<b>${g.gone.length}</b> of ${g.n} pieces removed`+(t?`, <b>${Math.round(g.ok/t*100)}%</b> correct`:'');
+ $('wrong').hidden=!S.wrong.length;$('wl').innerHTML=S.wrong.filter(w=>byWord[w]).map(w=>{const q=byWord[w];return`<li><b lang="en">${esc(w)}</b> ${esc(q.e)}<p>${esc(q.s.replace(/[\[\]]/g,''))}</p></li>`}).join('')}
+function idle(){const g=S.g,ix=ORDER.indexOf(g.pic),nx=ix>=0&&ORDER[ix+1];$('q').hidden=true;$('idle').hidden=false;$('panel').classList.remove('open');$('ib').replaceChildren();
+ if(g.won){$('it').textContent=ix===ORDER.length-1?`You finished all ${ORDER.length} maps, ${S.name}!`:`Map ${ix+1} complete! Well done, ${S.name}!`;$('ip').textContent=`The ${MAP[g.pic][1]} has joined you. You got ${g.ok} right and ${g.miss} wrong.`;
+  if(nx)$('ib').append(btn(`Go to Map ${ix+2}`,()=>start(nx,g.n,'all'),1));$('ib').append(btn('Play again',()=>start(g.pic,g.n,'all'),!nx));if(S.wrong.length)$('ib').append(btn('Review missed words',()=>start(g.pic,12,'w')))}
+ else{$('it').textContent=g.gone.length?'Pick another piece':'Pick a piece to start';$('ip').textContent='Read the sentence and choose the word that fits the blank. A right answer removes the piece. A wrong answer shows you the correct word, and the piece stays for a new question.'}}
+function draw(){drawPic();drawPieces();stat();S.g.open&&!S.g.won?show():idle()}
+const nextWord=()=>{const g=S.g;if(!g.queue.length){let p=g.pool==='w'?S.wrong.filter(w=>byWord[w]):[];if(!p.length)p=Object.keys(byWord);g.queue=mix(p);if(p.length>1&&g.queue[0]===g.last)g.queue.push(g.queue.shift())}return g.last=g.queue.shift()};
+function pick(i){const g=S.g;if(g.won||g.gone.includes(i))return;
+ if(g.open&&g.open.done==null){g.open.i=i}
+ else{if(g.open)close();const w=nextWord(),q=byWord[w];g.open={i,w,o:mix([q.a,...q.d]),done:null}}
+ save();show();$('qh').focus({preventScroll:true})}
+function show(){const o=S.g.open,q=byWord[o.w];document.querySelectorAll('.p.on').forEach(e=>e.classList.remove('on'));$('p'+o.i)?.classList.add('on');
+ $('idle').hidden=true;$('q').hidden=false;$('panel').classList.add('open');$('qh').textContent=`Piece ${o.i+1}`;
+ const[a,b]=q.s.split(/\[.+\]/),u=document.createElement('u');u.textContent=o.done==null?'\u00a0':q.a;$('sent').replaceChildren(a,u,b);
+ $('opts').replaceChildren(...o.o.map((t,k)=>{const e=btn(`${k+1}. ${t}`,()=>answer(k));if(o.done!=null){e.disabled=true;if(t===q.a)e.className='good';else if(k===o.done)e.className='bad'}return e}));
+ $('fb').hidden=o.done==null;
+ if(o.done!=null){const y=o.o[o.done]===q.a;$('verdict').textContent=y?'Correct!':`The answer is “${q.a}”.`;$('verdict').className=y?'y':'n';$('mean').textContent=`${o.w}: ${q.e}`;$('next').textContent=y?'Remove this piece':'OK, pick another piece'}}
+function answer(k){const g=S.g,o=g.open;if(!o||o.done!=null)return;const q=byWord[o.w],y=o.o[k]===q.a;o.done=k;if(!S.met.includes(o.w))S.met.push(o.w);
+ if(y){g.ok++;if(g.pic in MAP&&!(S.used??=[]).includes(o.w))S.used.push(o.w);g.gone.push(o.i);S.wrong=S.wrong.filter(w=>w!==o.w)}
+ else{g.miss++;if(!S.wrong.includes(o.w))S.wrong.unshift(o.w);g.queue.splice(4,0,o.w);const e=$('p'+o.i);e.classList.add('no');setTimeout(()=>e.classList.remove('no'),400)}
+ save();stat();show();$('next').focus({preventScroll:true});$('fb').scrollIntoView({block:'nearest'})}
+function close(){const g=S.g,o=g.open;if(!o||o.done==null)return;const e=$('p'+o.i);g.open=null;e?.classList.remove('on');
+ if(e&&g.gone.includes(o.i)){e.parentNode.append(e);e.classList.add('off');e.removeAttribute('id');e.setAttribute('tabindex','-1');setTimeout(()=>e.remove(),820)}
+ if(g.gone.length===g.n){g.won=true;const was=S.lv||0;clear();if(S.lv>was)fresh1=g.pic;sync()}save();idle();document.querySelector('.p:not(.off)')?.focus({preventScroll:true})}
+function start(pic,n,pool){armed=null; if(pool==='w'&&!S.wrong.length){pool='all';$('msg').textContent='You have no missed words yet, so this game uses all 50.'}else $('msg').textContent='';
+ S.g={...fresh(),pic,n:+n,pool};if(pic==='p')S.used=[];
+ /* 後面的地圖先出前面沒答對過的字 */
+ if(ORDER.indexOf(pic)>0&&pool==='all'){const old=S.used||[],all=Object.keys(byWord);S.g.queue=[...mix(all.filter(w=>!old.includes(w))),...mix(all.filter(w=>old.includes(w)))]}
+ save();sync();draw();scrollTo({top:0})}
+/* 動物夥伴：破關收集，點徽章重玩 */
+let armed=null,fresh1=null;
+function sync(){const lv=S.lv||0;$('fc').textContent=lv?`${Math.min(lv,ORDER.length)} of ${ORDER.length} have joined you. Choose one to play its map again.`:'Finish a map to find out who is waiting.';
+ $('fl').innerHTML=ORDER.map((k,i)=>{const[f,a,x,y,z]=MAP[k],met=i<lv,open=i<=lv;return`<li><button type="button" data-k="${k}" class="${met?'met':''} ${k===S.g.pic?'now':''} ${k===fresh1?'new':''}" ${open?'':'disabled'} ${k===S.g.pic?'aria-current="true"':''}><i ${met?`style="background:url(${f}) ${x/(1122-z)*100}% ${y/(1402-z)*100}%/${112200/z}% auto"`:''}>${met?'':'?'}</i>${met?a[0].toUpperCase()+a.slice(1):'Map '+(i+1)}</button></li>`}).join('');fresh1=null}
+$('fl').onclick=e=>{const k=e.target.closest('button')?.dataset.k,g=S.g;if(!k)return;
+ if(k===g.pic&&!g.won)return scrollTo({top:0,behavior:'smooth'});
+ if(!g.won&&g.gone.length&&armed!==k){armed=k;$('msg').textContent='You have not finished this map. Choose the same circle again to leave it and start over there.';return}
+ start(k,12,'all')};
+$('pcs').onclick=e=>{const p=e.target.closest('.p');if(p)pick(+p.dataset.i)};
+$('pcs').onkeydown=e=>{const p=e.target.closest('.p');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+p.dataset.i)}};
+addEventListener('keydown',e=>{if(view!=='game'||e.target.closest?.('select,input')||e.ctrlKey||e.metaKey||e.altKey)return;const k=+e.key-1;if(k>=0&&k<4&&S.g?.open)answer(k)});
+$('next').onclick=close;
+const say=t=>{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)},voice='speechSynthesis'in self;
+$('say').hidden=!voice;$('say').onclick=()=>say(byWord[S.g.open.w].s.replace(/[\[\]]/g,''));
+/* 三個畫面：單字庫 → 名字 → 遊戲 */
+let view='bank';
+const go=v=>{view=v;for(const[k,i]of[['bank','bank'],['who','who'],['game','game']])$(i).hidden=k!==v;scrollTo(0,0);if(v==='who')$('name').focus()};
+/* 開場不列單字；從遊戲打開時，只列這位玩家答過的字 */
+const bank=inGame=>{const met=inGame?S.met.map(w=>byWord[w]).filter(Boolean).sort((a,b)=>a.w<b.w?-1:1):[];
+ $('bank').classList.toggle('first',!inGame);$('b-list').hidden=!met.length;$('b-go').textContent=inGame?'Back to the game':'Start';
+ $('b-p').textContent=!inGame?'Answer, lift a piece, and collect each word as you go.':met.length?`${met.length} of ${QUESTIONS.length} words collected`:'No words yet. Answer a question and the word will appear here.';
+ $('words').innerHTML=met.map(q=>`<li><b lang="en">${esc(q.w)}</b><p lang="zh-Hant">${esc(q.m)}</p><p class="en">${esc(q.e)}</p>${voice?`<button type="button" data-w="${esc(q.w)}" aria-label="Listen to ${esc(q.w)}">Listen</button>`:''}</li>`).join('');
+ $('b-go').onclick=()=>go(inGame?'game':'who');go('bank')};
+{const side=(x,y,X,Y,q)=>{if(!q)return`L${X} ${Y}`;const dx=(X-x)/200,dy=(Y-y)/200;return TAB.map(c=>'C'+[0,2,4].map(i=>{const t=c[i]*200,v=c[i+1]*q*150;return(x+dx*t-dy*v)+' '+(y+dy*t+dx*v)}).join(' ')).join('')},C=['#d8c2bb','#ead9c0','#fbf7f3','#fbf7f3','#d8c2bb','#ead9c0'],hs=[1,-1,1],vs=[[1,-1],[-1,1]];
+$('art').innerHTML=C.map((f,i)=>{const c=i%3,r=i/3|0,x=c*200,y=r*200,X=x+200,Y=y+200;return`<path fill="${f}" d="M${x} ${y}${side(x,y,X,y,r&&hs[c])}${side(X,y,X,Y,c<2&&vs[r][c])}${side(X,Y,x,Y,!r&&-hs[c])}${side(x,Y,x,y,c&&-vs[r][c-1])}z"/><text x="${x+100}" y="${y+100}">?</text>`}).join('')}
+$('words').onclick=e=>{const b=e.target.closest('button');if(b)say(b.dataset.w)};
+$('n-back').onclick=()=>bank(false);$('g-bank').onclick=()=>bank(true);
+bank(false);
+function enter(name){let s=read(slot(name));
+ if(!s&&(s=read(KEY)))try{localStorage.removeItem(KEY)}catch{} /* 舊版沒有名字的進度，交給第一位填名字的人 */
+ load(s,name);$('gt').textContent=name+'’s Word Puzzle';go('game')}
+$('nf').onsubmit=e=>{e.preventDefault();const n=$('name').value.trim().replace(/\s+/g,' ');$('ne').textContent=n?'':'Please type your name first.';if(n)enter(n);else $('name').focus()};
+function load(s,name){
+ if(s&&s.g&&DIM[s.g.n]){S={wrong:[],...s,name};S.met??=[...new Set([...(S.used||[]),...S.wrong])];delete S.photo;delete S.tall;if(!S.v)S.g.pic='p';S.v=2;const odd=!(S.g.pic in MAP);if(odd)S.g.pic='p';if(S.g.open&&!byWord[S.g.open.w])S.g.open=null;
+ if(S.g.open&&S.g.open.done!=null){S.g.open=null;S.g.won=S.g.gone.length===S.g.n}
+ if(S.m2)S.lv=Math.max(S.lv||0,1);if(odd)return start(ORDER[Math.min(S.lv||0,ORDER.length-1)],12,'all');clear();save();sync();draw()}else{S={v:2,g:null,wrong:[],met:[],name};start('p',12,'all')}}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({view,name:$('name').value}));
+const boot=d=>{$('name').value=d?.name||read(KEY+'-last')||'';if(d?.view==='game'&&$('name').value)enter($('name').value.trim());else if(d?.view==='who')go('who')};
+hot?.ready?hot.ready(boot):boot(hot?.data);
+}</script></body></html>
