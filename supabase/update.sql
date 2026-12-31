@@ -1,4 +1,4 @@
--- 更新：標註上傳者實際名字、單字排行榜、照片的讚與鈴鐺、玩家名單。不會刪除照片或帳號，可以重複執行。
+-- 更新：照片的留言與公開按讚、標註上傳者實際名字、單字排行榜、玩家名單。不會刪除照片或帳號，可以重複執行。
 
 -- 用製作者名字找照片。by_name = 上傳的人知道輸入名字就能玩；以前只給代碼的照片維持 false
 alter table private.levels add column if not exists by_name boolean not null default false;
@@ -151,54 +151,6 @@ language sql stable security definer set search_path = '' as $$
 $$;
 revoke execute on function private.account() from public, anon, authenticated;
 
-create or replace function public.picture_likes(p_code text) returns json
-language sql stable security definer set search_path = '' as $$
-  select json_build_object(
-    'n', (select count(*) from private.level_likes k where k.level_id = l.id),
-    'mine', exists (select 1 from private.level_likes k where k.level_id = l.id and k.user_id = auth.uid()),
-    'own', coalesce(lower(l.author) = private.account(), false))
-  from private.levels l where l.code = private.clean_code(p_code) and not l.hidden and l.expires_at > now()
-$$;
-
-create or replace function public.like_picture(p_code text, p_name text, p_on boolean) returns json
-language plpgsql security definer set search_path = '' as $$
-declare acc text := private.account(); who text := private.clean_text(p_name, 20); l private.levels;
-begin
-  if acc is null then raise exception 'SIGN_IN'; end if;
-  select * into l from private.levels where code = private.clean_code(p_code) and not hidden and expires_at > now();
-  if l.id is null then raise exception 'GONE'; end if;
-  if not coalesce(p_on, false) then
-    delete from private.level_likes where level_id = l.id and user_id = auth.uid();
-  else
-    if lower(l.author) = acc then raise exception 'OWN'; end if;
-    if lower(who) <> acc then who := acc; end if;            -- 名字一定是自己的帳號，只能差在大小寫
-    insert into private.level_likes (level_id, user_id, name) values (l.id, auth.uid(), who) on conflict do nothing;
-  end if;
-  return public.picture_likes(p_code);
-end $$;
-
-create or replace function public.my_likes() returns json
-language sql stable security definer set search_path = '' as $$
-  with a as (
-    select k.name, l.title, k.at, k.at > coalesce((select s.at from private.like_seen s where s.user_id = auth.uid()), '-infinity') as new
-    from private.level_likes k join private.levels l on l.id = k.level_id
-    where l.author <> '' and lower(l.author) = private.account() and l.expires_at > now())
-  select json_build_object('unread', (select count(*) from a where new),
-    'total', (select count(*) from a), 'people', (select count(distinct name) from a),
-    'items', (select coalesce(json_agg(x order by x.at desc), '[]') from (select * from a order by at desc limit 50) x))
-$$;
-
-create or replace function public.seen_likes(p_at timestamptz) returns void
-language plpgsql security definer set search_path = '' as $$
-begin
-  if private.account() is null then raise exception 'SIGN_IN'; end if;
-  insert into private.like_seen as s values (auth.uid(), least(p_at, now()))
-    on conflict (user_id) do update set at = greatest(s.at, excluded.at);
-end $$;
-
-revoke execute on function public.picture_likes(text), public.like_picture(text, text, boolean), public.my_likes(), public.seen_likes(timestamptz) from public, anon, authenticated;
-grant execute on function public.picture_likes(text) to anon, authenticated;
-grant execute on function public.like_picture(text, text, boolean), public.my_likes(), public.seen_likes(timestamptz) to authenticated;
 -- ---------- 單字排行榜 ----------
 create table if not exists private.scores (        -- 總榜：登入的玩家都會加入，每個級數一列
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -338,6 +290,166 @@ revoke execute on function public.save_score(text, int, text[], date, text[]), p
   public.admin_scores(), public.admin_delete_score(uuid) from public, anon, authenticated;
 grant execute on function public.save_score(text, int, text[], date, text[]), public.ranking(int, boolean), public.rank_name(boolean),
   public.admin_scores(), public.admin_delete_score(uuid) to authenticated;
+
+-- ---------- 照片底下的讚與留言 ----------
+-- shown = 按讚時已說明名字會公開；以前按的讚維持 false，只算人數
+alter table private.level_likes add column if not exists shown boolean not null default false;
+alter table private.like_seen add column if not exists c_at timestamptz not null default '-infinity';
+create table if not exists private.comments (
+  id       uuid primary key default gen_random_uuid(),
+  level_id uuid not null references private.levels on delete cascade,
+  user_id  uuid not null references auth.users on delete cascade,
+  name     text not null,                          -- 帳號名稱
+  body     text not null,
+  hidden   boolean not null default false,         -- 3 個帳號檢舉後隱藏
+  at       timestamptz not null default now()
+);
+create index if not exists comments_level on private.comments (level_id, at);
+create index if not exists comments_user on private.comments (user_id, at);
+create table if not exists private.comment_reports (
+  comment_id uuid not null references private.comments on delete cascade,
+  user_id    uuid not null references auth.users on delete cascade,
+  primary key (comment_id, user_id)
+);
+alter table private.comments enable row level security;
+alter table private.comment_reports enable row level security;
+revoke all on private.comments, private.comment_reports from public, anon, authenticated;
+
+create or replace function private.open_level(p_code text) returns private.levels   -- 找得到、沒隱藏、沒過期的照片
+language sql stable security definer set search_path = '' as $$
+  select l from private.levels l where l.code = private.clean_code(p_code) and not l.hidden and l.expires_at > now()
+$$;
+revoke execute on function private.open_level(text) from public, anon, authenticated;
+
+create or replace function public.picture_likes(p_code text) returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object(
+    'n', (select count(*) from private.level_likes k where k.level_id = l.id),
+    'mine', exists (select 1 from private.level_likes k where k.level_id = l.id and k.user_id = auth.uid()),
+    'own', coalesce(lower(l.author) = private.account(), false),
+    'names', (select coalesce(json_agg(name order by at desc), '[]') from
+      (select name, at from private.level_likes k where k.level_id = l.id and k.shown order by at desc limit 3) x),
+    'comments', (select count(*) from private.comments c where c.level_id = l.id and not c.hidden))
+  from private.levels l where l.code = private.clean_code(p_code) and not l.hidden and l.expires_at > now()
+$$;
+
+drop function if exists public.like_picture(text, text, boolean);
+create or replace function public.like_picture(p_code text, p_name text, p_on boolean, p_public boolean default false) returns json
+language plpgsql security definer set search_path = '' as $$
+declare acc text := private.account(); who text := private.clean_text(p_name, 20); l private.levels := private.open_level(p_code);
+begin
+  if acc is null then raise exception 'SIGN_IN'; end if;
+  if l.id is null then raise exception 'GONE'; end if;
+  if not coalesce(p_on, false) then
+    delete from private.level_likes where level_id = l.id and user_id = auth.uid();
+  else
+    if lower(l.author) = acc then raise exception 'OWN'; end if;
+    if lower(who) <> acc then who := acc; end if;            -- 名字一定是自己的帳號，只能差在大小寫
+    insert into private.level_likes (level_id, user_id, name, shown) values (l.id, auth.uid(), who, coalesce(p_public, false)) on conflict do nothing;
+  end if;
+  return public.picture_likes(p_code);
+end $$;
+
+create or replace function public.picture_comments(p_code text) returns json
+language sql stable security definer set search_path = '' as $$
+  select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name, 'body', c.body, 'at', c.at, 'mine', coalesce(c.user_id = auth.uid(), false),
+      'can', coalesce(c.user_id = auth.uid(), false) or coalesce(lower(l.author) = private.account(), false) or private.is_admin()) order by c.at), '[]')
+  from private.levels l join private.comments c on c.level_id = l.id
+  where l.code = private.clean_code(p_code) and not l.hidden and l.expires_at > now() and not c.hidden
+$$;
+
+create or replace function public.add_comment(p_code text, p_name text, p_body text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare acc text := private.account(); who text := private.clean_text(p_name, 20); t text := private.clean_text(p_body, 200); l private.levels := private.open_level(p_code);
+begin
+  if acc is null then raise exception 'SIGN_IN'; end if;
+  if l.id is null then raise exception 'GONE'; end if;
+  if t = '' then raise exception 'NO_COMMENT'; end if;
+  if t ~* '(https?:|www\.)' then raise exception 'NO_LINKS'; end if;
+  if lower(who) <> acc then who := acc; end if;
+  perform pg_advisory_xact_lock(4202, hashtext(auth.uid()::text));
+  if (select count(*) from private.comments where user_id = auth.uid() and at > now() - interval '10 minutes') >= 10 then raise exception 'SLOW'; end if;
+  if (select count(*) from private.comments where level_id = l.id) >= 300 then raise exception 'FULL'; end if;
+  insert into private.comments (level_id, user_id, name, body) values (l.id, auth.uid(), who, t);
+  return public.picture_comments(p_code);
+end $$;
+
+create or replace function public.delete_comment(p_id uuid) returns void        -- 留言的人、照片的製作者、管理員
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  delete from private.comments c using private.levels l
+    where c.id = p_id and l.id = c.level_id and (c.user_id = auth.uid() or lower(l.author) = private.account() or private.is_admin());
+end $$;
+
+create or replace function public.report_comment(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  perform 1 from private.comments where id = p_id and not hidden for update;
+  if not found then return; end if;
+  insert into private.comment_reports values (p_id, auth.uid()) on conflict do nothing;
+  if (select count(*) from private.comment_reports where comment_id = p_id) >= 3
+    then update private.comments set hidden = true where id = p_id; end if;
+end $$;
+
+-- 鈴鐺：別人給我照片的讚和留言
+create or replace function public.my_likes() returns json
+language sql stable security definer set search_path = '' as $$
+  with me as (select private.account() as acc,
+      coalesce((select s.at from private.like_seen s where s.user_id = auth.uid()), '-infinity') as at,
+      coalesce((select s.c_at from private.like_seen s where s.user_id = auth.uid()), '-infinity') as c_at),
+  l as (select l.id, l.title from private.levels l, me where l.author <> '' and lower(l.author) = me.acc and l.expires_at > now()),
+  a as (select k.name, l.title, k.at, k.at > me.at as new from private.level_likes k join l on l.id = k.level_id, me),
+  c as (select c.id, c.name, l.title, c.body, c.at, c.at > me.c_at as new from private.comments c join l on l.id = c.level_id, me
+        where not c.hidden and c.user_id <> auth.uid())
+  select json_build_object('unread', (select count(*) from a where new),
+    'total', (select count(*) from a), 'people', (select count(distinct name) from a),
+    'items', (select coalesce(json_agg(x order by x.at desc), '[]') from (select * from a order by at desc limit 50) x),
+    'c_unread', (select count(*) from c where new), 'c_total', (select count(*) from c),
+    'comments', (select coalesce(json_agg(x order by x.at desc), '[]') from (select * from c order by at desc limit 50) x))
+$$;
+
+create or replace function public.seen_likes(p_at timestamptz) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  insert into private.like_seen as s (user_id, at) values (auth.uid(), least(p_at, now()))
+    on conflict (user_id) do update set at = greatest(s.at, excluded.at);
+end $$;
+
+create or replace function public.seen_comments(p_at timestamptz) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  insert into private.like_seen as s (user_id, at, c_at) values (auth.uid(), '-infinity', least(p_at, now()))
+    on conflict (user_id) do update set c_at = greatest(s.c_at, excluded.c_at);
+end $$;
+
+create or replace function public.admin_comments() returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return (select coalesce(json_agg(x order by x.reports desc, x.at desc), '[]') from (
+    select c.id, c.name, c.body, c.at, c.hidden, l.title, (select count(*) from private.comment_reports r where r.comment_id = c.id) as reports
+    from private.comments c join private.levels l on l.id = c.level_id order by reports desc, c.at desc limit 300) x);
+end $$;
+
+create or replace function public.admin_restore_comment(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  delete from private.comment_reports where comment_id = p_id;
+  update private.comments set hidden = false where id = p_id;
+end $$;
+
+revoke execute on function public.picture_likes(text), public.like_picture(text, text, boolean, boolean), public.my_likes(), public.seen_likes(timestamptz),
+  public.picture_comments(text), public.add_comment(text, text, text), public.delete_comment(uuid), public.report_comment(uuid),
+  public.seen_comments(timestamptz), public.admin_comments(), public.admin_restore_comment(uuid) from public, anon, authenticated;
+grant execute on function public.picture_likes(text), public.picture_comments(text) to anon, authenticated;
+grant execute on function public.like_picture(text, text, boolean, boolean), public.my_likes(), public.seen_likes(timestamptz),
+  public.add_comment(text, text, text), public.delete_comment(uuid), public.report_comment(uuid),
+  public.seen_comments(timestamptz), public.admin_comments(), public.admin_restore_comment(uuid) to authenticated;
 
 notify pgrst, 'reload schema';
 
