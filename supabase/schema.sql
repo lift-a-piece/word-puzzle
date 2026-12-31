@@ -889,6 +889,28 @@ grant execute on function public.like_picture(text, text, boolean, boolean), pub
   public.add_comment(text, text, text), public.delete_comment(uuid), public.report_comment(uuid),
   public.seen_comments(timestamptz), public.admin_comments(), public.admin_restore_comment(uuid) to authenticated;
 
+-- ---------- 後台：關係圖與邀請樹（只有管理員讀得到；不含檢舉） ----------
+create or replace function public.admin_relations() returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return (with own as (select l.id, private.name_owner(lower(l.author)) as uid from private.levels l where l.author <> ''),
+  e as (select k.user_id as a, o.uid as b, 1 as likes, 0 as talks from private.level_likes k join own o on o.id = k.level_id
+    union all
+    select c.user_id, o.uid, 0, 1 from private.comments c join own o on o.id = c.level_id where not c.hidden),
+  g as (select a, b, sum(likes) as likes, sum(talks) as talks from e where b is not null and a <> b group by a, b order by sum(likes + talks) desc, a, b limit 400),
+  i as (select by_user, user_id, done_at from private.invited order by at limit 2000),
+  p as (select a as id from g union select b from g union select by_user from i union select user_id from i),
+  n as (select p.id, row_number() over (order by p.id) as no, coalesce(m.name, left(split_part(u.email, '@', 1), 20)) as name
+    from p join auth.users u on u.id = p.id left join private.names m on m.user_id = p.id)
+  select json_build_object(
+    'people', (select coalesce(json_agg(json_build_object('no', no, 'name', name) order by no), '[]') from n),
+    'links', (select coalesce(json_agg(json_build_object('a', x.no, 'b', y.no, 'likes', g.likes, 'talks', g.talks)), '[]') from g join n x on x.id = g.a join n y on y.id = g.b),
+    'invites', (select coalesce(json_agg(json_build_object('a', x.no, 'b', y.no, 'done', i.done_at is not null)), '[]') from i join n x on x.id = i.by_user join n y on y.id = i.user_id)));
+end $$;
+revoke execute on function public.admin_relations() from public, anon, authenticated;
+grant execute on function public.admin_relations() to authenticated;
+
 -- ---------- 每天自動刪除過期照片 ----------
 do $$ begin
   create extension if not exists pg_cron;
