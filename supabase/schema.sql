@@ -238,6 +238,74 @@ begin
   return public.likes_summary();
 end $$;
 
+-- ---------- 照片的讚與鈴鐺通知 ----------
+create table if not exists private.level_likes (   -- 一個帳號對一張照片一個讚；照片刪除時一起刪除
+  level_id uuid not null references private.levels on delete cascade,
+  user_id  uuid not null references auth.users on delete cascade,
+  name     text not null,                          -- 按讚者的帳號名稱，只有照片的製作者看得到
+  at       timestamptz not null default now(),
+  primary key (level_id, user_id)
+);
+create table if not exists private.like_seen (     -- 上次看鈴鐺看到哪裡
+  user_id uuid primary key references auth.users on delete cascade,
+  at timestamptz not null
+);
+create index if not exists levels_author on private.levels (lower(author));
+alter table private.level_likes enable row level security;
+alter table private.like_seen   enable row level security;
+revoke all on private.level_likes, private.like_seen from public, anon, authenticated;
+
+create or replace function private.account() returns text   -- 目前登入的帳號名稱（小寫）
+language sql stable security definer set search_path = '' as $$
+  select lower(left(split_part(email, '@', 1), 20)) from auth.users
+  where id = auth.uid() and email like '%@lift-a-piece.github.io'
+$$;
+revoke execute on function private.account() from public, anon, authenticated;
+
+create or replace function public.picture_likes(p_code text) returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object(
+    'n', (select count(*) from private.level_likes k where k.level_id = l.id),
+    'mine', exists (select 1 from private.level_likes k where k.level_id = l.id and k.user_id = auth.uid()),
+    'own', coalesce(lower(l.author) = private.account(), false))
+  from private.levels l where l.code = private.clean_code(p_code) and not l.hidden and l.expires_at > now()
+$$;
+
+create or replace function public.like_picture(p_code text, p_name text, p_on boolean) returns json
+language plpgsql security definer set search_path = '' as $$
+declare acc text := private.account(); who text := private.clean_text(p_name, 20); l private.levels;
+begin
+  if acc is null then raise exception 'SIGN_IN'; end if;
+  select * into l from private.levels where code = private.clean_code(p_code) and not hidden and expires_at > now();
+  if l.id is null then raise exception 'GONE'; end if;
+  if not coalesce(p_on, false) then
+    delete from private.level_likes where level_id = l.id and user_id = auth.uid();
+  else
+    if lower(l.author) = acc then raise exception 'OWN'; end if;
+    if lower(who) <> acc then who := acc; end if;            -- 名字一定是自己的帳號，只能差在大小寫
+    insert into private.level_likes (level_id, user_id, name) values (l.id, auth.uid(), who) on conflict do nothing;
+  end if;
+  return public.picture_likes(p_code);
+end $$;
+
+create or replace function public.my_likes() returns json
+language sql stable security definer set search_path = '' as $$
+  with a as (
+    select k.name, l.title, k.at, k.at > coalesce((select s.at from private.like_seen s where s.user_id = auth.uid()), '-infinity') as new
+    from private.level_likes k join private.levels l on l.id = k.level_id
+    where l.author <> '' and lower(l.author) = private.account() and l.expires_at > now())
+  select json_build_object('unread', (select count(*) from a where new),
+    'items', (select coalesce(json_agg(x order by x.at desc), '[]') from (select * from a order by at desc limit 50) x))
+$$;
+
+create or replace function public.seen_likes(p_at timestamptz) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  insert into private.like_seen as s values (auth.uid(), least(p_at, now()))
+    on conflict (user_id) do update set at = greatest(s.at, excluded.at);
+end $$;
+
 -- ---------- 管理 ----------
 create or replace function public.admin_overview() returns json
 language plpgsql stable security definer set search_path = '' as $$
@@ -298,6 +366,9 @@ grant execute on function
   public.like_site(text), public.unlike_site(), public.admin_overview(), public.admin_image(uuid),
   public.admin_level(uuid, text), public.admin_clear_name(uuid)
   to authenticated;
+revoke execute on function public.picture_likes(text), public.like_picture(text, text, boolean), public.my_likes(), public.seen_likes(timestamptz) from public, anon, authenticated;
+grant execute on function public.picture_likes(text) to anon, authenticated;
+grant execute on function public.like_picture(text, text, boolean), public.my_likes(), public.seen_likes(timestamptz) to authenticated;
 
 create table if not exists private.scores (        -- 單字排名：自願加入，每個級數一列
   user_id uuid not null references auth.users (id) on delete cascade,

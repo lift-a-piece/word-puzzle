@@ -16,6 +16,8 @@ const Community = (() => {
     SIGN_IN: 'Please sign in first.',
     NO_NAME: 'Please type a name first.',
     BLOCKED: 'This account was removed from the ranking by the site owner.',
+    OWN: 'This is your own picture.',
+    GONE: 'This picture is no longer shared.',
     NOT_ADMIN: 'This account cannot manage Word Puzzle.',
   };
   const OFFLINE = 'Shared puzzles and likes are not available right now. You can still play the six maps.';
@@ -191,7 +193,50 @@ const Community = (() => {
     const more = n - likes.names.length; $('l-anon').textContent = more ? `${likes.names.length ? 'and ' : ''}${more} anonymous` : '';
     $('lf').hidden = likes.mine || !signed; $('l-sign').hidden = signed; $('l-mine').hidden = !likes.mine;
   }
-  const refresh = async () => { try { signed = !!await session() } catch { signed = false } likes = await rpc('likes_summary'); showLikes() };
+  /* ---------- 照片的讚與鈴鐺 ----------
+     資料庫還沒有這項功能時（plOn = false），按鈕和鈴鐺都不出現 */
+  let plOn = false, bellT = 0; const PL = {};
+  const plReady = rpc0 => rpc0.then(() => true, e => /permission denied|SIGN_IN/.test(e.message));
+  async function bell() {
+    let s = null; try { s = await session() } catch {}
+    const no = ++bellT, show = n => { if (no === bellT) document.querySelectorAll('.bell').forEach(b => { b.hidden = !s || !plOn; b.classList.toggle('lit', n > 0); b.querySelector('b').textContent = n > 99 ? '99+' : n || ''; b.setAttribute('aria-label', n ? `Notifications: ${n} new ${n === 1 ? 'like' : 'likes'}` : 'Notifications: nothing new') }) };
+    if (!s || !plOn) { show(0); return null }
+    const r = await rpc('my_likes'); show(r.unread); return r;
+  }
+  async function openBell() {
+    $('be-t').textContent = 'Loading…'; $('be-l').replaceChildren(); open('bells');
+    try {
+      const r = await bell(); if (!r) { $('be-t').textContent = TEXT.SIGN_IN; return }
+      $('be-t').textContent = r.items.length ? '' : 'No likes yet. When someone likes a picture you made, you will see who it was here.';
+      $('be-l').replaceChildren(...r.items.map(x => el('li', { className: x.new ? 'new' : '' }, el('b', { textContent: x.name }), ` liked your picture “${x.title}”`,
+        el('time', { dateTime: x.at, textContent: (x.new ? 'New · ' : '') + new Date(x.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }))));
+      if (r.unread) { await rpc('seen_likes', { p_at: r.items[0].at }); await bell() }
+    } catch (e) { if (!$('be-l').children.length) $('be-t').textContent = message(e) }
+  }
+  let want = null;                            // 登入後要接著按讚的照片
+  function likeBox(code) {
+    const box = el('div', { className: 'pl' }), err = el('p', { className: 'err' }); err.setAttribute('role', 'alert'); box.style.flex = '1 0 100%';
+    const paint = () => {
+      const k = PL[code]; if (!k) return box.replaceChildren();
+      const count = k.n === 1 ? '1 like' : `${k.n} likes`;
+      if (k.own) return box.replaceChildren(el('p', { textContent: `This is your picture. It has ${count}.` }));
+      const b = el('button', { type: 'button', className: k.mine ? 'on' : '' });
+      b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.3A5 5 0 0 1 12 6.2a5 5 0 0 1 9.5 2.1c0 3.7-2.5 7.2-9.5 12.2z"/></svg>';
+      b.append(el('span', { textContent: (k.mine ? 'You like this picture' : 'Like this picture') + (k.n ? ` · ${count}` : '') })); b.setAttribute('aria-pressed', !!k.mine);
+      b.onclick = () => press(!k.mine, b);
+      box.replaceChildren(b, el('p', { textContent: k.mine ? 'Press again to remove your like.' : 'The person who made it will see your username.' }), err);
+    };
+    const press = async (on, b) => {
+      err.textContent = ''; let s = null; try { s = await session() } catch {}
+      if (!s) { want = () => press(true); return open('psign') }
+      if (b) b.disabled = true;
+      try { PL[code] = await rpc('like_picture', { p_code: code, p_name: userOf(s), p_on: on }); paint() }
+      catch (e) { if (e.message === 'OWN') { PL[code] = { ...PL[code], own: true }; return paint() } if (b) b.disabled = false; err.textContent = message(e) }
+    };
+    if (plOn) { paint(); rpc('picture_likes', { p_code: code }).then(k => { PL[code] = k; paint() }).catch(() => {}) }
+    return box;
+  }
+  const refresh = async () => { bell().catch(() => {});  try { signed = !!await session() } catch { signed = false } likes = await rpc('likes_summary'); showLikes() };
   async function like(name) { likes = await rpc('like_site', { p_name: name }); showLikes() }
 
   async function rankForm() {
@@ -277,8 +322,16 @@ const Community = (() => {
       });
     };
 
+    /* 照片的讚與鈴鐺 */
+    authBox($('ps-auth'), async () => { await account(); $('psign').close(); refresh().catch(() => {}); const w = want; want = null; w?.() });
+    $('psign').addEventListener('close', () => setTimeout(() => { want = null }));
+    document.querySelectorAll('.bell').forEach(b => b.onclick = openBell);
+    plReady(rpc('my_likes')).then(ok => { plOn = ok; bell().catch(() => {}) });
+    const look = () => { if (plOn && !document.hidden && !$('bells').open) bell().catch(() => {}) };
+    setInterval(look, 60000); document.addEventListener('visibilitychange', look);
+
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { on, init, begin, rpc, session, authBox, rankForm, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get('word-puzzle-user') || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { on, init, begin, rpc, session, authBox, rankForm, likeBox, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get('word-puzzle-user') || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();
