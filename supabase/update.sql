@@ -1,4 +1,4 @@
--- 更新：用名字登入與改名、照片的留言與公開按讚、標註上傳者實際名字、單字排行榜、玩家名單。不會刪除照片或帳號，可以重複執行。
+-- 更新：稀有動物、用名字登入與改名、照片的留言與公開按讚、標註上傳者實際名字、單字排行榜、玩家名單。不會刪除照片或帳號，可以重複執行。
 
 -- 用製作者名字找照片。by_name = 上傳的人知道輸入名字就能玩；以前只給代碼的照片維持 false
 alter table private.levels add column if not exists by_name boolean not null default false;
@@ -227,6 +227,85 @@ revoke execute on function private.tidy_name(text), private.account(), private.s
 grant execute on function public.find_account(text) to anon, authenticated;
 grant execute on function public.player_name(), public.take_name(text) to authenticated;
 
+-- ---------- 稀有動物：公開照片夠多（20 張）後自動開始，少於 10 張時暫停 ----------
+-- 登入的玩家由資料庫抽，平均約 10 張遇到 1 次，連續 15 張沒有，下一張一定有；先給還沒找到的
+create table if not exists private.rare_mode (one boolean primary key default true check (one), is_on boolean not null default false);
+insert into private.rare_mode default values on conflict do nothing;
+create table if not exists private.rare_draws (
+  user_id  uuid primary key references auth.users on delete cascade,
+  pending  text,                                   -- 抽到了、還沒拼完的動物
+  since    int not null default 0,                 -- 上次遇到動物之後玩了幾張
+  drawn_at timestamptz not null default '-infinity'
+);
+create table if not exists private.finds (
+  id      bigint generated always as identity primary key,
+  user_id uuid not null references auth.users on delete cascade,
+  animal  text not null check (animal in ('p', 't', 'c', 's', 'd', 'o')),
+  at      timestamptz not null default now()
+);
+create index if not exists finds_user on private.finds (user_id, at);
+create index if not exists finds_at on private.finds (at);
+alter table private.rare_mode enable row level security;
+alter table private.rare_draws enable row level security;
+alter table private.finds enable row level security;
+revoke all on private.rare_mode, private.rare_draws, private.finds from public, anon, authenticated;
+
+create or replace function private.badge(p uuid) returns text       -- 名字旁的徽章：最近找到的動物
+language sql stable security definer set search_path = '' as $$
+  select animal from private.finds where user_id = p order by at desc, id desc limit 1
+$$;
+create or replace function private.rare_is_on() returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare n int; o boolean;
+begin
+  select count(*) into n from private.levels where public and not hidden and expires_at > now();
+  select is_on into o from private.rare_mode;
+  if not o and n >= 20 or o and n < 10 then update private.rare_mode set is_on = not o; o := not o; end if;
+  return o;
+end $$;
+create or replace function public.lucky() returns json              -- 是否開始、這週誰找到了、自己的收藏
+language plpgsql security definer set search_path = '' as $$
+declare o boolean := private.rare_is_on();
+begin
+  return json_build_object('on', o,
+    'week', case when o then (select coalesce(json_agg(json_build_object('name', x.name, 'animal', x.animal) order by x.at desc), '[]') from (
+        select f.at, f.animal, coalesce(n.name, left(split_part(u.email, '@', 1), 20)) as name
+        from private.finds f join auth.users u on u.id = f.user_id left join private.names n on n.user_id = f.user_id
+        where f.at >= private.this_week()::timestamp at time zone 'Asia/Taipei'
+          and not exists (select 1 from private.rank_hidden h where h.user_id = f.user_id)
+          and not exists (select 1 from private.score_blocks b where b.user_id = f.user_id)
+        order by f.at desc limit 5) x) else '[]'::json end,
+    'mine', (select coalesce(json_object_agg(animal, n), '{}') from (select animal, count(*) as n from private.finds where user_id = auth.uid() group by animal) m));
+end $$;
+create or replace function public.draw_rare() returns text          -- 完成一張後抽下一張；沒抽到是 null
+language plpgsql security definer set search_path = '' as $$
+declare r private.rare_draws; k text;
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  insert into private.rare_draws (user_id) values (auth.uid()) on conflict do nothing;
+  select * into r from private.rare_draws where user_id = auth.uid() for update;
+  if r.pending is not null then return r.pending; end if;
+  if not private.rare_is_on() or r.drawn_at > now() - interval '30 seconds' then return null; end if;   -- 太快就不算，避免一直重抽
+  if random() < 0.07 or r.since >= 15 then
+    select a into k from unnest(array['p', 't', 'c', 's', 'd', 'o']) a
+      order by exists (select 1 from private.finds f where f.user_id = auth.uid() and f.animal = a), random() limit 1;
+  end if;
+  update private.rare_draws set pending = k, since = case when k is null then r.since + 1 else 0 end, drawn_at = now() where user_id = auth.uid();
+  return k;
+end $$;
+create or replace function public.claim_rare(p_animal text) returns boolean     -- 拼完抽到的動物，收進收藏
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  update private.rare_draws set pending = null where user_id = auth.uid() and pending = p_animal and drawn_at < now() - interval '10 seconds';
+  if not found then return false; end if;
+  insert into private.finds (user_id, animal) values (auth.uid(), p_animal);
+  return true;
+end $$;
+revoke execute on function private.badge(uuid), private.rare_is_on(), public.lucky(), public.draw_rare(), public.claim_rare(text) from public, anon, authenticated;
+grant execute on function public.lucky() to anon, authenticated;
+grant execute on function public.draw_rare(), public.claim_rare(text) to authenticated;
+
 -- ---------- 單字排行榜 ----------
 create table if not exists private.scores (        -- 總榜：登入的玩家都會加入，每個級數一列
   user_id uuid not null references auth.users (id) on delete cascade,
@@ -331,7 +410,7 @@ begin
     'mine', (select rank from m),
     'shown', not exists (select 1 from private.rank_hidden where user_id = me),
     'blocked', exists (select 1 from private.score_blocks where user_id = me),
-    'rows', (select coalesce(json_agg(json_build_object('rank', rank, 'n', n, 'me', user_id = me, 'name', case when not hid then name end) order by rank), '[]')
+    'rows', (select coalesce(json_agg(json_build_object('rank', rank, 'n', n, 'me', user_id = me, 'name', case when not hid then name end, 'badge', case when not hid then private.badge(user_id) end) order by rank), '[]')
              from b where rank <= 20 or rank between (select rank - 1 from m) and (select rank + 1 from m))) into res;
   return res;
 end $$;
@@ -428,7 +507,7 @@ end $$;
 
 create or replace function public.picture_comments(p_code text) returns json
 language sql stable security definer set search_path = '' as $$
-  select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name, 'body', c.body, 'at', c.at, 'mine', coalesce(c.user_id = auth.uid(), false),
+  select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name, 'badge', private.badge(c.user_id), 'body', c.body, 'at', c.at, 'mine', coalesce(c.user_id = auth.uid(), false),
       'can', coalesce(c.user_id = auth.uid(), false) or coalesce(lower(l.author) = private.account(), false) or private.is_admin()) order by c.at), '[]')
   from private.levels l join private.comments c on c.level_id = l.id
   where l.code = private.clean_code(p_code) and not l.hidden and l.expires_at > now() and not c.hidden

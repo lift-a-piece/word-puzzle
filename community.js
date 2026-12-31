@@ -332,7 +332,7 @@ const Community = (() => {
     const code = $('cms').dataset.code; if (PL[code]) { PL[code].comments = a.length; if (now === code) paint() }
     $('cm-t').textContent = a.length ? '' : 'No comments yet. Be the first!';
     $('cm-l').replaceChildren(...a.map(x => {
-      const b = el('button', { type: 'button', textContent: x.can ? 'Delete' : 'Report' }), li = el('li', {}, face(x.name), el('p', {}, el('b', { textContent: x.name }), ' ' + x.body), el('time', { dateTime: x.at, textContent: when(x.at) }), b);
+      const b = el('button', { type: 'button', textContent: x.can ? 'Delete' : 'Report' }), li = el('li', {}, face(x.name), el('p', {}, el('b', { textContent: x.name }), hooks.badge?.(x.badge) || '', ' ' + x.body), el('time', { dateTime: x.at, textContent: when(x.at) }), b);
       twice(b, x.can ? 'Tap again to delete' : 'Tap again to report', async () => {
         try {
           if (x.can) { await rpc('delete_comment', { p_id: x.id }); showComments(await rpc('picture_comments', { p_code: code })) }
@@ -438,5 +438,5 @@ const Community = (() => {
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { on, init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { on, init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();
