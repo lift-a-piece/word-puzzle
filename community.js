@@ -8,8 +8,7 @@ const Community = (() => {
   };
   const AUTH = 'word-puzzle-auth', MINE = 'vocab-puzzle-1-mine';
   const TEXT = {
-    NO_AUTHOR: 'Please type a name in “Made by”.',
-    NAME_TAKEN: 'Another player already uses this “Made by” name. Please choose a different one.',
+    NO_AUTHOR: 'We cannot read your username. Please sign out and sign in again.',
     NO_TITLE: 'Please give your picture a name.',
     BAD_IMAGE: 'This picture cannot be used. Please try another one.',
     DAILY_LIMIT: 'You have made 5 puzzles today. Please try again tomorrow.',
@@ -51,7 +50,7 @@ const Community = (() => {
     } finally { clearTimeout(t) }
   }
   /* 帳號只有名稱和密碼。Supabase 需要信箱格式，所以用網站自己的網域補成信箱，不會寄信。密碼由 Supabase 加密保存。 */
-  const DOMAIN = '@lift-a-piece.github.io', userOf = s => s?.user?.email?.split('@')[0] || '';
+  const DOMAIN = '@lift-a-piece.github.io', userOf = s => { const n = s?.user?.email?.split('@')[0] || '', t = store.get('word-puzzle-user') || ''; return t.toLowerCase() === n ? t : n };
   const WHY = {
     user_already_exists: 'This username is taken. Please choose another one, or sign in.',
     email_exists: 'This username is taken. Please choose another one, or sign in.',
@@ -79,7 +78,7 @@ const Community = (() => {
     err.setAttribute('role', 'alert'); user.value = store.get('word-puzzle-user') || '';
     const paint = () => {
       go.textContent = create ? 'Create account' : 'Sign in'; swap.textContent = create ? 'I already have an account' : 'Create a new account';
-      hint.textContent = create ? 'Username: 3 to 20 letters or numbers. Password: at least 8 characters. Do not use your email password. We cannot send you a forgotten password, so write it down.' : '';
+      hint.textContent = create ? 'Username: 3 to 20 letters or numbers. It is shown on pictures you make, so a nickname is best. Password: at least 8 characters. Do not use your email password. We cannot send you a forgotten password, so write it down.' : '';
       pass.autocomplete = create ? 'new-password' : 'current-password';
     };
     see.onchange = () => { pass.type = see.checked ? 'text' : 'password' };
@@ -175,7 +174,7 @@ const Community = (() => {
   async function makeForm() {
     let s = null; try { s = await session() } catch {}
     ready = null; $('mf').reset(); $('m-pre').hidden = true; $('m-err').textContent = $('m-dmsg').textContent = '';
-    $('mf').hidden = !s; $('m-sign').hidden = !!s; $('m-done').hidden = true; $('m-by').value = hooks.name(); mine(); open('make');
+    $('mf').hidden = !s; $('m-sign').hidden = !!s; $('m-done').hidden = true; $('m-by').textContent = userOf(s); mine(); open('make');
   }
   const copy = async (b, text, src) => {
     try { await navigator.clipboard.writeText(text) }
@@ -211,7 +210,7 @@ const Community = (() => {
     });
 
     authBox($('s-auth'), async () => { await account(); hooks.start(); refresh().catch(() => {}) });
-    authBox($('m-auth'), async () => { await account(); $('m-sign').hidden = true; $('mf').hidden = false; $('m-by').value ||= hooks.name(); refresh().catch(() => {}) });
+    authBox($('m-auth'), async () => { await account(); $('m-sign').hidden = true; $('mf').hidden = false; $('m-by').textContent = userOf(await session()); refresh().catch(() => {}) });
     authBox($('l-auth'), async () => { await account(); $('l-name').value ||= hooks.name(); await refresh().catch(() => {}); showLikes() });
     $('s-skip').onclick = () => hooks.start();
     $('n-out').onclick = async () => { try { await signOut() } catch {} await account(); refresh().catch(() => {}) };
@@ -226,7 +225,7 @@ const Community = (() => {
       e.preventDefault(); const title = $('m-title').value.trim(), err = t => { $('m-err').textContent = t };
       if (!ready) return err('Please choose a picture first.');
       if (!title) return err(TEXT.NO_TITLE);
-      const by = $('m-by').value.trim(), pub = $('m-pub').checked;
+      const by = $('m-by').textContent, pub = $('m-pub').checked;
       if (!by) return err(TEXT.NO_AUTHOR);
       if (!$('m-ok').checked) return err('Please confirm that everyone in the picture agrees.');
       err('');

@@ -97,12 +97,7 @@ $$;
 -- ---------- 自訂關卡 ----------
 -- 用製作者名字找照片。by_name = 上傳的人知道輸入名字就能玩；以前只給代碼的照片維持 false
 alter table private.levels add column if not exists by_name boolean not null default false;
-create table if not exists private.makers (
-  name    text primary key,
-  user_id uuid not null references auth.users (id) on delete cascade
-);
-alter table private.makers enable row level security;
-revoke all on private.makers from public, anon, authenticated;
+drop table if exists private.makers;               -- 測試版用過，已改用帳號名稱
 drop function if exists public.create_level(text, text, text, boolean);
 
 create or replace function public.create_level(p_title text, p_image text, p_author text, p_public boolean, p_by_name boolean default false) returns json
@@ -111,15 +106,18 @@ declare
   d bytea;                                                             -- 每日上限依帳號計算
   t text := private.clean_text(p_title, 40);
   who text := private.clean_text(p_author, 20);
+  acc text;                                                            -- 帳號名稱
   img bytea; c text; del text; r private.levels;
 begin
   if auth.uid() is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false)
     then raise exception 'SIGN_IN'; end if;
   d := sha256(convert_to(auth.uid()::text, 'UTF8'));
   if t = '' then raise exception 'NO_TITLE'; end if;
-  if (coalesce(p_public, false) or coalesce(p_by_name, false)) and who = '' then raise exception 'NO_AUTHOR'; end if;
-  if exists (select 1 from private.makers where name = lower(who) and user_id <> auth.uid())
-    then raise exception 'NAME_TAKEN'; end if;                         -- 一個製作者名字只屬於一個帳號
+  if who <> '' or coalesce(p_public, false) or coalesce(p_by_name, false) then
+    select left(split_part(email, '@', 1), 20) into acc from auth.users where id = auth.uid();
+    if coalesce(acc, '') = '' then raise exception 'NO_AUTHOR'; end if;
+    if lower(who) <> acc then who := acc; end if;                      -- 製作者一定是自己的帳號名稱，只能差在大小寫
+  end if;
   if p_image is null or length(p_image) > 560000 then raise exception 'BAD_IMAGE'; end if;
   begin img := decode(p_image, 'base64'); exception when others then raise exception 'BAD_IMAGE'; end;
   if length(img) < 1000 or length(img) > 410000 or substr(img, 1, 3) <> '\xffd8ff'::bytea
@@ -138,7 +136,6 @@ begin
     c := private.random_code(8);
     exit when not exists (select 1 from private.levels where code = c);
   end loop;
-  if who <> '' then insert into private.makers values (lower(who), auth.uid()) on conflict do nothing; end if;
   insert into private.levels (code, title, image, delete_hash, author, public, by_name)
     values (c, t, img, sha256(convert_to(del, 'UTF8')), who, coalesce(p_public, false), coalesce(p_by_name, false)) returning * into r;
   insert into private.uploads (device) values (d);
