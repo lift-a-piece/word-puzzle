@@ -332,7 +332,7 @@ $('nf').onsubmit=async e=>{e.preventDefault();const n=$('name').value.trim().rep
  $('ne').textContent=n?'':'Please type your name first.';if(!n)return $('name').focus();
  if(!$('code').value.trim()||!Community.on){
   /* 沒有代碼：接著玩沒玩完的隨機關卡；新玩家的第一張也從全部地圖裡隨機選 */
-  const s=read(slot(n))||read(KEY);let w='';if(s){if(s.g?.pic==='x'&&s.x?.pool&&!s.g.won)w=s.x.code}else{const c=fresher(null);w=c[(Math.random()*(KEYS.length+c.length)|0)-KEYS.length]||''}
+  const s=read(slot(n))||read(KEY);let w='';if(s){if(s.g?.pic==='x'&&s.x&&!s.g.won)w=s.x.code}else{const c=fresher(null);w=c[(Math.random()*(KEYS.length+c.length)|0)-KEYS.length]||''}
   if(!w||!Community.on)return enter(n);b.disabled=true;b.textContent='Finding your map…';let l;try{l=await Community.getLevel(w)}catch{}b.disabled=false;b.textContent=t;if(view==='who')enter(n,l||undefined,true);return}
  b.disabled=true;b.textContent='Finding the puzzle…';let l;
  try{l=c&&await Community.getLevel(c)}catch(er){if(view==='who')$('ne').textContent=Community.message(er)+' Clear the code to start.';return}finally{b.disabled=false;b.textContent=t}
@@ -350,7 +350,7 @@ Community.init({go,start:()=>level(false),name:()=>$('name').value.trim(),joined
  play:async c=>{$('code').value=c;if(view!=='game')return go('who');
  /* 遊戲中做好的關卡直接開始玩，目前這關先存起來 */
  const me=S;$('msg').textContent='Finding the puzzle…';let l;try{l=await Community.getLevel(c)}catch{}
- if(me!==S||view!=='game')return;$('msg').textContent='';if(!l)return go('who');close();leave();share(l)}});$('code').value=read(CODE)||'';loadPub();
+ if(me!==S||view!=='game')return;$('msg').textContent='';if(!l)return go('who');close();leave();share(l)}});loadPub();
 /* 資料庫還沒有排名功能時，不顯示排名按鈕 */
 if(Community.on)Community.rpc('save_score',{p_name:'',p_level:4,p_words:[]}).catch(e=>{rkOn=/permission denied|SIGN_IN|NO_NAME/.test(e.message);if(S?.g)prog()});
 hot?.ready?hot.ready(boot):boot(hot?.data);
