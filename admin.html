@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>Word Puzzle 管理</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<style>
+*{box-sizing:border-box;min-width:0}body{margin:0;background:#35101b;color:#fbf7f3;font:17px/1.6 "Noto Serif TC","Songti TC",Georgia,serif}main{max-width:1000px;margin:auto;padding:32px 16px}
+h1{font-size:34px;margin:0 0 8px}h2{font-size:24px;margin:36px 0 12px}button{min-height:44px;font:inherit;font-size:16px;padding:6px 16px;border:1px solid currentColor;border-radius:2px;background:none;color:inherit;cursor:pointer}button:focus-visible{outline:2px solid #ead9c0;outline-offset:3px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}li{background:#fbf7f3;color:#2c171d;padding:16px;display:flex;flex-wrap:wrap;gap:16px;align-items:center}li>div{flex:1 1 240px;overflow-wrap:anywhere}li b{font-size:20px}li p{margin:0}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}img{width:200px;aspect-ratio:4/5;object-fit:cover}.warn{color:#a3182f;font-weight:600}
+</style></head><body><main><h1>Word Puzzle 管理</h1><p id="msg" role="status">載入中…</p><div class="row"><button id="in" hidden>用 Google 登入</button><button id="out" hidden>登出</button></div>
+<div id="all" hidden><h2 id="lh"></h2><ul id="levels"></ul><h2>公開的按讚名字</h2><ul id="names"></ul></div></main>
+<script src="config.js"></script><script src="community.js"></script>
+<script>{
+const $=i=>document.getElementById(i),{rpc,el,twice}=Community,WHY={consent:'有人沒同意',inappropriate:'不適合學校',other:'其他問題'};
+const day=t=>new Date(t).toLocaleDateString('zh-TW');
+const fail=e=>{$('msg').textContent=e.message==='NOT_ADMIN'?'這個 Google 帳號不是管理員。':'連不上資料庫，請稍後再試。如果專案被暫停，請到 Supabase 恢復。'};
+async function show(){const o=await rpc('admin_overview');$('all').hidden=false;$('msg').textContent='';
+ $('lh').textContent=`自訂關卡（${o.levels.length}）`;
+ const act=async(id,a)=>{try{await rpc('admin_level',{p_id:id,p_action:a});await show()}catch(e){fail(e)}};
+ $('levels').replaceChildren(...o.levels.map(l=>{const see=el('button',{textContent:'看照片'}),flip=el('button',{textContent:l.hidden?'恢復並清除檢舉':'先隱藏'}),del=el('button',{textContent:'永久刪除'}),li=el('li');
+  see.onclick=async()=>{try{see.disabled=true;li.prepend(el('img',{alt:l.title,src:'data:image/jpeg;base64,'+await rpc('admin_image',{p_id:l.id})}))}catch(e){see.disabled=false;fail(e)}};
+  flip.onclick=()=>act(l.id,l.hidden?'restore':'hide');twice(del,'再按一次刪除',()=>act(l.id,'delete'));
+  li.append(el('div',{},el('b',{textContent:l.title}),el('p',{textContent:`分享碼 ${l.code}，${day(l.created_at)} 建立，${day(l.expires_at)} 到期`}),
+   ...(l.reports||l.hidden?[el('p',{className:'warn',textContent:`${l.hidden?'已隱藏，':''}${l.reports} 人檢舉${l.reasons?'：'+l.reasons.split(', ').map(x=>WHY[x]).join('、'):''}`})]:[]),el('div',{className:'row'},see,flip,del)));return li}));
+ $('names').replaceChildren(...o.likes.map(k=>{const b=el('button',{textContent:'改成匿名'});b.onclick=async()=>{try{await rpc('admin_clear_name',{p_id:k.id});await show()}catch(e){fail(e)}};return el('li',{},el('div',{},el('b',{textContent:k.name})),b)}))}
+$('in').onclick=()=>Community.signIn().catch(fail);$('out').onclick=async()=>{await Community.signOut();location.reload()};
+(async()=>{if(!Community.on)return void($('msg').textContent='還沒有設定 Supabase。');let s=null;try{s=await Community.session()}catch{}history.replaceState(null,'',location.pathname);
+ $('in').hidden=!!s;$('out').hidden=!s;if(!s)return void($('msg').textContent='請用管理員的 Google 帳號登入。');try{await show()}catch(e){fail(e)}})();
+}</script></body></html>
