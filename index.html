@@ -12,7 +12,7 @@
 body{margin:0;background:var(--bg);color:var(--ivory);font:400 17px/1.65 var(--b);font-variant-numeric:lining-nums;overflow-x:clip}
 h1,h2{font-family:var(--d);font-weight:600;margin:0}
 main{max-width:1240px;margin:auto;padding:28px max(16px,3vw) 44px}
-header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 28px;margin-bottom:20px}
+#game header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 28px;margin-bottom:20px}
 h1{font-size:clamp(34px,5vw,50px);line-height:1.1;overflow-wrap:anywhere}
 #stat{margin:0 0 0 auto;font-size:18px}#stat b{font:600 27px var(--d);font-variant-numeric:lining-nums;color:var(--champ)}
 .play{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:28px;align-items:stretch}
@@ -39,8 +39,8 @@ option{background:var(--ivory);color:var(--text)}option:disabled{color:#8b7a7c}
 #opts button:hover:enabled{background:#f1e6e0;border-color:var(--wine)}
 /* 立體按鈕：平常浮起，按下時凹進去，放開會彈回來（spring）。--face 是面、--edge 是側邊 */
 :where(body){--face0:#4b1b2a;--edge:#8d5f63}:where(dialog,aside,#nf,#sign .card,#words,#review .rv,#ranks .card){--face0:#fff;--edge:#cbb1a8}
-:where(button,.file):where(:not(#menu *,#social *,#fl *,#gl *,.way *,.tabs *,.x,.bell,#cm-l *,#be-l *,#g-path,#g-make,#pk,#rv-go,.swap,#n-out)){--up:1;--face:var(--face0);position:relative;box-shadow:inset 0 1px 0 #ffffff40,0 4px 0 var(--edge),0 6px 10px #0000002e;margin-bottom:4px}
-:where(button,.file):where(:not(#menu *,#social *,#fl *,#gl *,.way *,.tabs *,.x,.bell,#cm-l *,#be-l *,#g-path,#g-make,#pk,#rv-go,.swap,#n-out)):active:enabled{transform:translateY(4px);box-shadow:inset 0 3px 6px #00000059}
+:where(button,.file):where(:not(#site *,#menu *,#social *,#fl *,#gl *,.way *,.tabs *,.x,.bell,#cm-l *,#be-l *,#g-path,#g-make,#pk,#rv-go,.swap,#n-out)){--up:1;--face:var(--face0);position:relative;box-shadow:inset 0 1px 0 #ffffff40,0 4px 0 var(--edge),0 6px 10px #0000002e;margin-bottom:4px}
+:where(button,.file):where(:not(#site *,#menu *,#social *,#fl *,#gl *,.way *,.tabs *,.x,.bell,#cm-l *,#be-l *,#g-path,#g-make,#pk,#rv-go,.swap,#n-out)):active:enabled{transform:translateY(4px);box-shadow:inset 0 3px 6px #00000059}
 :where(.tabs) [aria-pressed=true]{box-shadow:inset 0 3px 6px #00000040}.main,.go{--edge:#a5854f}:is(aside,#nf,#sign,dialog,#ranks .card) .main{--edge:#2b0712}#opts .good{--edge:#17382b}
 :is(button,select,input):focus-visible,.file:focus-within{outline:2px solid var(--champ);outline-offset:3px}
 :is(aside,#nf,#words) :is(button,input):focus-visible{outline-color:var(--wine)}
@@ -127,7 +127,13 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 #m-mine,dialog details{margin-top:26px;border-top:1px solid #d8c2bb;padding-top:18px}summary{cursor:pointer;min-height:32px}#m-dmsg{margin-top:12px}
 #m-list{list-style:none;margin:0;padding:0}#m-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0}#m-list b,#m-list .code{display:block;overflow-wrap:anywhere}#m-list .code{font-size:16px;color:#6d5a5d}#m-list button{flex:none;font-size:16px}
 #l-names{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font:600 22px/1.4 var(--d);max-height:200px;overflow:auto;overflow-wrap:anywhere}#l-names:empty{display:none}#l-anon{margin-top:6px;color:#6d5a5d}#r-msg{margin-top:12px}
+/* 頂部橫條：上層是名稱，下層是頁面連結，目前的頁面用金線標出 */
+#site{color:var(--wine);position:relative;z-index:65}#site .s1{background:#fcf9f5}#site .s2{background:#eee1d6}#site .s1>div,#site .s2>div{max-width:1240px;margin:auto;padding:0 max(16px,3vw);display:flex;align-items:center}#site .s1>div{min-height:64px;justify-content:space-between;gap:12px}
+#brand{display:flex;align-items:center;gap:10px;margin:0;font:600 27px/1.1 var(--d);white-space:nowrap}#brand svg{flex:none}#brand path{fill:var(--wine)}#site .s2>div{gap:clamp(12px,3.4vw,40px);overflow-x:auto;scrollbar-width:none}#site .s2 button{flex:none;min-height:50px;padding:3px 0 0;border:0;border-bottom:3px solid #0000;border-radius:0;background:none;color:#6b4750;font-size:17px}#site .s2 button:hover{color:var(--wine)}#site .s2 [aria-current]{color:var(--wine);font-weight:700;border-bottom-color:#b98a2f}#site #g-make{color:var(--wine);line-height:1.25;text-align:right}#site .bell{color:var(--wine)}#site :focus-visible{outline-color:var(--wine);outline-offset:-2px}#site #corner{margin:0}#site #g-path{margin:0}
+#who,#sign,#level{min-height:calc(100vh - 64px);min-height:calc(100dvh - 64px)}@media(max-width:420px){#brand{font-size:20px;gap:7px}#brand svg{width:26px}#site #corner{gap:4px}#site #g-make{font-size:14px}}
 </style></head><body>
+<header id="site" lang="en" hidden><div class="s1"><div><p id="brand"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 8h5.2a2.6 2.6 0 1 1 4.6 0H18v5.2a2.6 2.6 0 1 1 0 4.6V22H3z"/></svg>Word Puzzle</p><div id="corner"><button class="com" id="g-make" type="button" hidden>Want to make your puzzle?</button><button class="bell" type="button" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3.2a6 6 0 0 0-6 6v4.3L4.2 17h15.6L18 13.5V9.2a6 6 0 0 0-6-6z"/><path d="M9.8 19.5a2.3 2.3 0 0 0 4.4 0"/></svg><b></b></button></div></div></div>
+<nav class="s2" aria-label="Pages"><div><button id="g-play" type="button" data-v="game">Puzzle</button><button id="g-path" type="button" data-v="level">My path</button><button id="g-words" type="button" data-v="bank">Word bank</button><button id="g-rank" type="button" data-v="ranks">Ranking</button><button id="g-rev" type="button" data-v="review">Review</button></div></nav></header>
 <section id="bank" lang="en"><button class="bell" type="button" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3.2a6 6 0 0 0-6 6v4.3L4.2 17h15.6L18 13.5V9.2a6 6 0 0 0-6-6z"/><path d="M9.8 19.5a2.3 2.3 0 0 0 4.4 0"/></svg><b></b></button><div class="top"><div class="in"><div><h1 id="b-h">Word Bank</h1><p id="b-p"></p></div><svg id="art" viewBox="-20 -20 640 440" aria-hidden="true"></svg><div class="row" id="b-hi" hidden><button class="go" id="b-res" type="button">Resume</button><button id="b-not" type="button"></button></div><div class="row" id="b-row"><button class="go" id="b-go" type="button"></button><button id="b-lv" type="button">My path</button></div><div class="row com" id="b-com" hidden><button id="b-make" type="button">Make a puzzle</button><button class="like com" type="button" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.3A5 5 0 0 1 12 6.2a5 5 0 0 1 9.5 2.1c0 3.7-2.5 7.2-9.5 12.2z"/></svg><span>Like</span></button></div></div></div>
 <div class="in" id="luck" hidden><h2>Rare animals found this week</h2><ul id="luck-l"></ul><p id="luck-p"></p></div><div class="in" id="b-list" hidden><ul id="words"></ul></div></section>
 <section id="sign" lang="en" hidden><div class="card"><h1>Your account</h1><p>Sign in with just a name and a password. Then you can make your own puzzles, and like and comment on pictures. You can also play without an account.</p><p class="gf" hidden>Your friend sent you a gift. Create an account and finish one puzzle, and you both unlock 👍 😂 😮 😢 🙏 for pictures.</p><div id="s-auth"></div><button id="s-skip" type="button">Play without signing in</button><p class="fine">Other players see your name in the ranking, on pictures you make, and when you find a rare animal. You can hide it in the ranking. <a href="privacy.html">Privacy policy</a></p></div></section>
@@ -136,7 +142,6 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 <div id="lv"></div><p id="lv-m" role="status"></p><button id="lv-back" type="button">Back</button></div></section>
 <section id="who" lang="en" hidden><form id="nf" novalidate><h1 id="nh"><label for="name">What is your name?</label><span id="n-hi"></span></h1><input id="name" maxlength="20" autocomplete="nickname" aria-describedby="name-h"><p id="name-h">We suggest your real name. When you comment on a friend’s picture, they will know it is you!</p><label class="com" id="code-l" for="code" hidden>A friend’s name <span>(optional)</span></label><input class="com" id="code" list="players" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="code-h" hidden><datalist id="players"></datalist><p class="com" id="code-h" hidden>Want to play pictures a friend made? Choose or type your friend’s name, and your next maps will be their pictures. You can also leave this empty.</p><p id="ne" role="alert"></p><button class="main" id="n-go" type="submit">Start the game</button><button id="n-back" type="button">Back</button><p class="fine" id="n-acc" hidden>Signed in as <span id="n-mail"></span>. <button id="n-out" type="button">Sign out</button></p></form></section>
 <main id="game" lang="en" hidden><p id="now" role="status" hidden></p>
-<div id="corner"><button id="g-path" type="button">‹ My path</button><button class="com" id="g-make" type="button" hidden>Want to make your puzzle?</button><button class="bell" type="button" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3.2a6 6 0 0 0-6 6v4.3L4.2 17h15.6L18 13.5V9.2a6 6 0 0 0-6-6z"/><path d="M9.8 19.5a2.3 2.3 0 0 0 4.4 0"/></svg><b></b></button></div>
 <header><h1 id="gt">Word Puzzle</h1><p id="stat" aria-live="polite"></p><div class="row"><button id="g-bank" type="button">Word bank <span>(check words you have learned)</span></button><button id="snd" type="button"></button></div><div id="prog"><p><b id="pn"></b> of 1000 words learned</p><div class="bar" aria-hidden="true"><i id="pb"></i></div><p id="pr" aria-live="polite"></p><button id="pk" type="button" hidden>Ranking</button></div></header>
 <div id="shared" hidden><h2 id="ct"></h2><div class="row"><button id="skip" type="button">Skip</button><button id="rep" type="button">Report</button></div></div>
 <div class="play tall">
@@ -215,9 +220,9 @@ Do not tell me which animal you chose. Let the finished photo reveal the answer.
 <dialog id="rare" lang="en" aria-labelledby="ra-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="ra-h">You found a rare animal!</h2><div id="ra-c" aria-hidden="true"><div><i></i><span><i></i><b></b></span></div></div><p id="ra-t"></p><p id="ra-n"></p><div class="row"><button class="main" id="ra-ok" type="button">Keep the card</button></div></dialog>
 <dialog id="ask" lang="en" aria-labelledby="a-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="a-h">Leave this map?</h2><p id="a-t"></p><div class="row"><button class="main" id="a-yes" type="button">Yes, play my picture</button><button id="a-no" type="button">No, finish this map first</button></div></dialog>
 <dialog id="report" lang="en" aria-labelledby="r-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="r-h">Report this picture</h2><form id="rf" novalidate><div id="r-body"><label class="check"><input type="radio" name="why" value="consent"><span>Someone in it did not agree to this</span></label><label class="check"><input type="radio" name="why" value="inappropriate"><span>It is not suitable for school</span></label><label class="check"><input type="radio" name="why" value="other"><span>Something else is wrong</span></label><button class="main" id="r-go" type="submit">Send the report</button></div><p id="r-msg" role="status"></p></form></dialog>
-<script src="questions.js?v=27"></script>
-<script src="config.js?v=27"></script>
-<script src="community.js?v=27"></script><script src="effects.js?v=27"></script>
+<script src="questions.js?v=28"></script>
+<script src="config.js?v=28"></script>
+<script src="community.js?v=28"></script><script src="effects.js?v=28"></script>
 <script>{
 const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -264,7 +269,7 @@ let RK=null,rkOn=false,rkT=0,rkN=0;
 const okNow=()=>(S.ok||[]).filter(w=>byWord[w]?.l===LV);
 /* 這一週的星期一（台灣時間），和資料庫的算法相同 */
 const week=()=>{const d=new Date(Date.now()+288e5);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)};
-function prog(){const n=okNow().length,k=RK&&RK.l===LV&&RK.s===S?RK:null,who=x=>x||'an anonymous player';$('pn').textContent=n;$('pb').style.width=n/10+'%';$('pk').hidden=!rkOn;
+function prog(){const n=okNow().length,k=RK&&RK.l===LV&&RK.s===S?RK:null,who=x=>x||'an anonymous player';$('pn').textContent=n;$('pb').style.width=n/10+'%';$('pk').hidden=$('g-rank').hidden=!rkOn;
  const L=[];if(k){if(!k.rank)L.push('Learn one word to get a rank.');else{L.push(`Rank ${k.rank} of ${k.total}`);if(k.up_n!=null)L.push(`Behind ${who(k.up)} (${k.up_n})`);if(k.down_n!=null)L.push(`Ahead of ${who(k.down)} (${k.down_n})`)}if(!read(KEY+'-rank-note'))L.push('Other players can see your name in the ranking. Open it if you want to hide your name.')}
  $('pr').replaceChildren(...L.map(t=>{const e=document.createElement('span');e.textContent=t;return e}))}
 async function sendRank(){if(!S.g)return;const me=S,l0=LV,no=++rkN,nm=await Community.user(),u=nm.toLowerCase();if(!u||!rkOn||me!==S)return;
@@ -411,7 +416,9 @@ const say=t=>{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;s
 $('say').onclick=()=>say(byWord[S.g.open.w].s.replace(/[\[\]]/g,''));
 /* 畫面：單字庫 → 登入（可跳過）→ 級數 → 名字 → 遊戲 */
 let view='bank';
-const go=v=>{view=v;for(const[k,i]of[['bank','bank'],['sign','sign'],['level','level'],['who','who'],['game','game'],['review','review'],['ranks','ranks']])$(i).hidden=k!==v;scrollTo(0,0);if(v==='who'){$($('nf').classList.contains('acct')?'code':'name').focus();if(Community.on)Community.makers().then(a=>$('players').replaceChildren(...a.map(m=>new Option(m.name,m.name)))).catch(()=>{})}};
+const topBar=v=>{const on=!!S?.g&&!['sign','who'].includes(v);$('site').hidden=v==='bank'&&$('bank').classList.contains('first');$('corner').hidden=document.querySelector('#site .s2').hidden=!on;$('g-rank').hidden=!rkOn;$('g-make').style.display=v==='game'?'':'none';
+ document.querySelectorAll('#site [data-v]').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))};
+const go=v=>{view=v;for(const[k,i]of[['bank','bank'],['sign','sign'],['level','level'],['who','who'],['game','game'],['review','review'],['ranks','ranks']])$(i).hidden=k!==v;topBar(v);scrollTo(0,0);if(v==='who'){$($('nf').classList.contains('acct')?'code':'name').focus();if(Community.on)Community.makers().then(a=>$('players').replaceChildren(...a.map(m=>new Option(m.name,m.name)))).catch(()=>{})}};
 /* 這台裝置上次玩的人。登入的話用帳號的名字；還沒有存檔時，接上次用別的名字玩的進度 */
 let other=false;
 const saved=n=>{const l=read(KEY+'-last');let s=read(slot(n));if(s?.g)return s;s=l&&!other&&read(slot(l));return s?.g&&(!s.acct||s.acct===n.toLowerCase())?s:null};
@@ -459,7 +466,7 @@ function paths(){const s=playing?S:norm(read(slot(known()||''))||(known()?saved(
   const c=document.createElement('section');c.dataset.s=l;c.innerHTML=`<div class="ban"><div><h2>${l+1}000 words</h2><p>${['Level 4 of the official list','Level 5, more difficult','Level 6, the most difficult'][l-4]}</p></div><b>${done.length} done</b></div>`;c.append(w);
   if(lock>show){const m=document.createElement('p');m.className='more';m.textContent=`and ${lock-show} more`;c.append(m)}return c}))}
 $('lv-j').onclick=e=>{const l=e.target.closest('button')?.dataset.j;if(l)document.querySelector(`#lv [data-s="${l}"]`).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
-$('g-path').onclick=()=>level(true);
+$('g-path').onclick=()=>level(true);$('g-play').onclick=()=>{if(view!=='game'){go('game');prog();rankSoon(0)}};$('g-words').onclick=()=>bank(true);$('g-rank').onclick=e=>ranks(e.currentTarget);$('g-rev').onclick=e=>review(e.currentTarget);
 /* 開場不列單字；從遊戲打開時，只列這位玩家答過的字 */
 const bank=inGame=>{const met=inGame?S.met.map(w=>byWord[w]).filter(Boolean).sort((a,b)=>a.w<b.w?-1:1):[];
  $('bank').classList.toggle('first',!inGame);$('b-list').hidden=!met.length;$('b-go').textContent=inGame?'Back to the game':'Start';
@@ -477,7 +484,7 @@ const back=(id,from)=>{$(id).textContent=from==='game'?'‹ Back to the game':'�
 const last=()=>S.g?S:read(slot(read(KEY+'-last')||''))||S;
 const missed=()=>(last().wrong||[]).filter(w=>byWord[w]);
 let review,ranks;
-{let y=0,from='game',by;$('rv-go').onclick=e=>review(e.currentTarget);review=b=>{by=b;from=view;y=scrollY;back('rv-back',from);const a=missed().filter(w=>byWord[w]).map(w=>byWord[w]);$('rv-p').textContent=a.length?`${a.length} ${a.length===1?'word':'words'} you missed. Answer a word correctly once in the game and it leaves this list.`:'You have no missed words. When you answer a word wrong, you will find it here.';
+{let y=0,from='game',by;$('rv-go').onclick=e=>review(e.currentTarget);review=b=>{by=b;from=S?.g?'game':'bank';y=view===from?scrollY:0;back('rv-back',from);const a=missed().filter(w=>byWord[w]).map(w=>byWord[w]);$('rv-p').textContent=a.length?`${a.length} ${a.length===1?'word':'words'} you missed. Answer a word correctly once in the game and it leaves this list.`:'You have no missed words. When you answer a word wrong, you will find it here.';
  $('rv-l').innerHTML=[[4,5000],[5,6000],[6,7000]].map(([l,n])=>{const b=a.filter(q=>q.l===l).sort((p,q)=>p.w<q.w?-1:1);return b.length?`<h2>${n} words</h2><table class="rv"><thead><tr><th scope="col">Word</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead><tbody>${b.map(q=>`<tr><th scope="row">${esc(q.w)}${voice?`<button type="button" data-w="${esc(q.w)}" aria-label="Listen to ${esc(q.w)}">Listen</button>`:''}</th><td>${esc(q.e)}<span lang="zh-Hant">${esc(q.m)}</span></td><td>${esc(q.s).replace(/&#91;|\[/,'<b>').replace(/&#93;|\]/,'</b>')}</td></tr>`).join('')}</tbody></table>`:''}).join('');
  go('review');$('rv-back').focus({preventScroll:true})};
 $('rv-back').onclick=()=>{go(from);scrollTo(0,y);by.focus({preventScroll:true})};
@@ -493,7 +500,7 @@ async function list(sync){const me=++no,say=t=>{$('rk-t').textContent=t};tabs();
   let last=0;$('rk-l').replaceChildren(...k.rows.flatMap(x=>{const e=document.createElement('li'),a=[e];e.className=(x.me?'me ':'')+(x.rank<4?'top':'');for(const t of[x.rank,x.name||(x.me?'You (name hidden)':'Anonymous'),x.n+(x.n===1?' word':' words')]){const q=document.createElement('span');q.textContent=t;e.append(q)}if(x.me&&x.name)e.children[1].append(' (you)');{const b=x.name&&badge(x.badge);if(b)e.children[1].append(b)}
    if(x.rank>last+1){const g=document.createElement('li');g.className='gap';g.textContent='…';a.unshift(g)}last=x.rank;return a}))}
  catch(e){if(me===no){say('');$('rk-e').textContent=Community.message(e)}}}
-$('pk').onclick=e=>ranks(e.currentTarget);ranks=b=>{by=b;from=view;back('rk-back',from);y=scrollY;l=LV;wk=true;go('ranks');$('rk-back').focus({preventScroll:true});list(true)};
+$('pk').onclick=e=>ranks(e.currentTarget);ranks=b=>{by=b;from=S?.g?'game':'bank';back('rk-back',from);y=view===from?scrollY:0;l=LV;wk=true;go('ranks');$('rk-back').focus({preventScroll:true});list(true)};
 $('rk-back').onclick=()=>{no++;go(from);scrollTo(0,y);by.focus({preventScroll:true});rankSoon(0)};
 $('rk-w').onclick=()=>{wk=true;list()};$('rk-a').onclick=()=>{wk=false;list()};$('rk-lv').onclick=e=>{const b=e.target.closest('button');if(b){l=+b.dataset.l;list()}};
 $('rk-s').onchange=async e=>{const b=e.target,v=b.checked;b.disabled=true;$('rk-e').textContent='';let bad='';try{await Community.rpc('rank_name',{p_show:v})}catch(x){b.checked=!v;bad=Community.message(x)}b.disabled=false;if(bad)$('rk-e').textContent=bad;else await list();b.focus({preventScroll:true})};

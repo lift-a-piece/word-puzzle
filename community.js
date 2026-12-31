@@ -306,12 +306,13 @@ const Community = (() => {
     return G;
   }
   const invitedNote = () => document.querySelectorAll('.gf').forEach(e => { e.hidden = !gOn || !store.get(INV) || !!store.get(USER) });
+  let stay = false;                           // 邀請畫面開著時，只有右上角的 × 能關
   function showGift(done) {                   // done = 剛解鎖；否則是邀請畫面
     const inn = !!G; $('gi-h').textContent = done ? 'New reactions unlocked!' : 'A free gift for you';
     $('gi-t').textContent = done ? (G.friends ? 'Your friend joined and finished a puzzle.' : 'Your gift is ready.') + ' You can now use these under every picture.'
       : `Send your link to one friend. When they create an account with it and finish one puzzle, you both unlock these reactions.${G?.friends ? ` ${G.friends} ${G.friends === 1 ? 'friend has' : 'friends have'} joined so far.` : ''}`;
-    $('gi-in').hidden = done || !inn; $('gi-sign').hidden = done || inn; $('gi-ok').textContent = done ? 'Great!' : 'Maybe later'; $('gi-say').textContent = '';
-    if (inn && !done) $('gi-m').value = `我最近在玩一個背學測單字的拼圖遊戲 🧩\n答對一題就拿掉一塊，最後會看到底下藏的照片。\n用我的連結建立帳號並玩完一張，我們都會解鎖新表情 👍😂😮😢🙏\n\n${location.origin}${location.pathname}?i=${G.code}`;
+    $('gi-in').hidden = done || !inn; $('gi-sign').hidden = done || inn; $('gi-ok').hidden = !done; $('gi-ok').textContent = 'Great!'; stay = !done; $('gi-say').textContent = '';
+    if (inn && !done) $('gi-m').value = `背單字的拼圖遊戲(Word Puzzle):\n\n答對一題就拿掉一塊，最後會看到底下藏的照片。\n用以下我的連結建立帳號並玩完一張拼圖，我們都會解鎖新表情 👍😂😮😢🙏\n${location.origin}${location.pathname}?i=${G.code}`;
     if (!$('gift').open) open('gift'); $('gift').scrollTop = 0;
   }
   async function invite(auto) {               // auto = 遊戲中自動跳出；已經解鎖的人不打擾
@@ -391,8 +392,8 @@ const Community = (() => {
     if (!on) return;
     document.querySelectorAll('.com').forEach(e => e.hidden = false);
     document.querySelectorAll('dialog').forEach(d => {
-      d.querySelector('.x').onclick = () => d.close();
-      d.addEventListener('click', e => { if (e.target === d) d.close() });
+      d.querySelector('.x').onclick = () => { if (d.id === 'gift') stay = false; d.close() };
+      d.addEventListener('click', e => { if (e.target === d && !(d.id === 'gift' && stay)) d.close() });
     });
 
     authBox($('s-auth'), async () => { await account(); hooks.start(); refresh().catch(() => {}) });
@@ -472,6 +473,9 @@ const Community = (() => {
     item('mn-i', b => { b.focus({ preventScroll: true }); invite() });
     authBox($('gi-auth'), async () => { await account(); refresh().catch(() => {}); try { await gifts() } catch {} if ($('gift').open) showGift(false) });
     $('gi-ok').onclick = () => $('gift').close();
+    $('gift').addEventListener('keydown', e => { if (stay && e.key === 'Escape') e.preventDefault() });
+    $('gift').addEventListener('cancel', e => { if (stay) e.preventDefault() });
+    $('gift').addEventListener('close', () => { if (stay) $('gift').showModal() });   // 手機的返回鍵會強制關閉，再打開
     $('gi-c').onclick = async () => { const m = $('gi-m'); let ok = true; try { await navigator.clipboard.writeText(m.value) } catch { m.focus(); m.select(); try { ok = document.execCommand('copy') } catch { ok = false } } $('gi-say').textContent = ok ? 'Copied. Now paste it in LINE or any other app.' : 'Please select the message and copy it.' };
     $('gi-s').hidden = !navigator.share; $('gi-s').onclick = () => navigator.share({ text: $('gi-m').value }).catch(() => {});
     plReady(rpc('my_likes')).then(ok => { plOn = ok; bell().catch(() => {}); if (now) social(now, title) });

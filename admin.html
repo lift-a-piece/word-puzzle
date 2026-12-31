@@ -9,7 +9,7 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:12px}li{background:#fbf7f
 #rel ol{margin:0;padding-left:1.6em}#rel ol li,#rel .tree li{display:list-item;padding:3px 0;background:none}#rel .tree,#rel .tree ul{display:block;list-style:none;padding-left:0}#rel .tree ul{padding-left:18px;margin-left:8px;border-left:2px solid #d8c2bb}#rel summary{cursor:pointer;min-height:36px}#rel .no{color:#6d5a5d}</style></head><body><main><h1>Word Puzzle 管理</h1><p id="msg" role="status">載入中…</p><div class="row"><button id="out" hidden>登出</button></div>
 <div id="in" lang="en" hidden></div><div id="all" hidden><h2 id="lh"></h2><ul id="levels"></ul><h2 id="ch" hidden>留言</h2><ul id="talks"></ul><h2 id="gh" hidden>玩家之間的互動</h2><div id="rel" hidden><p>這裡只看得出遊戲裡的互動，不代表兩個人實際上熟不熟。照片 90 天後刪除，上面的讚和留言也會一起消失。</p><button id="g-n" type="button" aria-pressed="false">顯示名字</button>
 <h3>關係圖</h3><p id="g-t"></p><div class="pan"><svg id="net" viewBox="0 0 900 640" role="group" aria-label="關係圖"></svg></div><p id="g-d" role="status"></p><div id="g-top"></div><h3>邀請樹</h3><p id="i-t"></p><div id="i-l"></div></div><h2>公開的按讚名字</h2><ul id="names"></ul><h2>單字排名</h2><ul id="scores"></ul></div></main>
-<script src="config.js?v=27"></script><script src="community.js?v=27"></script>
+<script src="config.js?v=28"></script><script src="community.js?v=28"></script>
 <script>{
 const $=i=>document.getElementById(i),{rpc,el,twice}=Community,WHY={consent:'有人沒同意',inappropriate:'不適合學校',other:'其他問題'};
 const day=t=>new Date(t).toLocaleDateString('zh-TW');
