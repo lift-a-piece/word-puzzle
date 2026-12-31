@@ -21,9 +21,9 @@ h1{font-size:clamp(34px,5vw,50px);line-height:1.1;overflow-wrap:anywhere}
 .p path{stroke:#8f6c69;stroke-width:2;stroke-linejoin:round}
 .p text{font:500 46px var(--d);fill:#4a2029;font-variant-numeric:lining-nums;text-anchor:middle;dominant-baseline:central;pointer-events:none}
 .p:hover path{fill:#eadad3}.p:focus-visible path,.p.on path{fill:var(--wine);stroke:var(--champ);stroke-width:5}.p:focus-visible text,.p.on text{fill:var(--ivory)}
-.p.off{pointer-events:none;transform-box:fill-box;transform-origin:center;animation:off .8s cubic-bezier(.4,0,.6,1) forwards}
+.p.off{pointer-events:none;transform-box:fill-box;transform-origin:center;animation:off .45s ease-out forwards}
 .p.no{animation:no .35s}
-@keyframes off{to{transform:translateY(-30px) scale(1.06);opacity:0}}
+@keyframes off{to{opacity:0}}#fx{position:fixed;inset:0;width:100%;height:100%;z-index:60;pointer-events:none}#snd{font-size:16px;min-height:44px;padding:4px 14px;color:var(--rose)}
 @keyframes no{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 aside,#nf,#words li{background:var(--ivory);color:var(--text)}
 aside{padding:30px 28px;display:flex;flex-direction:column;gap:16px}
@@ -122,7 +122,7 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 <section id="who" lang="en" hidden><form id="nf" novalidate><h1 id="nh"><label for="name">What is your name?</label></h1><input id="name" maxlength="20" autocomplete="nickname" aria-describedby="name-h"><p id="name-h">Type your real name in Chinese.</p><label class="com" id="code-l" for="code" hidden>A friend’s name <span>(optional)</span></label><input class="com" id="code" list="players" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="code-h" hidden><datalist id="players"></datalist><p class="com" id="code-h" hidden>Want to play pictures a friend made? Choose or type your friend’s username, and your next maps will be their pictures. You can also leave this empty.</p><p id="ne" role="alert"></p><button class="main" id="n-go" type="submit">Start the game</button><button id="n-back" type="button">Back</button><p class="fine" id="n-acc" hidden>Signed in as <span id="n-mail"></span>. <button id="n-out" type="button">Sign out</button></p></form></section>
 <main id="game" lang="en" hidden><p id="now" role="status" hidden></p>
 <div id="corner"><button class="com" id="g-make" type="button" hidden>Want to make your puzzle?</button><button class="bell" type="button" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3.2a6 6 0 0 0-6 6v4.3L4.2 17h15.6L18 13.5V9.2a6 6 0 0 0-6-6z"/><path d="M9.8 19.5a2.3 2.3 0 0 0 4.4 0"/></svg><b></b></button></div>
-<header><h1 id="gt">Word Puzzle</h1><p id="stat" aria-live="polite"></p><div class="row"><button id="g-bank" type="button">Word bank <span>(check words you have learned)</span></button></div><div id="prog"><p><b id="pn"></b> of 1000 words learned</p><div class="bar" aria-hidden="true"><i id="pb"></i></div><p id="pr" aria-live="polite"></p><button id="pk" type="button" hidden>Ranking</button></div></header>
+<header><h1 id="gt">Word Puzzle</h1><p id="stat" aria-live="polite"></p><div class="row"><button id="g-bank" type="button">Word bank <span>(check words you have learned)</span></button><button id="snd" type="button"></button></div><div id="prog"><p><b id="pn"></b> of 1000 words learned</p><div class="bar" aria-hidden="true"><i id="pb"></i></div><p id="pr" aria-live="polite"></p><button id="pk" type="button" hidden>Ranking</button></div></header>
 <div id="shared" hidden><h2 id="ct"></h2><div class="row"><button id="skip" type="button">Skip</button><button id="rep" type="button">Report</button></div></div>
 <div class="play tall">
 <div><svg id="board" viewBox="0 0 960 1200" role="group" aria-label="Puzzle board"><g id="pic"></g><g id="pcs"></g></svg>
@@ -197,9 +197,9 @@ Do not tell me which animal you chose. Let the finished photo reveal the answer.
 <dialog id="fr" lang="en" aria-labelledby="fr-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="fr-h">Play a friend’s map next?</h2><div class="fr"><p id="fr-t"></p><ul id="fr-l"></ul><p id="f-err" class="err" role="alert"></p><button id="f-no" type="button">No, choose a random map</button><details id="fr-d"><summary>My friend is not on the list</summary><form id="ff" novalidate><label for="f-name">Your friend’s username</label><input id="f-name" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false"><button id="f-go" type="submit">Play these pictures</button></form></details></div></dialog>
 <dialog id="ask" lang="en" aria-labelledby="a-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="a-h">Leave this map?</h2><p id="a-t"></p><div class="row"><button class="main" id="a-yes" type="button">Yes, play my picture</button><button id="a-no" type="button">No, finish this map first</button></div></dialog>
 <dialog id="report" lang="en" aria-labelledby="r-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="r-h">Report this picture</h2><form id="rf" novalidate><div id="r-body"><label class="check"><input type="radio" name="why" value="consent"><span>Someone in it did not agree to this</span></label><label class="check"><input type="radio" name="why" value="inappropriate"><span>It is not suitable for school</span></label><label class="check"><input type="radio" name="why" value="other"><span>Something else is wrong</span></label><button class="main" id="r-go" type="submit">Send the report</button></div><p id="r-msg" role="status"></p></form></dialog>
-<script src="questions.js?v=21"></script>
-<script src="config.js?v=21"></script>
-<script src="community.js?v=21"></script>
+<script src="questions.js?v=22"></script>
+<script src="config.js?v=22"></script>
+<script src="community.js?v=22"></script><script src="effects.js?v=22"></script>
 <script>{
 const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -265,7 +265,7 @@ function idle(){const g=S.g,sh=g.pic==='x';Community.social(sh&&g.won?X.code:nul
   $('ip').textContent=(sh?`“${X.title}” has joined your guest pictures.`:`The ${MAP[g.pic][1]} has joined you.`)+(six?' You have met all six companions!':'')+` You got ${g.ok} right and ${g.miss} wrong.`+(!own()&&!fresher(S).length&&!S.q?.length?' You have seen every map, so they will now repeat in a random order. New ones appear when players share their pictures.':'');
   if(w)$('ib').append(btn(w==='back'?'Continue your map':'Next map',w==='back'?next:askNext,1));$('ib').append(btn('Play again',()=>start(g.pic,g.n,'all'),!w));if(S.wrong.length)$('ib').append(btn('Review missed words',()=>start(g.pic,12,'w')))}
  else{$('it').textContent=g.gone.length?'Pick another piece':'Pick a piece to start';$('ip').textContent='Read the sentence and choose the word that fits the blank. A right answer removes the piece. A wrong answer shows you the correct word, and the piece stays for a new question.'}}
-function draw(){Community.social(null);const sh=S.g.pic==='x';$('shared').hidden=!sh;{const n=sh&&S.x.named&&X.author;$('now').hidden=!n;$('now').textContent=n?`You are currently playing ${n}’s map`:''}$('ct').textContent=sh?X.title:'';if(sh&&X.author){const e=document.createElement('span');e.textContent=` (by ${X.author})`;$('ct').append(e)}drawPic();drawPieces();stat();S.g.open&&!S.g.won?show():idle()}
+function draw(){Effects.clear();Community.social(null);const sh=S.g.pic==='x';$('shared').hidden=!sh;{const n=sh&&S.x.named&&X.author;$('now').hidden=!n;$('now').textContent=n?`You are currently playing ${n}’s map`:''}$('ct').textContent=sh?X.title:'';if(sh&&X.author){const e=document.createElement('span');e.textContent=` (by ${X.author})`;$('ct').append(e)}drawPic();drawPieces();stat();S.g.open&&!S.g.won?show():idle()}
 /* 級數：4 = 5000 單，5 = 6000 單，6 = 7000 單。進度共用，只換題目 */
 let LV=[4,5,6].includes(read(KEY+'-level'))?read(KEY+'-level'):6;
 /* 先出還沒答對過的字，全部答對過就重新輪 */
@@ -286,8 +286,10 @@ function answer(k){const g=S.g,o=g.open;if(!o||o.done!=null)return;const q=byWor
  if(y){learned(o.w);g.ok++;if(!(S.used??=[]).includes(o.w))S.used.push(o.w);g.gone.push(o.i);S.wrong=S.wrong.filter(w=>w!==o.w)}
  else{g.miss++;if(!S.wrong.includes(o.w))S.wrong.unshift(o.w);g.queue.splice(4,0,o.w);const e=$('p'+o.i);e.classList.add('no');setTimeout(()=>e.classList.remove('no'),400)}
  save();stat();show();$('next').focus({preventScroll:true});$('fb').scrollIntoView({block:'nearest'})}
+/* 完成時照片要在畫面裡，才看得到揭曉 */
+const seeBoard=()=>{const b=$('board').getBoundingClientRect();if(b.top<0||b.top>innerHeight*.45)scrollTo({top:Math.max(0,scrollY+b.top-($('now').hidden?16:64))})};
 function close(){const g=S.g,o=g.open;if(!o||o.done==null)return;const e=$('p'+o.i);g.open=null;e?.classList.remove('on');
- if(e&&g.gone.includes(o.i)){e.parentNode.append(e);e.classList.add('off');e.removeAttribute('id');e.setAttribute('tabindex','-1');setTimeout(()=>e.remove(),820)}
+ if(e&&g.gone.includes(o.i)){const all=g.gone.length===g.n;if(all)seeBoard();Effects[all?'done':'piece'](e.querySelector('path'));e.parentNode.append(e);e.classList.add('off');e.removeAttribute('id');e.setAttribute('tabindex','-1');setTimeout(()=>e.remove(),820)}
  if(g.gone.length===g.n){g.won=true;const was=S.lv||0;clear();if(S.lv>was)fresh1=g.pic;if(g.pic==='x')guest();sync();const me=S,had=way();loadPub().then(()=>{if(me===S&&S.g===g&&way()!==had)idle()})}save();idle();document.querySelector('.p:not(.off)')?.focus({preventScroll:true})}
 function start(pic,n,pool){armed=null; if(pool==='w'&&!S.wrong.length){pool='all';$('msg').textContent='You have no missed words yet, so this game uses all the words in your level.'}else $('msg').textContent='';
  S.g={...fresh(),pic,n:+n,pool};
@@ -345,6 +347,7 @@ $('gl').onclick=async e=>{const b=e.target.closest('button'),x=b&&S.guests[b.dat
  if(S.g.pic==='x'&&S.x.code===x.code&&!S.g.won)return scrollTo({top:0,behavior:'smooth'});
  b.disabled=true;const me=S;try{const l=await Community.getLevel(x.code);if(me!==S||view!=='game')return;if(!l){x.th='';save();guests();$('msg').textContent='This picture is no longer shared.';return}leave();share(l)}catch(er){$('msg').textContent=Community.message(er)}finally{b.disabled=!x.th}};
 $('rep').onclick=()=>Community.report(S.x.code);
+Effects.button($('snd'));
 $('pcs').onclick=e=>{const p=e.target.closest('.p');if(p)pick(+p.dataset.i)};
 $('pcs').onkeydown=e=>{const p=e.target.closest('.p');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+p.dataset.i)}};
 addEventListener('keydown',e=>{if(view!=='game'||document.querySelector('dialog[open]')||e.target.closest?.('select,input')||e.ctrlKey||e.metaKey||e.altKey)return;const k=+e.key-1;if(k>=0&&k<4&&S.g?.open)answer(k)});

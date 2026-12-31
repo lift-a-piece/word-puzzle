@@ -1,0 +1,66 @@
+// 特效：答對一塊碎成金粉、完成整張噴彩帶，以及可以開關的鈴聲（預設關閉）
+const Effects = (() => {
+  const KEY = 'word-puzzle-sound', GOLD = ['#f4e3bd', '#e6c98a', '#d3a955', '#fff6de'], PARTY = ['#a3182f', '#d3a955', '#f4e3bd', '#fbf7f3', '#d9a5a0', '#6b1a30'];
+  const calm = matchMedia('(prefers-reduced-motion:reduce)'), R = (a, b) => a + Math.random() * (b - a), any = a => a[Math.random() * a.length | 0];
+  let cv = null, cx, bits = [], raf = 0, last = 0, sy = 0;
+
+  function clear() { cancelAnimationFrame(raf); raf = 0; bits = []; cv?.remove(); cv = null }
+  function run() {
+    if (cv) return;
+    cv = document.createElement('canvas'); cv.id = 'fx'; cv.setAttribute('aria-hidden', 'true');
+    const d = Math.min(devicePixelRatio || 1, 2); cv.width = innerWidth * d; cv.height = innerHeight * d; cx = cv.getContext('2d'); cx.scale(d, d);
+    document.body.append(cv); last = performance.now(); sy = scrollY; raf = requestAnimationFrame(frame);
+  }
+  function frame(t) {
+    const s = Math.min((t - last) / 1000, .05); last = t; const dy = sy - scrollY; sy = scrollY;
+    cx.clearRect(0, 0, innerWidth, innerHeight);
+    bits = bits.filter(b => {
+      if (b.wait > 0) { b.wait -= s; b.y += dy; if (b.wait > 0 && !b.show) return true }
+      else { b.age += s; b.vy += b.g * s; const k = Math.exp(-b.drag * s); b.vx *= k; b.vy *= k; b.x += b.vx * s; b.y += b.vy * s + dy; b.a += b.spin * s }
+      if (b.age >= b.life || b.y > innerHeight + 40 && b.vy > 0) return false;
+      cx.globalAlpha = Math.min(1, (b.life - b.age) / (b.life * .45)); cx.fillStyle = b.c;
+      if (b.w) { cx.save(); cx.translate(b.x + Math.sin(b.a) * 6, b.y); cx.rotate(b.a * .6); cx.scale(1, Math.cos(b.a * 1.7)); cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore() }
+      else { cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, 7); cx.fill() }
+      return true;
+    });
+    if (bits.length) raf = requestAnimationFrame(frame); else clear();
+  }
+  // 在拼圖片的形狀裡取點，由左到右散開
+  function dust(path) {
+    if (calm.matches || !path?.getScreenCTM) return; const m = path.getScreenCTM(); if (!m) return; run();
+    const q = path.getBBox(), p = path.ownerSVGElement.createSVGPoint(), own = path.getAttribute('fill');
+    for (let i = 0, n = 0; i < 700 && n < 260; i++) {
+      p.x = R(q.x, q.x + q.width); p.y = R(q.y, q.y + q.height); if (path.isPointInFill && !path.isPointInFill(p)) continue; n++;
+      const o = p.matrixTransform(m), f = (p.x - q.x) / q.width;
+      bits.push({ x: o.x, y: o.y, vx: R(-14, 46), vy: R(-62, 6), g: 58, drag: 1.1, r: R(.7, 2.5), c: Math.random() < .22 ? own : any(GOLD), a: 0, spin: 0, age: 0, life: R(.5, 1.05), wait: f * .28, show: true });
+    }
+  }
+  function party() {
+    if (calm.matches) return; run(); const w = innerWidth, h = innerHeight, n = w < 700 ? 75 : 120;
+    for (const side of [0, 1]) for (let i = 0; i < n; i++) {
+      const up = R(.75, 1.35) * Math.sqrt(h) * 46, long = Math.random() < .3;
+      bits.push({ x: side ? w + 8 : -8, y: h * R(.62, .78), vx: (side ? -1 : 1) * R(.15, 1.25) * Math.min(w, 1100), vy: -up, g: 760, drag: 1.25, w: long ? R(4, 6) : R(7, 11), h: long ? R(18, 28) : R(7, 12), c: any(PARTY), a: R(0, 6), spin: R(-8, 8), age: 0, life: R(2.6, 4), wait: R(0, .45) });
+    }
+  }
+
+  let ac = null, on = false; try { on = localStorage.getItem(KEY) === '1' } catch {}
+  function notes(list) {
+    if (!on) return;
+    try {
+      ac ??= new (self.AudioContext || self.webkitAudioContext)(); if (ac.state !== 'running') ac.resume();
+      for (const [f, at, len, vol] of list) for (const [k, v] of [[1, 1], [2.76, .22]]) {      // 2.76 倍的泛音讓聲音像小鈴
+        const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + .02 + at; o.frequency.value = f * k;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + len / k ** .5);
+        o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + .05);
+      }
+    } catch {}
+  }
+  const ding = () => notes([[1047, 0, .5, .11], [1568, .09, .7, .09]]);
+  const fanfare = () => notes([[784, 0, .5, .1], [1047, .12, .5, .1], [1319, .24, .6, .1], [1568, .38, 1.5, .11], [1047, .38, 1.5, .06]]);
+  function button(b) {
+    const draw = () => { b.textContent = 'Sound: ' + (on ? 'on' : 'off') }; draw();
+    b.onclick = () => { on = !on; try { localStorage.setItem(KEY, on ? '1' : '0') } catch {} draw(); if (on) ding(); else { ac?.close(); ac = null } };
+  }
+  addEventListener('resize', clear);
+  return { piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, clear, button };
+})();
