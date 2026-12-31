@@ -990,6 +990,238 @@ grant execute on function public.site_reviews() to anon, authenticated;
 grant execute on function public.write_review(int, text), public.delete_review(uuid), public.report_review(uuid),
   public.admin_reviews(), public.admin_restore_review(uuid) to authenticated;
 
+-- ---------- Word Conquest：雙人即時對戰。所有判定都在這裡，瀏覽器只負責顯示 ----------
+create table if not exists private.duels (
+  id         uuid primary key default gen_random_uuid(),
+  code       text not null unique,                 -- 房間代碼
+  level      smallint not null check (level in (4, 5, 6)),
+  pic        text not null,                        -- 動物代號（一個字母），或玩家照片的代碼
+  board      text not null default repeat('.', 25),    -- 每塊拼圖一個字：. 還沒被占領、b 藍方、r 紅方
+  state      text not null default 'lobby' check (state in ('lobby', 'play', 'done', 'closed')),
+  round      int not null default 1,
+  v          int not null default 1,               -- 每次改變加 1，瀏覽器用來丟掉晚到的舊資料
+  blue       uuid not null references auth.users (id) on delete cascade,
+  red        uuid references auth.users (id) on delete cascade,
+  blue_ready boolean not null default false,
+  red_ready  boolean not null default false,
+  blue_seen  timestamptz not null default now(),   -- 最後一次連線
+  red_seen   timestamptz not null default now(),
+  blue_back  timestamptz not null default now(),   -- 這次連線從什麼時候開始
+  red_back   timestamptz not null default now(),
+  blue_take  timestamptz not null default '-infinity',
+  red_take   timestamptz not null default '-infinity',
+  blue_left  boolean not null default false,
+  red_left   boolean not null default false,
+  starts_at  timestamptz,
+  winner     text check (winner in ('b', 'r')),
+  why        text check (why in ('full', 'left', 'gone')),
+  created_at timestamptz not null default now()
+);
+create index if not exists duels_blue on private.duels (blue, created_at);
+create index if not exists duels_red on private.duels (red, created_at);
+create table if not exists private.duel_records (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  won     int not null default 0,
+  lost    int not null default 0
+);
+alter table private.duels enable row level security;
+alter table private.duel_records enable row level security;
+revoke all on private.duels, private.duel_records from public, anon, authenticated;
+
+create or replace function private.duel_name(p uuid) returns text
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select n.name from private.names n where n.user_id = p), (select left(split_part(u.email, '@', 1), 20) from auth.users u where u.id = p))
+$$;
+create or replace function private.duel_pic(p_old text) returns text      -- 六隻動物和公開的照片裡隨機一張，不和上一張相同
+language sql volatile security definer set search_path = '' as $$
+  select x from unnest(array['p', 't', 'c', 's', 'd', 'o'] || public.public_levels()) x where x is distinct from p_old order by random() limit 1
+$$;
+-- 結束一場。只有還在進行的才會改變，所以勝負只會記錄一次
+create or replace function private.duel_end(p_id uuid, p_winner text, p_why text) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare d private.duels;
+begin
+  update private.duels set state = 'done', winner = p_winner, why = p_why, blue_ready = false, red_ready = false, v = v + 1
+    where id = p_id and state = 'play' returning * into d;
+  if not found then return; end if;
+  insert into private.duel_records as k (user_id, won, lost)
+    values (d.blue, (p_winner = 'b')::int, (p_winner = 'r')::int), (d.red, (p_winner = 'r')::int, (p_winner = 'b')::int)
+    on conflict (user_id) do update set won = k.won + excluded.won, lost = k.lost + excluded.lost;
+end $$;
+-- 每次連線都先經過這裡：鎖住房間、記下連線時間、處理開始和斷線
+create or replace function private.duel_touch(p_id uuid) returns private.duels
+language plpgsql volatile security definer set search_path = '' as $$
+declare d private.duels; me uuid := auth.uid(); t timestamptz; mine_back timestamptz; other_seen timestamptz;
+begin
+  if me is null or private.account() is null then raise exception 'SIGN_IN'; end if;
+  select * into d from private.duels where id = p_id and me in (blue, red) for update;
+  if not found then raise exception 'NO_ROOM'; end if;
+  t := clock_timestamp();
+  if d.blue = me then
+    update private.duels set blue_back = case when blue_seen < t - interval '8 seconds' then t else blue_back end, blue_seen = t where id = p_id returning * into d;
+    mine_back := d.blue_back; other_seen := d.red_seen;
+  else
+    update private.duels set red_back = case when red_seen < t - interval '8 seconds' then t else red_back end, red_seen = t where id = p_id returning * into d;
+    mine_back := d.red_back; other_seen := d.blue_seen;
+  end if;
+  -- 兩個人都準備好、都在線上才開始。倒數 3 秒，兩邊用同一個開始時間
+  if d.state in ('lobby', 'done') and d.red is not null and d.blue_ready and d.red_ready and not d.blue_left and not d.red_left and other_seen > t - interval '8 seconds' then
+    update private.duels set state = 'play', board = repeat('.', 25), winner = null, why = null, blue_ready = false, red_ready = false,
+      round = round + (state = 'done')::int, pic = case when state = 'done' then private.duel_pic(pic) else pic end,
+      starts_at = t + interval '3500 milliseconds', blue_take = '-infinity', red_take = '-infinity', v = v + 1
+      where id = p_id returning * into d;
+  -- 對手斷線超過 60 秒就判輸。自己也斷過線的話，從自己回來的時候重新算
+  elsif d.state = 'play' and greatest(other_seen, mine_back) < t - interval '60 seconds' then
+    perform private.duel_end(p_id, case when d.blue = me then 'b' else 'r' end, 'gone');
+    select * into d from private.duels where id = p_id;
+  end if;
+  return d;
+end $$;
+create or replace function private.duel_json(d private.duels) returns json
+language sql volatile security definer set search_path = '' as $$
+  select json_build_object('id', d.id, 'code', d.code, 'level', d.level, 'pic', d.pic, 'board', d.board, 'state', d.state, 'round', d.round, 'v', d.v,
+    'me', case when d.blue = auth.uid() then 'b' else 'r' end, 'winner', d.winner, 'why', d.why,
+    'starts_in', case when d.state = 'play' then greatest(0, ceil(extract(epoch from d.starts_at - clock_timestamp()) * 1000))::int end,
+    'gone_in', case when d.state = 'play' and o.seen < clock_timestamp() - interval '8 seconds'
+      then greatest(0, ceil(60 - extract(epoch from clock_timestamp() - greatest(o.seen, o.back))))::int end,
+    'b', json_build_object('name', private.duel_name(d.blue), 'ready', d.blue_ready, 'left', d.blue_left, 'on', d.blue_seen > clock_timestamp() - interval '8 seconds',
+      'won', coalesce((select won from private.duel_records where user_id = d.blue), 0)),
+    'r', case when d.red is not null then json_build_object('name', private.duel_name(d.red), 'ready', d.red_ready, 'left', d.red_left, 'on', d.red_seen > clock_timestamp() - interval '8 seconds',
+      'won', coalesce((select won from private.duel_records where user_id = d.red), 0)) end)
+  from (select case when d.blue = auth.uid() then d.red_seen else d.blue_seen end as seen, case when d.blue = auth.uid() then d.blue_back else d.red_back end as back) o
+$$;
+-- 離開。對戰中離開算對手贏；兩個人都不在的舊對戰直接關閉，不算勝負
+create or replace function private.duel_quit(p_id uuid, me uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare d private.duels; b boolean;
+begin
+  select * into d from private.duels where id = p_id and me in (blue, red) for update;
+  if not found then return; end if;
+  b := d.blue = me;
+  if d.state = 'play' then
+    if (case when b then d.red_seen else d.blue_seen end) > clock_timestamp() - interval '60 seconds' then perform private.duel_end(p_id, case when b then 'r' else 'b' end, 'left');
+    else update private.duels set state = 'closed' where id = p_id; end if;
+  elsif d.state = 'lobby' then
+    if b then update private.duels set state = 'closed' where id = p_id;
+    else update private.duels set red = null, red_ready = false, v = v + 1 where id = p_id; return; end if;
+  end if;
+  update private.duels set blue_left = blue_left or b, red_left = red_left or not b, blue_ready = false, red_ready = false, v = v + 1 where id = p_id;
+end $$;
+-- 開新房間或加入前，先離開自己其他沒在玩的房間；還在對戰就不行
+create or replace function private.duel_free(p_keep uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+declare r record; me uuid := auth.uid();
+begin
+  if me is null or private.account() is null then raise exception 'SIGN_IN'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(me::text, 7));
+  if exists (select 1 from private.duels where me in (blue, red) and state = 'play' and id is distinct from p_keep
+      and greatest(blue_seen, red_seen) > now() - interval '60 seconds') then raise exception 'IN_GAME'; end if;
+  for r in select id from private.duels where me in (blue, red) and state <> 'closed' and id is distinct from p_keep
+      and not case when blue = me then blue_left else red_left end order by id loop
+    perform private.duel_quit(r.id, me);
+  end loop;
+end $$;
+
+create or replace function public.duel_mine() returns json      -- 回到還沒結束的對戰，以及自己的勝場
+language plpgsql volatile security definer set search_path = '' as $$
+declare d private.duels; me uuid := auth.uid(); k uuid;
+begin
+  if me is null or private.account() is null then raise exception 'SIGN_IN'; end if;
+  select id into k from private.duels where me in (blue, red) and not case when blue = me then blue_left else red_left end
+    and (state = 'play' or state in ('lobby', 'done') and greatest(blue_seen, red_seen) > now() - interval '10 minutes') order by created_at desc limit 1;
+  if k is not null then d := private.duel_touch(k); end if;
+  return json_build_object('duel', case when k is not null then private.duel_json(d) end,
+    'won', coalesce((select won from private.duel_records where user_id = me), 0), 'lost', coalesce((select lost from private.duel_records where user_id = me), 0));
+end $$;
+create or replace function public.duel_make(p_level int) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare d private.duels;
+begin
+  if p_level is null or p_level not in (4, 5, 6) then raise exception 'BAD_LEVEL'; end if;
+  perform private.duel_free(null);
+  delete from private.duels where greatest(blue_seen, red_seen, created_at) < now() - interval '1 day';
+  if (select count(*) from private.duels where blue = auth.uid() and created_at > now() - interval '1 hour') >= 40 then raise exception 'MANY_ROOMS'; end if;
+  loop
+    insert into private.duels (code, level, pic, blue) values (private.random_code(6), p_level, private.duel_pic(null), auth.uid())
+      on conflict (code) do nothing returning * into d;
+    exit when found;
+  end loop;
+  return private.duel_json(d);
+end $$;
+create or replace function public.duel_join(p_code text) returns json
+language plpgsql volatile security definer set search_path = '' as $$
+declare d private.duels; me uuid := auth.uid();
+begin
+  select * into d from private.duels where code = private.clean_code(p_code);
+  perform private.duel_free(d.id);
+  if d.id is null then raise exception 'NO_ROOM'; end if;
+  select * into d from private.duels where id = d.id for update;
+  if d.state = 'closed' or d.blue_left or d.id is null then raise exception 'NO_ROOM'; end if;
+  if me = d.blue or me = d.red and not d.red_left then return private.duel_json(private.duel_touch(d.id)); end if;
+  -- 已經有人，而且那個人還在（離開超過 60 秒就讓位）
+  if d.state <> 'lobby' or d.red is not null and d.red_seen > clock_timestamp() - interval '60 seconds' then raise exception 'ROOM_FULL'; end if;
+  update private.duels set red = me, red_ready = false, red_left = false, red_seen = clock_timestamp(), red_back = clock_timestamp(), v = v + 1 where id = d.id returning * into d;
+  return private.duel_json(d);
+end $$;
+create or replace function public.duel_state(p_id uuid) returns json
+language sql volatile security definer set search_path = '' as $$
+  select private.duel_json(private.duel_touch(p_id))
+$$;
+create or replace function public.duel_ready(p_id uuid, p_ready boolean) returns json    -- 開始前的準備，或結束後再戰一次
+language plpgsql volatile security definer set search_path = '' as $$
+declare d private.duels;
+begin
+  d := private.duel_touch(p_id);
+  if d.state in ('lobby', 'done') then
+    update private.duels set blue_ready = case when blue = auth.uid() then coalesce(p_ready, false) else blue_ready end,
+      red_ready = case when red = auth.uid() then coalesce(p_ready, false) else red_ready end, v = v + 1 where id = p_id;
+    d := private.duel_touch(p_id);
+  end if;
+  return private.duel_json(d);
+end $$;
+create or replace function public.duel_take(p_id uuid, p_round int, p_piece int) returns json    -- 占領一塊。房間已鎖住，先到的成功
+language plpgsql volatile security definer set search_path = '' as $$
+declare d private.duels; s text; c text; b int; ok boolean := false;
+begin
+  d := private.duel_touch(p_id);
+  s := case when d.blue = auth.uid() then 'b' else 'r' end;
+  if d.state = 'play' and d.round = p_round and d.starts_at <= clock_timestamp() and p_piece between 0 and length(d.board) - 1 then
+    c := substr(d.board, p_piece + 1, 1);
+    if c = '.' then
+      if (case when s = 'b' then d.blue_take else d.red_take end) > clock_timestamp() - interval '1 second' then raise exception 'TOO_FAST'; end if;
+      update private.duels set board = overlay(board placing s from p_piece + 1 for 1), v = v + 1,
+        blue_take = case when s = 'b' then clock_timestamp() else blue_take end, red_take = case when s = 'r' then clock_timestamp() else red_take end
+        where id = p_id returning * into d;
+      ok := true;
+      if position('.' in d.board) = 0 then
+        b := length(replace(d.board, 'r', ''));
+        perform private.duel_end(p_id, case when b * 2 > length(d.board) then 'b' else 'r' end, 'full');
+        select * into d from private.duels where id = p_id;
+      end if;
+    else ok := c = s; end if;                      -- 網路不穩重送同一塊時，自己的仍然算成功
+  elsif d.state = 'done' and d.round = p_round and p_piece between 0 and length(d.board) - 1 then ok := substr(d.board, p_piece + 1, 1) = s;
+  end if;
+  return json_build_object('ok', ok, 'duel', private.duel_json(d));
+end $$;
+create or replace function public.duel_leave(p_id uuid) returns void
+language plpgsql volatile security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'SIGN_IN'; end if;
+  perform private.duel_quit(p_id, auth.uid());
+end $$;
+create or replace function private.purge() returns void
+language sql security definer set search_path = '' as $$
+  delete from private.levels where expires_at < now();
+  delete from private.uploads where at < now() - interval '2 days';
+  delete from private.real_names n where not exists (select 1 from private.levels l where private.maker_key(l) = n.key);
+  delete from private.duels where greatest(blue_seen, red_seen, created_at) < now() - interval '1 day';
+$$;
+revoke execute on function private.duel_name(uuid), private.duel_pic(text), private.duel_end(uuid, text, text), private.duel_touch(uuid), private.duel_json(private.duels),
+  private.duel_quit(uuid, uuid), private.duel_free(uuid), private.purge(), public.duel_mine(), public.duel_make(int), public.duel_join(text), public.duel_state(uuid),
+  public.duel_ready(uuid, boolean), public.duel_take(uuid, int, int), public.duel_leave(uuid) from public, anon, authenticated;
+grant execute on function public.duel_mine(), public.duel_make(int), public.duel_join(text), public.duel_state(uuid),
+  public.duel_ready(uuid, boolean), public.duel_take(uuid, int, int), public.duel_leave(uuid) to authenticated;
+
 -- ---------- 檢查資料庫和這份檔案是否相同：只回傳每個功能內容的指紋，沒有任何玩家資料 ----------
 create or replace function public.db_check() returns json
 language sql stable security definer set search_path = '' as $$

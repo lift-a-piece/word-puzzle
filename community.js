@@ -43,10 +43,10 @@ const Community = (() => {
     if (!client && !store.get(AUTH)) return null;
     return (await (await auth()).auth.getSession()).data.session;
   }
-  async function rpc(name, args = {}) {
+  async function rpc(name, args = {}, ms = 20000) {
     let s = null;
     try { s = await session() } catch {}
-    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20000);
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms);
     try {
       const r = await fetch(`${COMMUNITY.url}/rest/v1/rpc/${name}`, {
         method: 'POST', signal: stop.signal, body: JSON.stringify(args),
@@ -534,5 +534,5 @@ const Community = (() => {
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();
