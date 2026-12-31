@@ -277,15 +277,23 @@ const Community = (() => {
     if (!b || !m.hidden && at === b) { m.hidden = true; at = null; return }
     at = b; b.after(m); fill(); m.hidden = false; b.setAttribute('aria-expanded', true); bell().catch(() => {});
   }
+  // 個人檔案：名字、加入日期、學習進度、收到的讚和留言
+  async function profile() {
+    const s = await session(); if (!s) return; const n = userOf(s), d = s.user.created_at; $('pf-n').textContent = n; $('pf-top').querySelector('.av')?.remove(); $('pf-top').prepend(face(n));
+    $('pf-j').textContent = d ? `Joined ${new Date(d).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}` : '';
+    const rows = [...hooks.profile(), ...(got ? [['Likes on my pictures', got.total]] : []), ...(got?.c_total != null ? [['Comments on my pictures', got.c_total]] : []), ...(gOn && G ? [['Friends who joined', G.friends || 0]] : [])];
+    $('pf-l').replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: String(v) }))));
+  }
   async function openRename() {
-    const n = userOf(await session()); $('rn-in').value = n; $('rn-err').textContent = $('rn-ok').textContent = ''; open('ren'); $('rn-in').select();
+    const n = userOf(await session()); $('rn-in').value = n; $('rn-err').textContent = $('rn-ok').textContent = ''; profile(); open('ren'); $('ren').scrollTop = 0; $('ren').querySelector('.x').focus();
+    Promise.all([bell(), gOn ? gifts() : 0]).then(() => { if ($('ren').open) profile() }).catch(() => {});
   }
   async function rename() {
     const n = $('rn-in').value.trim(), err = t => { $('rn-err').textContent = t }, old = userOf(await session()); err(''); $('rn-ok').textContent = '';
     if (!goodName(n)) { err('Please type a name with 2 to 20 characters. Chinese is fine.'); return $('rn-in').focus() }
     if (n === old) return err('This is already your name.');
     await busy($('rn-go'), 'Saving…', async () => {
-      try { const m = await rpc('take_name', { p_name: n }); keep(await session(), m.name); hooks.renamed(old, m.name); form0.forEach(f => f(m.name)); await account(); refresh().catch(() => {}); $('rn-in').value = m.name; $('rn-ok').textContent = `Your name is now ${m.name}. Use it the next time you sign in.` }
+      try { const m = await rpc('take_name', { p_name: n }); keep(await session(), m.name); hooks.renamed(old, m.name); form0.forEach(f => f(m.name)); await account(); refresh().catch(() => {}); $('rn-in').value = m.name; profile(); $('rn-ok').textContent = `Your name is now ${m.name}. Use it the next time you sign in.` }
       catch (e) { err(WHY[e.message] || message(e)) }
     });
   }
@@ -500,6 +508,7 @@ const Community = (() => {
     document.querySelectorAll('.bell').forEach(b => { b.setAttribute('aria-expanded', false); b.setAttribute('aria-controls', 'menu'); b.onclick = () => toggle(b) });
     const item = (id, f) => { $(id).onclick = () => { const b = at; toggle(null); f(b) } };
     item('mn-n', b => { b.focus({ preventScroll: true }); openRename() }); $('rn-f').onsubmit = e => { e.preventDefault(); rename() };
+    twice($('pf-out'), 'Tap again to sign out', async () => { try { await signOut() } catch {} $('ren').close(); await account(); refresh().catch(() => {}) });
     item('mn-w', b => hooks.review(b)); item('mn-r', b => hooks.ranks(b)); item('mn-l', b => { b.focus({ preventScroll: true }); openNews(false) }); item('mn-c', b => { b.focus({ preventScroll: true }); openNews(true) });
     document.addEventListener('click', e => { if (at && !$('menu').contains(e.target) && !at.contains(e.target)) toggle(null) });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && at) { const b = at; toggle(null); b.focus() } });
