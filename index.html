@@ -302,9 +302,9 @@ Do not tell me which animal you chose. Let the finished photo reveal the answer.
 <dialog id="mrd" lang="en" aria-labelledby="mr-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="mr-h">Mistake Review is open!</h2><p id="mr-t"></p><div class="row"><button class="main" id="mr-ok" type="button">Start now</button><button id="mr-no" type="button">Later</button></div></dialog>
 <dialog id="ask" lang="en" aria-labelledby="a-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="a-h">Leave this map?</h2><p id="a-t"></p><div class="row"><button class="main" id="a-yes" type="button">Yes, play my picture</button><button id="a-no" type="button">No, finish this map first</button></div></dialog>
 <dialog id="report" lang="en" aria-labelledby="r-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="r-h">Report this picture</h2><form id="rf" novalidate><div id="r-body"><label class="check"><input type="radio" name="why" value="consent"><span>Someone in it did not agree to this</span></label><label class="check"><input type="radio" name="why" value="inappropriate"><span>It is not suitable for school</span></label><label class="check"><input type="radio" name="why" value="other"><span>Something else is wrong</span></label><button class="main" id="r-go" type="submit">Send the report</button></div><p id="r-msg" role="status"></p></form></dialog>
-<script src="questions.js?v=35"></script>
-<script src="config.js?v=35"></script>
-<script src="community.js?v=35"></script><script src="effects.js?v=35"></script><script src="conquest.js?v=35"></script><script src="flora.js?v=35"></script>
+<script src="questions.js?v=36"></script>
+<script src="config.js?v=36"></script>
+<script src="community.js?v=36"></script><script src="effects.js?v=36"></script><script src="conquest.js?v=36"></script><script src="flora.js?v=36"></script>
 <script>{
 const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -393,7 +393,7 @@ function newRound(g){g.rid=S.rn=(S.rn||0)+1;const t=S.mt??={},p=mix(pend(S)).sor
  for(const w of p)t[w]=g.rid;g.queue=mix([...p,...more.slice(0,g.n-p.length)])}
 const words=n=>n+(n===1?' word':' words'),NOREV='You have reviewed all your missed words. Well done! New mistakes will appear here.';
 async function openRev(){if(!S.g){const n=known();if(!n)return;stay=false;enter(n)}await toTrack('m');go('game');prog();rankSoon(0);if(S.g.won&&pend(S).length)next()}
-const tellRev=()=>{const me=S;if(S.mr&&!S.mrt)setTimeout(()=>{if(me!==S||S.mrt||S.g.won||!quiet())return;S.mrt=1;save();$('mr-t').textContent=`You have ${words(pend(S).length)} to review. Get a word right in two rounds in a row, and it leaves your list. You can always find this mode on My path.`;$('mrd').showModal()},900)};
+const tellRev=()=>{const me=S;if(rev())S.mrt=1;if(S.mr&&!S.mrt)setTimeout(()=>{if(me!==S||S.mrt||S.g.won||!quiet())return;S.mrt=1;save();$('mr-t').textContent=`You have ${words(pend(S).length)} to review. Get a word right in two rounds in a row, and it leaves your list. You can always find this mode on My path.`;$('mrd').showModal()},900)};
 $('mr-ok').onclick=()=>{$('mrd').close();openRev()};$('mr-no').onclick=$('mrd').querySelector('.x').onclick=()=>$('mrd').close();
 function pick(i){const g=S.g;if(g.won||g.gone.includes(i))return;if(rev()&&!g.rid&&!pend(S).length)return idle();
  if(g.open&&g.open.done==null){g.open.i=i}
