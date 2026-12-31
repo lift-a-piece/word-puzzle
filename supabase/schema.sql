@@ -581,6 +581,7 @@ begin
       words = array(select distinct x from unnest(s.words || excluded.words) x order by x limit 1000),
       at = case when excluded.words <@ s.words then s.at else now() end;
   end if;
+  perform private.invite_done(auth.uid());
   k := case when p_week = private.this_week() then private.clean_words(p_week_words) else '{}' end;
   if cardinality(k) > 0 then
     insert into private.week_scores as s (user_id, level, week, name, words) values (auth.uid(), p_level, p_week, who, k)
@@ -654,6 +655,77 @@ revoke execute on function public.save_score(text, int, text[], date, text[]), p
 grant execute on function public.save_score(text, int, text[], date, text[]), public.ranking(int, boolean), public.rank_name(boolean),
   public.admin_scores(), public.admin_delete_score(uuid) to authenticated;
 
+-- ---------- 邀請朋友，解鎖更多表情 ----------
+-- 朋友用連結建立帳號並完成一張拼圖後，兩個人都能用愛心以外的表情。找到稀有動物也會解鎖
+alter table private.level_likes add column if not exists kind text not null default 'love';
+create table if not exists private.invites (
+  user_id uuid primary key references auth.users on delete cascade,
+  code    text not null unique
+);
+create table if not exists private.invited (
+  user_id uuid primary key references auth.users on delete cascade,      -- 被邀請的人，只能算一次
+  by_user uuid not null references auth.users on delete cascade,
+  at      timestamptz not null default now(),
+  done_at timestamptz                              -- 完成第一張拼圖的時間
+);
+create index if not exists invited_by on private.invited (by_user);
+alter table private.invites enable row level security;
+alter table private.invited enable row level security;
+revoke all on private.invites, private.invited from public, anon, authenticated;
+
+create or replace function private.can_react(p uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.invited where done_at is not null and (user_id = p or by_user = p))
+      or exists (select 1 from private.finds where user_id = p)
+$$;
+create or replace function public.gift() returns json              -- 我的邀請碼、幾位朋友完成了、解鎖了沒
+language plpgsql security definer set search_path = '' as $$
+declare c text;
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  insert into private.invites (user_id, code) values (auth.uid(), private.random_code(8)) on conflict (user_id) do nothing;
+  select code into c from private.invites where user_id = auth.uid();
+  return json_build_object('code', c, 'open', private.can_react(auth.uid()),
+    'friends', (select count(*) from private.invited where by_user = auth.uid() and done_at is not null));
+end $$;
+create or replace function public.join_invite(p_code text) returns boolean     -- 只有剛建立的帳號可以用
+language plpgsql security definer set search_path = '' as $$
+declare b uuid;
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  select user_id into b from private.invites where code = private.clean_code(p_code);
+  if b is null or b = auth.uid() or exists (select 1 from private.invited where user_id = b and by_user = auth.uid())
+    or not exists (select 1 from auth.users where id = auth.uid() and created_at > now() - interval '2 days') then return false; end if;
+  insert into private.invited (user_id, by_user) values (auth.uid(), b) on conflict do nothing;
+  if not found then return false; end if;
+  perform private.invite_done(auth.uid());         -- 先玩再建立帳號的人，可能已經完成了
+  return true;
+end $$;
+create or replace function private.invite_done(p uuid) returns void     -- 答對 10 個不同的單字，大約就是一張拼圖
+language sql security definer set search_path = '' as $$
+  update private.invited set done_at = now() where user_id = p and done_at is null
+    and (select coalesce(sum(cardinality(words)), 0) from private.scores where user_id = p) >= 10
+$$;
+create or replace function public.react_picture(p_code text, p_kind text) returns json     -- 空白 = 收回
+language plpgsql security definer set search_path = '' as $$
+declare l private.levels := private.open_level(p_code); acc text := private.account();
+begin
+  if acc is null then raise exception 'SIGN_IN'; end if;
+  if l.id is null then raise exception 'GONE'; end if;
+  if coalesce(p_kind, '') = '' then
+    delete from private.level_likes where level_id = l.id and user_id = auth.uid();
+  else
+    if p_kind not in ('love', 'up', 'laugh', 'wow', 'sad', 'pray') then raise exception 'BAD_KIND'; end if;
+    if lower(l.author) = acc then raise exception 'OWN'; end if;
+    if p_kind <> 'love' and not private.can_react(auth.uid()) then raise exception 'LOCKED'; end if;
+    insert into private.level_likes as k (level_id, user_id, name, shown, kind) values (l.id, auth.uid(), private.shown_name(null), true, p_kind)
+      on conflict (level_id, user_id) do update set kind = excluded.kind, shown = true, name = excluded.name;
+  end if;
+  return public.picture_likes(p_code);
+end $$;
+revoke execute on function private.can_react(uuid), private.invite_done(uuid), public.gift(), public.join_invite(text), public.react_picture(text, text) from public, anon, authenticated;
+grant execute on function public.gift(), public.join_invite(text), public.react_picture(text, text) to authenticated;
+
 -- ---------- 照片底下的讚與留言 ----------
 -- shown = 按讚時已說明名字會公開；以前按的讚維持 false，只算人數
 alter table private.level_likes add column if not exists shown boolean not null default false;
@@ -690,6 +762,9 @@ language sql stable security definer set search_path = '' as $$
     'n', (select count(*) from private.level_likes k where k.level_id = l.id),
     'mine', exists (select 1 from private.level_likes k where k.level_id = l.id and k.user_id = auth.uid()),
     'own', coalesce(lower(l.author) = private.account(), false),
+    'kind', (select kind from private.level_likes k where k.level_id = l.id and k.user_id = auth.uid()),
+    'kinds', (select coalesce(json_object_agg(kind, n), '{}') from (select kind, count(*) as n from private.level_likes k where k.level_id = l.id group by kind) x),
+    'perk', private.can_react(auth.uid()),
     'names', (select coalesce(json_agg(name order by at desc), '[]') from
       (select name, at from private.level_likes k where k.level_id = l.id and k.shown order by at desc limit 3) x),
     'comments', (select count(*) from private.comments c where c.level_id = l.id and not c.hidden))
@@ -763,7 +838,7 @@ language sql stable security definer set search_path = '' as $$
       coalesce((select s.at from private.like_seen s where s.user_id = auth.uid()), '-infinity') as at,
       coalesce((select s.c_at from private.like_seen s where s.user_id = auth.uid()), '-infinity') as c_at),
   l as (select l.id, l.title from private.levels l, me where l.author <> '' and lower(l.author) = me.acc and l.expires_at > now()),
-  a as (select k.name, l.title, k.at, k.at > me.at as new from private.level_likes k join l on l.id = k.level_id, me),
+  a as (select k.name, k.kind, l.title, k.at, k.at > me.at as new from private.level_likes k join l on l.id = k.level_id, me),
   c as (select c.id, c.name, l.title, c.body, c.at, c.at > me.c_at as new from private.comments c join l on l.id = c.level_id, me
         where not c.hidden and c.user_id <> auth.uid())
   select json_build_object('unread', (select count(*) from a where new),

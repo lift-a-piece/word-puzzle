@@ -19,6 +19,7 @@ const Community = (() => {
     OWN: 'This is your own picture.',
     NO_COMMENT: 'Please type a comment first.',
     NO_LINKS: 'Links are not allowed in comments.',
+    LOCKED: 'Invite one friend to unlock this reaction.',
     SLOW: 'You have posted many comments. Please wait a few minutes.',
     FULL: 'This picture cannot take more comments.',
     GONE: 'This picture is no longer shared.',
@@ -200,7 +201,7 @@ const Community = (() => {
   function show(s) {
     const n = userOf(s), was = $('nf').classList.contains('acct'); $('nf').classList.toggle('acct', !!n); $('n-acc').hidden = !s; $('n-mail').textContent = n; $('n-hi').textContent = n ? `Ready to play, ${n}?` : '';
     if (n) $('name').value = n; else if (was) $('name').value = '';
-    hooks.account?.(n); if (now) social(now, title);
+    hooks.account?.(n); if (now) social(now, title); invitedNote(); gifts().catch(() => {});
   }
   // 按 Start：沒登入先問要不要登入
   async function begin() {
@@ -244,6 +245,7 @@ const Community = (() => {
   function fill() {
     const m = hooks.menu(); $('mn-nn').textContent = store.get(USER) || ''; $('mn-wn').textContent = m.missed || ''; $('mn-r').hidden = !m.rank;
     $('mn-ln').textContent = got ? people(got.people) : ''; $('mn-new').hidden = !got?.unread; $('mn-new').textContent = got?.unread ? `${got.unread} new` : '';
+    $('mn-i').hidden = !gOn; $('mn-in').textContent = G?.friends ? `${G.friends} joined` : '';
     $('mn-c').hidden = got?.c_total == null; $('mn-cn').textContent = got?.c_total || ''; $('mn-cnew').hidden = !got?.c_unread; $('mn-cnew').textContent = got?.c_unread ? `${got.c_unread} new` : '';
   }
   function toggle(b) {                        // b = 按下的鈴鐺；null = 關閉
@@ -273,7 +275,7 @@ const Community = (() => {
       $('be-t').textContent = talk ? (all.length ? '' : 'No comments yet. When someone comments on a picture you made, you will see it here.')
         : r.total ? `${people(r.people)} liked your pictures, with ${r.total} ${r.total === 1 ? 'like' : 'likes'} in total.` : 'No likes yet. When someone likes a picture you made, you will see who it was here.';
       const row = x => {
-        const li = el('li', { className: x.new ? 'new' : '' }, el('b', { textContent: x.name }), talk ? ` commented on “${x.title}”` : ` liked your picture “${x.title}”`);
+        const li = el('li', { className: x.new ? 'new' : '' }, el('b', { textContent: x.name }), talk ? ` commented on “${x.title}”` : FACE[x.kind] ? ` reacted ${FACE[x.kind][0]} to your picture “${x.title}”` : ` liked your picture “${x.title}”`);
         if (talk) li.append(el('span', { className: 'say', textContent: x.body }));
         li.append(el('time', { dateTime: x.at, textContent: when(x.at) }));
         if (talk) { const b = el('button', { type: 'button', textContent: 'Delete' }); twice(b, 'Tap again to delete', async () => { try { await rpc('delete_comment', { p_id: x.id }); li.remove(); bell().catch(() => {}); if (now) social(now, title) } catch (e) { $('be-t').textContent = message(e) } }); li.append(b) }
@@ -289,6 +291,33 @@ const Community = (() => {
   const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
   const face = n => { const e = el('span', { className: 'av ' + 'abcd'[[...n.toLowerCase()].reduce((t, x) => t + x.charCodeAt(0), 0) % 4], textContent: n[0] }); e.setAttribute('aria-hidden', true); return e };
   const when = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  /* ---------- 邀請朋友，解鎖更多表情 ----------
+     資料庫還沒有這項功能時（gOn = false），不會出現視窗、選單和表情 */
+  const FACE = { up: ['👍', 'Thumbs up'], laugh: ['😂', 'Laughing'], wow: ['😮', 'Surprised'], sad: ['😢', 'Sad'], pray: ['🙏', 'Thank you'] }, INV = 'word-puzzle-invite', SEEN = 'word-puzzle-gift';
+  let gOn = false, G = null, gUid = null;
+  const code8 = t => (t || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  async function gifts() {                    // 讀邀請碼；剛建立的帳號順便登記是誰邀請的；解鎖了就通知一次
+    let s = null; try { s = await session() } catch {}
+    if (!s || !gOn) { G = gUid = null; return null }
+    if (store.get(INV)) { try { await rpc('join_invite', { p_code: store.get(INV) }); store.set(INV); invitedNote() } catch {} }
+    G = await rpc('gift'); gUid = s.user.id;
+    if (G.open && store.get(SEEN) !== gUid && hooks.quiet?.()) { store.set(SEEN, gUid); showGift(true) }
+    if (G.open && PL[now] && !PL[now].perk) social(now, title);
+    return G;
+  }
+  const invitedNote = () => document.querySelectorAll('.gf').forEach(e => { e.hidden = !gOn || !store.get(INV) || !!store.get(USER) });
+  function showGift(done) {                   // done = 剛解鎖；否則是邀請畫面
+    const inn = !!G; $('gi-h').textContent = done ? 'New reactions unlocked!' : 'A free gift for you';
+    $('gi-t').textContent = done ? (G.friends ? 'Your friend joined and finished a puzzle.' : 'Your gift is ready.') + ' You can now use these under every picture.'
+      : `Send your link to one friend. When they create an account with it and finish one puzzle, you both unlock these reactions.${G?.friends ? ` ${G.friends} ${G.friends === 1 ? 'friend has' : 'friends have'} joined so far.` : ''}`;
+    $('gi-in').hidden = done || !inn; $('gi-sign').hidden = done || inn; $('gi-ok').textContent = done ? 'Great!' : 'Maybe later'; $('gi-say').textContent = '';
+    if (inn && !done) $('gi-m').value = `我最近在玩一個背學測單字的拼圖遊戲 🧩\n答對一題就拿掉一塊，最後會看到底下藏的照片。\n用我的連結建立帳號並玩完一張，我們都會解鎖新表情 👍😂😮😢🙏\n\n${location.origin}${location.pathname}?i=${G.code}`;
+    if (!$('gift').open) open('gift'); $('gift').scrollTop = 0;
+  }
+  async function invite(auto) {               // auto = 遊戲中自動跳出；已經解鎖的人不打擾
+    if (!gOn) return false; try { await gifts() } catch { return false }
+    if (auto && (G?.open || !hooks.quiet?.())) return !!G?.open; showGift(false); return true;
+  }
   let plV = 0;                                // 按讚後，較早送出、較晚回來的舊結果不能蓋掉新的
   let now = null, title = '';                 // 目前顯示的照片
   function social(code, name) {
@@ -300,14 +329,26 @@ const Community = (() => {
   function paint(pop) {
     const box = $('social'), k = PL[now], code = now; box.hidden = !k; if (!k) return box.replaceChildren();
     const open_ = k.comments != null, err = el('p', { className: 'err' }); err.setAttribute('role', 'alert');   // 資料庫還沒更新時沒有留言
-    const heart = el('button', { type: 'button', className: (k.mine ? 'on' : '') + (pop ? ' pop' : ''), innerHTML: icon('heart'), disabled: k.own }); heart.append(String(k.n));
-    heart.setAttribute('aria-label', `${k.own ? 'Likes' : k.mine ? 'Remove my like' : 'Like this picture'}, ${k.n}`); if (!k.own) heart.setAttribute('aria-pressed', !!k.mine);
-    heart.onclick = () => press(code, !k.mine);
+    const kinds = gOn && k.kinds, love = kinds ? k.kind === 'love' : k.mine, hn = kinds ? k.kinds.love || 0 : k.n;
+    const heart = el('button', { type: 'button', className: (love ? 'on' : '') + (pop && love ? ' pop' : ''), innerHTML: icon('heart'), disabled: k.own }); heart.append(String(hn));
+    heart.setAttribute('aria-label', `${k.own ? 'Likes' : love ? 'Remove my like' : 'Like this picture'}, ${hn}`); if (!k.own) heart.setAttribute('aria-pressed', !!love);
+    heart.onclick = () => kinds && k.mine && !love ? press(code, true, 'love') : press(code, !love);
     const row = el('div', { className: 'acts' }, heart);
     if (open_) { const talk = el('button', { type: 'button', innerHTML: icon('talk') }); talk.append(String(k.comments)); talk.setAttribute('aria-label', `Comments, ${k.comments}`); talk.onclick = openComments; row.append(talk) }
     const parts = [row], names = k.names || [];
+    if (kinds) {
+      const r = el('div', { className: 'faces' }); r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'Reactions');
+      for (const [id, [sign, word]] of Object.entries(FACE)) {
+        const n = k.kinds[id] || 0, mine = k.kind === id, lock = !k.perk && !k.own; if (k.own && !n) continue;
+        const b = el('button', { type: 'button', className: (mine ? 'on' : '') + (lock ? ' lock' : ''), disabled: k.own }, el('span', { textContent: sign }), n ? String(n) : '');
+        b.setAttribute('aria-label', `${word}, ${n}${lock ? ', locked' : ''}`); if (!k.own && !lock) b.setAttribute('aria-pressed', mine);
+        b.onclick = () => lock ? invite() : press(code, !mine, id); r.append(b);
+      }
+      if (!k.perk && !k.own) { const b = el('button', { type: 'button', className: 'un', textContent: 'Unlock' }); b.setAttribute('aria-label', 'Unlock more reactions'); b.onclick = () => invite(); r.append(b) }
+      if (r.children.length) parts.push(r);
+    }
     if (k.n && open_) {
-      const more = k.n - 1, line = el('span', {}, 'Liked by ');
+      const more = k.n - 1, line = el('span', {}, kinds && hn < k.n ? 'Reactions from ' : 'Liked by ');
       if (names.length) { line.append(el('b', { textContent: names[0] })); if (more) line.append(` and ${more} ${more === 1 ? 'other' : 'others'}`) } else line.append(people(k.n));
       parts.push(el('p', { className: 'by' }, ...(names.length ? [el('span', { className: 'avs' }, ...names.map(face))] : []), line));
     }
@@ -315,12 +356,12 @@ const Community = (() => {
     const had = box.contains(document.activeElement) && [...box.querySelectorAll('button')].indexOf(document.activeElement);
     box.replaceChildren(...parts, err); if (had !== false && had >= 0) box.querySelectorAll('button')[had]?.focus({ preventScroll: true });
   }
-  async function press(code, on) {
+  async function press(code, on, kind) {
     const box = $('social'), err = t => { if (now === code) box.querySelector('.err').textContent = t }; let s = null; try { s = await session() } catch {}
     const open_ = PL[code].comments != null;
-    if (!s) { want = () => press(code, true); $('ps-t').textContent = open_ ? 'Other players can see your name on pictures you like.' : 'The person who made it will see your name.'; return open('psign') }
+    if (!s) { want = () => press(code, true, kind); $('ps-t').textContent = open_ ? 'Other players can see your name on pictures you like.' : 'The person who made it will see your name.'; return open('psign') }
     err(''); const b = box.querySelector('button'); b.disabled = true;
-    try { plV++; const k = await rpc('like_picture', { p_code: code, p_name: userOf(s), p_on: on, ...(open_ ? { p_public: true } : {}) }); plV++; PL[code] = k; if (now === code) paint(on) }
+    try { plV++; const k = kind ? await rpc('react_picture', { p_code: code, p_kind: on ? kind : '' }) : await rpc('like_picture', { p_code: code, p_name: userOf(s), p_on: on, ...(open_ ? { p_public: true } : {}) }); plV++; PL[code] = k; if (now === code) paint(on) }
     catch (e) { if (e.message === 'OWN') { PL[code] = { ...PL[code], own: true }; if (now === code) paint() } else { b.disabled = false; err(message(e)) } }
   }
   async function openComments() {
@@ -426,6 +467,13 @@ const Community = (() => {
     item('mn-w', b => hooks.review(b)); item('mn-r', b => hooks.ranks(b)); item('mn-l', b => { b.focus({ preventScroll: true }); openNews(false) }); item('mn-c', b => { b.focus({ preventScroll: true }); openNews(true) });
     document.addEventListener('click', e => { if (at && !$('menu').contains(e.target) && !at.contains(e.target)) toggle(null) });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && at) { const b = at; toggle(null); b.focus() } });
+    { const c = code8(new URLSearchParams(location.search).get('i')); if (c.length === 8) store.set(INV, c) }
+    plReady(rpc('gift')).then(ok => { gOn = ok; invitedNote(); if (now) social(now, title); gifts().catch(() => {}) });
+    item('mn-i', b => { b.focus({ preventScroll: true }); invite() });
+    authBox($('gi-auth'), async () => { await account(); refresh().catch(() => {}); try { await gifts() } catch {} if ($('gift').open) showGift(false) });
+    $('gi-ok').onclick = () => $('gift').close();
+    $('gi-c').onclick = async () => { const m = $('gi-m'); let ok = true; try { await navigator.clipboard.writeText(m.value) } catch { m.focus(); m.select(); try { ok = document.execCommand('copy') } catch { ok = false } } $('gi-say').textContent = ok ? 'Copied. Now paste it in LINE or any other app.' : 'Please select the message and copy it.' };
+    $('gi-s').hidden = !navigator.share; $('gi-s').onclick = () => navigator.share({ text: $('gi-m').value }).catch(() => {});
     plReady(rpc('my_likes')).then(ok => { plOn = ok; bell().catch(() => {}); if (now) social(now, title) });
     authBox($('cm-auth'), async () => { await account(); $('cf').hidden = false; $('cm-sign').hidden = true; refresh().catch(() => {}); $('c-in').focus(); try { showComments(await rpc('picture_comments', { p_code: $('cms').dataset.code })) } catch {} });
     $('cf').onsubmit = async e => {
@@ -438,5 +486,5 @@ const Community = (() => {
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { on, init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();
