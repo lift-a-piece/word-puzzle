@@ -1,4 +1,4 @@
--- 更新：後台關係圖與邀請樹、邀請朋友與更多表情、稀有動物、用名字登入與改名、照片的留言與公開按讚、標註上傳者實際名字、單字排行榜、玩家名單。不會刪除照片或帳號，可以重複執行。
+-- 更新：評價、後台關係圖與邀請樹、邀請朋友與更多表情、稀有動物、用名字登入與改名、照片的留言與公開按讚、標註上傳者實際名字、單字排行榜、玩家名單。不會刪除照片或帳號，可以重複執行。
 
 -- 用製作者名字找照片。by_name = 上傳的人知道輸入名字就能玩；以前只給代碼的照片維持 false
 alter table private.levels add column if not exists by_name boolean not null default false;
@@ -212,6 +212,7 @@ begin
     update private.levels set author = t where lower(author) = old;
     update private.level_likes set name = t where user_id = me;
     update private.comments set name = t where user_id = me;
+    update private.reviews set name = t where user_id = me;
     update private.scores set name = t where user_id = me;
     update private.week_scores set name = t where user_id = me;
     update private.likes set name = t where user_id = me and lower(name) = old;
@@ -702,6 +703,84 @@ begin
 end $$;
 revoke execute on function public.admin_relations() from public, anon, authenticated;
 grant execute on function public.admin_relations() to authenticated;
+
+-- ---------- 整個遊戲的評價：每個帳號一則，1 到 5 顆星加上文字，所有人看得到 ----------
+create table if not exists private.reviews (
+  id      uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users on delete cascade,
+  name    text not null,
+  stars   int not null check (stars between 1 and 5),
+  body    text not null default '',
+  hidden  boolean not null default false,          -- 3 個帳號檢舉後隱藏
+  at      timestamptz not null default now()
+);
+create table if not exists private.review_reports (
+  review_id uuid not null references private.reviews on delete cascade,
+  user_id   uuid not null references auth.users on delete cascade,
+  primary key (review_id, user_id)
+);
+alter table private.reviews enable row level security;
+alter table private.review_reports enable row level security;
+revoke all on private.reviews, private.review_reports from public, anon, authenticated;
+
+create or replace function public.site_reviews() returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object(
+    'n', (select count(*) from private.reviews where not hidden),
+    'avg', (select round(avg(stars), 1) from private.reviews where not hidden),
+    'mine', (select json_build_object('id', id, 'stars', stars, 'body', body, 'hidden', hidden) from private.reviews where user_id = auth.uid()),
+    'items', (select coalesce(json_agg(json_build_object('id', id, 'name', name, 'badge', private.badge(user_id), 'stars', stars, 'body', body, 'at', at,
+        'mine', coalesce(user_id = auth.uid(), false)) order by at desc), '[]')
+      from (select * from private.reviews where not hidden order by at desc limit 50) x))
+$$;
+create or replace function public.write_review(p_stars int, p_body text) returns json      -- 再寫一次就是修改；被隱藏的修改後仍然隱藏
+language plpgsql security definer set search_path = '' as $$
+declare t text := private.clean_text(p_body, 500);
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if p_stars is null or p_stars not between 1 and 5 then raise exception 'NO_STARS'; end if;
+  if t ~* '(https?:|www\.)' then raise exception 'NO_LINKS'; end if;
+  insert into private.reviews as r (user_id, name, stars, body) values (auth.uid(), private.shown_name(''), p_stars, t)
+    on conflict (user_id) do update set name = excluded.name, stars = excluded.stars, body = excluded.body, at = now();
+  return public.site_reviews();
+end $$;
+create or replace function public.delete_review(p_id uuid) returns json                    -- 寫的人或管理員
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null and not private.is_admin() then raise exception 'SIGN_IN'; end if;
+  delete from private.reviews where id = p_id and (user_id = auth.uid() or private.is_admin());
+  return public.site_reviews();
+end $$;
+create or replace function public.report_review(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  perform 1 from private.reviews where id = p_id and not hidden and user_id <> auth.uid() for update;
+  if not found then return; end if;
+  insert into private.review_reports values (p_id, auth.uid()) on conflict do nothing;
+  if (select count(*) from private.review_reports where review_id = p_id) >= 3
+    then update private.reviews set hidden = true where id = p_id; end if;
+end $$;
+create or replace function public.admin_reviews() returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return (select coalesce(json_agg(x order by x.reports desc, x.at desc), '[]') from (
+    select r.id, r.name, r.stars, r.body, r.at, r.hidden, (select count(*) from private.review_reports p where p.review_id = r.id) as reports
+    from private.reviews r order by reports desc, r.at desc limit 500) x);
+end $$;
+create or replace function public.admin_restore_review(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  delete from private.review_reports where review_id = p_id;
+  update private.reviews set hidden = false where id = p_id;
+end $$;
+revoke execute on function public.site_reviews(), public.write_review(int, text), public.delete_review(uuid), public.report_review(uuid),
+  public.admin_reviews(), public.admin_restore_review(uuid) from public, anon, authenticated;
+grant execute on function public.site_reviews() to anon, authenticated;
+grant execute on function public.write_review(int, text), public.delete_review(uuid), public.report_review(uuid),
+  public.admin_reviews(), public.admin_restore_review(uuid) to authenticated;
 
 notify pgrst, 'reload schema';
 

@@ -18,7 +18,8 @@ const Community = (() => {
     BLOCKED: 'This account was removed from the ranking by the site owner.',
     OWN: 'This is your own picture.',
     NO_COMMENT: 'Please type a comment first.',
-    NO_LINKS: 'Links are not allowed in comments.',
+    NO_LINKS: 'Links are not allowed here.',
+    NO_STARS: 'Please choose 1 to 5 stars first.',
     LOCKED: 'Invite one friend to unlock this reaction.',
     SLOW: 'You have posted many comments. Please wait a few minutes.',
     FULL: 'This picture cannot take more comments.',
@@ -219,9 +220,32 @@ const Community = (() => {
     const t = 'Copy'; b.textContent = 'Copied'; setTimeout(() => b.textContent = t, 1800);
   };
 
+  // 評價：取代原本整站的讚。資料庫還沒更新時（rOn = false）維持原本的愛心
+  let rOn = true, R = null, rvN = 0;
+  const HEART = 'M12 20.5C5 15.5 2.5 12 2.5 8.3A5 5 0 0 1 12 6.2a5 5 0 0 1 9.5 2.1c0 3.7-2.5 7.2-9.5 12.2z';
+  const starBar = n => { const e = el('span', { className: 'st', textContent: '★'.repeat(n) + '☆'.repeat(5 - n) }); e.setAttribute('role', 'img'); e.setAttribute('aria-label', `${n} of 5 stars`); return e };
+  const paintStars = () => { const v = +($('rw-f').elements.stars.value || 0); document.querySelectorAll('#rw-s label').forEach((l, i) => l.classList.toggle('on', i < v)) };
+  async function openReview() {
+    const no = ++rvN; $('rw-m').textContent = ''; if (!R) $('rw-avg').textContent = 'Loading…'; open('rvw'); $('rvw').scrollTop = 0;
+    let s = null; try { s = await session() } catch {} if (no !== rvN) return;
+    $('rw-f').hidden = !s; $('rw-sign').hidden = !!s; $('rw-un').hidden = !likes?.mine;
+    if (s) { const n = userOf(s); $('rw-n').textContent = n; $('rw-top').querySelector('.av')?.remove(); $('rw-top').prepend(face(n)) }
+    try { const r = await rpc('site_reviews'); if (no === rvN) showReviews(r, true) } catch (e) { if (no === rvN) $('rw-avg').textContent = message(e) }
+  }
+  function showReviews(r, fill) {             // fill = 把我以前寫的放回表單
+    R = r; const m = r.mine;
+    if (fill) { $('rw-f').elements.stars.value = m ? String(m.stars) : ''; if (!m) document.querySelectorAll('#rw-s input').forEach(i => { i.checked = false }); $('rw-b').value = m?.body || ''; paintStars() }
+    $('rw-go').textContent = m ? 'Update' : 'Post'; $('rw-del').hidden = !m; if (m?.hidden && fill) $('rw-m').textContent = 'Your review is hidden because players reported it. The site owner will check it.';
+    $('rw-avg').textContent = r.n ? `${Number(r.avg).toFixed(1)} of 5 stars, ${r.n} ${r.n === 1 ? 'review' : 'reviews'}` : 'No reviews yet. Be the first!';
+    $('rw-l').replaceChildren(...r.items.map(x => {
+      const b = x.mine ? '' : el('button', { type: 'button', textContent: 'Report' }), li = el('li', {}, face(x.name), el('p', {}, el('b', { textContent: x.name }), hooks.badge?.(x.badge) || '', starBar(x.stars), x.body), el('time', { dateTime: x.at, textContent: when(x.at) }), b);
+      if (b) twice(b, 'Tap again to report', async () => { try { await rpc('report_review', { p_id: x.id }); b.replaceWith(el('span', { className: 'hint', textContent: 'Reported' })) } catch (e) { b.disabled = true; b.textContent = e.message === 'SIGN_IN' || /permission denied/.test(e.message) ? 'Sign in to report' : 'Not sent' } });
+      return li;
+    }));
+  }
   function showLikes() {
     const n = likes?.count;
-    document.querySelectorAll('.like').forEach(b => { b.querySelector('span').textContent = n == null ? 'Like' : n === 1 ? '1 like' : `${n} likes`; b.classList.toggle('mine', !!likes?.mine) });
+    if (!rOn) document.querySelectorAll('.like').forEach(b => { b.querySelector('path').setAttribute('d', HEART); b.querySelector('span').textContent = n == null ? 'Like' : n === 1 ? '1 like' : `${n} likes`; b.classList.toggle('mine', !!likes?.mine) });
     if (!likes) { $('l-h').textContent = 'Likes'; return }
     $('l-h').textContent = n === 0 ? 'Be the first to like Word Puzzle' : n === 1 ? '1 person likes Word Puzzle' : `${n} people like Word Puzzle`;
     $('l-names').replaceChildren(...likes.names.map(x => el('li', { textContent: x })));
@@ -435,7 +459,18 @@ const Community = (() => {
       $('m-dmsg').textContent = await busy($('d-go'), 'Deleting…', () => remove($('d-code').value, $('d-del').value));
     };
 
+    plReady(rpc('site_reviews').then(r => { R = r })).then(ok => { rOn = ok; if (!ok) showLikes() });
+    $('rw-s').onchange = () => { paintStars(); $('rw-m').textContent = '' };
+    authBox($('rw-auth'), async () => { await account(); refresh().catch(() => {}); openReview() });
+    $('rw-f').onsubmit = async e => {
+      e.preventDefault(); const v = +(e.target.elements.stars.value || 0), say = t => { $('rw-m').textContent = t }; if (!v) return say(message({ message: 'NO_STARS' })); say('');
+      let ok = false; await busy($('rw-go'), 'Posting…', async () => { try { showReviews(await rpc('write_review', { p_stars: v, p_body: $('rw-b').value }), false); ok = true } catch (x) { say(message(x)) } });
+      if (ok) { $('rw-go').textContent = 'Update'; say(R.mine?.hidden ? 'Saved. Your review stays hidden until the site owner checks it.' : 'Thank you! Your review is posted.') }
+    };
+    twice($('rw-del'), 'Tap again to delete', async () => { if (!R?.mine) return; try { showReviews(await rpc('delete_review', { p_id: R.mine.id }), true); $('rw-m').textContent = 'Your review is deleted.' } catch (x) { $('rw-m').textContent = message(x) } });
+    $('rw-un').onclick = async () => { try { likes = await rpc('unlike_site'); showLikes(); $('rw-un').hidden = true; $('rw-m').textContent = 'Your like is removed.' } catch (x) { $('rw-m').textContent = message(x) } };
     document.querySelectorAll('.like').forEach(b => b.onclick = async () => {
+      if (rOn) return openReview();
       $('l-name').value ||= hooks.name(); $('l-err').textContent = ''; try { signed = !!await session() } catch { signed = false } showLikes(); open('likes');
       try { await refresh() } catch (x) { $('l-err').textContent = message(x) }
     });
