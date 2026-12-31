@@ -9,6 +9,7 @@ const Community = (() => {
   const AUTH = 'word-puzzle-auth', MINE = 'vocab-puzzle-1-mine';
   const TEXT = {
     NO_AUTHOR: 'Please type a name in “Made by”.',
+    NAME_TAKEN: 'Another player already uses this “Made by” name. Please choose a different one.',
     NO_TITLE: 'Please give your picture a name.',
     BAD_IMAGE: 'This picture cannot be used. Please try another one.',
     DAILY_LIMIT: 'You have made 5 puzzles today. Please try again tomorrow.',
@@ -226,22 +227,22 @@ const Community = (() => {
       if (!ready) return err('Please choose a picture first.');
       if (!title) return err(TEXT.NO_TITLE);
       const by = $('m-by').value.trim(), pub = $('m-pub').checked;
-      if (pub && !by) return err(TEXT.NO_AUTHOR);
+      if (!by) return err(TEXT.NO_AUTHOR);
       if (!$('m-ok').checked) return err('Please confirm that everyone in the picture agrees.');
       err('');
       await busy($('m-go'), 'Making your puzzle…', async () => {
         try {
-          const l = await rpc('create_level', { p_title: title, p_image: ready.data, p_author: by, p_public: pub });
+          const l = await rpc('create_level', { p_title: title, p_image: ready.data, p_author: by, p_public: pub, p_by_name: true });
           store.set(MINE, [{ code: l.code, del: l.delete_code, title: l.title, exp: l.expires_at }, ...(store.get(MINE) || [])]);
-          $('m-url').textContent = location.host + location.pathname.replace(/\/$/, ''); $('m-name').textContent = l.title; $('m-code').textContent = l.code; $('m-del').textContent = l.delete_code;
+          $('m-url').textContent = location.host + location.pathname.replace(/\/$/, ''); $('m-name').textContent = l.title; $('m-code').textContent = l.code; $('m-who').textContent = by; $('m-del').textContent = l.delete_code;
           $('m-exp').textContent = new Date(l.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
           $('m-all').hidden = !pub; $('mf').hidden = true; $('m-done').hidden = false; mine(); $('make').scrollTop = 0; $('m-play').focus();
         } catch (x) { if (x.message === 'SIGN_IN') { $('mf').hidden = true; $('m-sign').hidden = false; $('m-sign').querySelector('.err').textContent = message(x) } else err(message(x)) }
       });
     };
     $('m-pcopy').onclick = e => copy(e.target, $('m-prompt').textContent, $('m-prompt'));
-    $('m-copy').onclick = e => copy(e.target, $('m-code').textContent, $('m-code'));
-    $('m-play').onclick = () => { $('make').close(); hooks.play($('m-code').textContent) };
+    $('m-copy').onclick = e => copy(e.target, $('m-who').textContent, $('m-who'));
+    $('m-play').onclick = () => { $('make').close(); hooks.play($('m-code').textContent, $('m-who').textContent) };
     $('m-more').onclick = makeForm;
     $('df').onsubmit = async e => {
       e.preventDefault(); if (!$('d-code').value.trim() || !$('d-del').value.trim()) return void ($('m-dmsg').textContent = 'Please type both codes.');
@@ -280,5 +281,5 @@ const Community = (() => {
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { on, init, begin, rpc, session, authBox, rankForm, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { on, init, begin, rpc, session, authBox, rankForm, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), maker: n => rpc('maker_levels', { p_name: n }), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();

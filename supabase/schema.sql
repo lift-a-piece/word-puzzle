@@ -95,7 +95,17 @@ language sql security definer set search_path = '' as $$
 $$;
 
 -- ---------- 自訂關卡 ----------
-create or replace function public.create_level(p_title text, p_image text, p_author text, p_public boolean) returns json
+-- 用製作者名字找照片。by_name = 上傳的人知道輸入名字就能玩；以前只給代碼的照片維持 false
+alter table private.levels add column if not exists by_name boolean not null default false;
+create table if not exists private.makers (
+  name    text primary key,
+  user_id uuid not null references auth.users (id) on delete cascade
+);
+alter table private.makers enable row level security;
+revoke all on private.makers from public, anon, authenticated;
+drop function if exists public.create_level(text, text, text, boolean);
+
+create or replace function public.create_level(p_title text, p_image text, p_author text, p_public boolean, p_by_name boolean default false) returns json
 language plpgsql security definer set search_path = '' as $$
 declare
   d bytea;                                                             -- 每日上限依帳號計算
@@ -107,7 +117,9 @@ begin
     then raise exception 'SIGN_IN'; end if;
   d := sha256(convert_to(auth.uid()::text, 'UTF8'));
   if t = '' then raise exception 'NO_TITLE'; end if;
-  if coalesce(p_public, false) and who = '' then raise exception 'NO_AUTHOR'; end if;
+  if (coalesce(p_public, false) or coalesce(p_by_name, false)) and who = '' then raise exception 'NO_AUTHOR'; end if;
+  if exists (select 1 from private.makers where name = lower(who) and user_id <> auth.uid())
+    then raise exception 'NAME_TAKEN'; end if;                         -- 一個製作者名字只屬於一個帳號
   if p_image is null or length(p_image) > 560000 then raise exception 'BAD_IMAGE'; end if;
   begin img := decode(p_image, 'base64'); exception when others then raise exception 'BAD_IMAGE'; end;
   if length(img) < 1000 or length(img) > 410000 or substr(img, 1, 3) <> '\xffd8ff'::bytea
@@ -126,8 +138,9 @@ begin
     c := private.random_code(8);
     exit when not exists (select 1 from private.levels where code = c);
   end loop;
-  insert into private.levels (code, title, image, delete_hash, author, public)
-    values (c, t, img, sha256(convert_to(del, 'UTF8')), who, coalesce(p_public, false)) returning * into r;
+  if who <> '' then insert into private.makers values (lower(who), auth.uid()) on conflict do nothing; end if;
+  insert into private.levels (code, title, image, delete_hash, author, public, by_name)
+    values (c, t, img, sha256(convert_to(del, 'UTF8')), who, coalesce(p_public, false), coalesce(p_by_name, false)) returning * into r;
   insert into private.uploads (device) values (d);
   return json_build_object('code', r.code, 'title', r.title, 'delete_code', del, 'expires_at', r.expires_at);
 end $$;
@@ -143,6 +156,15 @@ create or replace function public.public_levels() returns text[]
 language sql stable security definer set search_path = '' as $$
   select coalesce(array_agg(code), '{}') from private.levels
   where public and not hidden and expires_at > now()
+$$;
+
+create or replace function public.maker_levels(p_name text) returns text[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(code order by created_at desc), '{}')
+  from (select code, created_at from private.levels
+        where private.clean_text(p_name, 20) <> '' and lower(author) = lower(private.clean_text(p_name, 20))
+          and (by_name or public) and not hidden and expires_at > now()
+        order by created_at desc limit 30) x
 $$;
 
 create or replace function public.get_level(p_code text) returns json
@@ -215,7 +237,7 @@ begin
   if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
   return json_build_object(
     'levels', (select coalesce(json_agg(x order by x.reports desc, x.created_at desc), '[]') from (
-      select l.id, l.code, l.title, l.author, l.public, l.hidden, l.created_at, l.expires_at,
+      select l.id, l.code, l.title, l.author, l.public, l.by_name, l.hidden, l.created_at, l.expires_at,
         (select count(*) from private.reports r where r.level_id = l.id) as reports,
         (select string_agg(distinct r.reason, ', ') from private.reports r where r.level_id = l.id) as reasons
       from private.levels l where l.expires_at > now()) x),
@@ -253,15 +275,15 @@ end $$;
 revoke all on all tables in schema private from public, anon, authenticated;
 revoke execute on all functions in schema private from public, anon, authenticated;
 revoke execute on function
-  public.create_level(text, text, text), public.create_level(text, text, text, boolean),
-  public.public_levels(), public.get_level(text), public.live_levels(text[]),
+  public.create_level(text, text, text), public.create_level(text, text, text, boolean, boolean),
+  public.public_levels(), public.maker_levels(text), public.get_level(text), public.live_levels(text[]),
   public.delete_level(text, text), public.report_level(text, text, text), public.likes_summary(),
   public.like_site(text), public.unlike_site(), public.admin_overview(), public.admin_image(uuid),
   public.admin_level(uuid, text), public.admin_clear_name(uuid)
   from public, anon, authenticated;
 grant execute on function
-  public.create_level(text, text, text), public.create_level(text, text, text, boolean),
-  public.public_levels(), public.get_level(text), public.live_levels(text[]),
+  public.create_level(text, text, text), public.create_level(text, text, text, boolean, boolean),
+  public.public_levels(), public.maker_levels(text), public.get_level(text), public.live_levels(text[]),
   public.delete_level(text, text), public.report_level(text, text, text), public.likes_summary()
   to anon, authenticated;
 grant execute on function
