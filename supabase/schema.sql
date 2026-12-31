@@ -307,6 +307,42 @@ begin
     on conflict (user_id) do update set at = greatest(s.at, excluded.at);
 end $$;
 
+-- ---------- 上傳者的實際名字：管理員自己標註，只有管理員讀得到 ----------
+create table if not exists private.real_names (
+  key  text primary key,                           -- a:帳號名稱（同一個人的照片共用），舊照片沒有製作者時用 l:照片編號
+  name text not null,
+  at   timestamptz not null default now()
+);
+alter table private.real_names enable row level security;
+revoke all on private.real_names from public, anon, authenticated;
+
+create or replace function private.maker_key(l private.levels) returns text
+language sql immutable set search_path = '' as $$
+  select case when l.author <> '' then 'a:' || lower(l.author) else 'l:' || l.id end
+$$;
+
+create or replace function private.purge() returns void
+language sql security definer set search_path = '' as $$
+  delete from private.levels where expires_at < now();
+  delete from private.uploads where at < now() - interval '2 days';
+  delete from private.real_names n where not exists (select 1 from private.levels l where private.maker_key(l) = n.key);
+$$;
+revoke execute on function private.maker_key(private.levels), private.purge() from public, anon, authenticated;
+
+create or replace function public.admin_real_name(p_id uuid, p_name text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare k text; t text := private.clean_text(p_name, 40);
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  select private.maker_key(l) into k from private.levels l where l.id = p_id;
+  if k is null then raise exception 'GONE'; end if;
+  if t = '' then delete from private.real_names where key = k;
+  else insert into private.real_names values (k, t) on conflict (key) do update set name = excluded.name, at = now(); end if;
+  return t;
+end $$;
+revoke execute on function public.admin_real_name(uuid, text) from public, anon, authenticated;
+grant execute on function public.admin_real_name(uuid, text) to authenticated;
+
 -- ---------- 管理 ----------
 create or replace function public.admin_overview() returns json
 language plpgsql stable security definer set search_path = '' as $$
@@ -314,10 +350,10 @@ begin
   if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
   return json_build_object(
     'levels', (select coalesce(json_agg(x order by x.reports desc, x.created_at desc), '[]') from (
-      select l.id, l.code, l.title, l.author, l.public, l.by_name, l.hidden, l.created_at, l.expires_at,
+      select l.id, l.code, l.title, l.author, l.public, l.by_name, l.hidden, l.created_at, l.expires_at, coalesce(n.name, '') as real_name,
         (select count(*) from private.reports r where r.level_id = l.id) as reports,
         (select string_agg(distinct r.reason, ', ') from private.reports r where r.level_id = l.id) as reasons
-      from private.levels l where l.expires_at > now()) x),
+      from private.levels l left join private.real_names n on n.key = private.maker_key(l) where l.expires_at > now()) x),
     'likes', (select coalesce(json_agg(json_build_object('id', user_id, 'name', name) order by at desc), '[]')
       from private.likes where name is not null));
 end $$;
