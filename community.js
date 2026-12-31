@@ -14,6 +14,8 @@ const Community = (() => {
     DAILY_LIMIT: 'You have made 5 puzzles today. Please try again tomorrow.',
     SITE_LIMIT: 'Too many puzzles were made today. Please try again tomorrow.',
     SIGN_IN: 'Please sign in first.',
+    NO_NAME: 'Please type a name first.',
+    BLOCKED: 'This account was removed from the ranking by the site owner.',
     NOT_ADMIN: 'This account cannot manage Word Puzzle.',
   };
   const OFFLINE = 'Shared puzzles and likes are not available right now. You can still play the six maps.';
@@ -192,6 +194,12 @@ const Community = (() => {
   const refresh = async () => { try { signed = !!await session() } catch { signed = false } likes = await rpc('likes_summary'); showLikes() };
   async function like(name) { likes = await rpc('like_site', { p_name: name }); showLikes() }
 
+  async function rankForm() {
+    let s = null; try { s = await session() } catch {}
+    const j = hooks.joined() && s; $('k-err').textContent = ''; $('k-name').textContent = hooks.name();
+    $('k-auth').hidden = !!s; $('k-need').hidden = !!s; $('k-go').hidden = !s || j; $('k-out').hidden = !j; $('k-in').hidden = !j; $('k-ask').hidden = j;
+    open('rank');
+  }
   function init(h) {
     hooks = h;
     if (!on) return;
@@ -255,6 +263,11 @@ const Community = (() => {
     $('l-un').onclick = e => busy(e.target, 'One moment…', async () => { try { likes = await rpc('unlike_site'); showLikes() } catch (x) { $('l-err').textContent = message(x) } });
     $('l-out').onclick = async () => { try { await signOut(); await account(); await refresh(); $('l-err').textContent = 'You are signed out.' } catch (x) { $('l-err').textContent = message(x) } };
 
+    /* 排名：看過名字會公開的說明、按下加入才會送出 */
+    authBox($('k-auth'), async () => { await account(); rankForm(); refresh().catch(() => {}) });
+    $('k-go').onclick = e => busy(e.target, 'One moment…', async () => { try { await hooks.join(); $('rank').close() } catch (x) { $('k-err').textContent = message(x) } });
+    twice($('k-out'), 'Tap again to leave', async () => { try { await rpc('leave_ranking'); hooks.left(); $('rank').close() } catch (x) { $('k-err').textContent = message(x) } });
+
     $('rf').onsubmit = async e => {
       e.preventDefault(); const why = new FormData(e.target).get('why');
       if (!why) return void ($('r-msg').textContent = 'Please choose a reason.');
@@ -267,5 +280,5 @@ const Community = (() => {
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { on, init, begin, rpc, session, authBox, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { on, init, begin, rpc, session, authBox, rankForm, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();

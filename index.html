@@ -100,7 +100,7 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 #m-pre{width:150px;aspect-ratio:4/5;object-fit:cover;box-shadow:0 0 0 1px var(--wine)}
 .codebox{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:14px 16px;border:1px solid var(--rose);background:#fff}.codebox .lab{flex:1 0 100%}.codebox output{flex:1 1 180px;font:600 34px/1.3 var(--b);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.08em;color:var(--wine);user-select:all;overflow-wrap:anywhere}
 .idea{margin:0!important;padding:12px 16px!important;border:1px solid var(--rose)!important}.idea summary span{color:#6d5a5d}.idea>:not(summary){margin-top:10px}.idea blockquote{margin:10px 0 0;padding:12px 14px;max-height:190px;overflow:auto;background:#fff;border:1px solid #d8c2bb;white-space:pre-line;font-size:16px;line-height:1.5}
-.idea summary{font-size:23px;font-weight:700;line-height:1.3;color:var(--wine)}.idea summary span{font-size:17px;font-weight:400}.send{margin:0;font-size:25px;font-weight:700;line-height:1.3;color:var(--wine)}#m-done h3{margin:8px 0 0}.steps{margin:0;padding-left:24px;display:grid;gap:6px}.steps b{font-weight:600;overflow-wrap:anywhere}
+.idea summary{font-size:23px;font-weight:700;line-height:1.3;color:var(--wine)}.idea summary span{font-size:17px;font-weight:400}#prog{border:1px solid #ead9c08c;border-radius:2px;padding:8px 12px;min-width:230px;max-width:300px;font-size:15px;line-height:1.35}#prog p{margin:0;overflow-wrap:anywhere}#prog b{font:600 22px var(--d);font-variant-numeric:lining-nums;color:var(--champ)}.bar{height:4px;margin:5px 0;background:#ead9c033}.bar i{display:block;height:100%;background:var(--champ)}#pr:empty{display:none}#pr span{display:block}#pk{border:0;padding:2px 0;min-height:32px;font-size:15px;text-decoration:underline;text-underline-offset:3px;background:none;color:var(--champ)}@media(max-width:860px){header{align-items:flex-start}#prog{flex:1;min-width:0;max-width:none}}#rank [hidden]{display:none}#rank>*{margin-top:12px}.send{margin:0;font-size:25px;font-weight:700;line-height:1.3;color:var(--wine)}#m-done h3{margin:8px 0 0}.steps{margin:0;padding-left:24px;display:grid;gap:6px}.steps b{font-weight:600;overflow-wrap:anywhere}
 .fine{margin-top:8px!important;font-size:15px;line-height:1.5;color:#6d5a5d}.fine output{user-select:all;font-variant-numeric:lining-nums;letter-spacing:.04em}
 #m-mine,dialog details{margin-top:26px;border-top:1px solid #d8c2bb;padding-top:18px}summary{cursor:pointer;min-height:32px}#m-dmsg{margin-top:12px}
 #m-list{list-style:none;margin:0;padding:0}#m-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0}#m-list b,#m-list .code{display:block;overflow-wrap:anywhere}#m-list .code{font-size:16px;color:#6d5a5d}#m-list button{flex:none;font-size:16px}
@@ -114,7 +114,7 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 <section id="who" lang="en" hidden><form id="nf" novalidate><h1 id="nh"><label for="name">What is your name?</label></h1><input id="name" maxlength="20" autocomplete="nickname"><label class="com" id="code-l" for="code" hidden>Puzzle code <span>(optional)</span></label><input class="com" id="code" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-h" hidden><p class="com" id="code-h" hidden>Did a friend send you a code? Type it here to play their picture first. No code? Leave this empty.</p><p id="ne" role="alert"></p><button class="main" id="n-go" type="submit">Start the game</button><button id="n-back" type="button">Back</button><p class="fine" id="n-acc" hidden>Signed in as <span id="n-mail"></span>. <button id="n-out" type="button">Sign out</button></p></form></section>
 <main id="game" lang="en" hidden>
 <button class="com" id="g-make" type="button" hidden>Want to make your puzzle?</button>
-<header><h1 id="gt">Word Puzzle</h1><p id="stat" aria-live="polite"></p><div class="row"><button id="g-bank" type="button">Word bank</button></div></header>
+<header><h1 id="gt">Word Puzzle</h1><p id="stat" aria-live="polite"></p><div class="row"><button id="g-bank" type="button">Word bank</button></div><div id="prog"><p><b id="pn"></b> of 1000 words learned</p><div class="bar" aria-hidden="true"><i id="pb"></i></div><p id="pr" aria-live="polite"></p><button id="pk" type="button" hidden></button></div></header>
 <div id="shared" hidden><h2 id="ct"></h2><div class="row"><button id="skip" type="button">Skip</button><button id="rep" type="button">Report</button></div></div>
 <div class="play tall">
 <svg id="board" viewBox="0 0 960 1200" role="group" aria-label="Puzzle board"><g id="pic"></g><g id="pcs"></g></svg>
@@ -172,10 +172,11 @@ Do not tell me which animal you chose. Let the finished photo reveal the answer.
 <div id="l-sign" hidden><p class="hint">Sign in or create an account to like Word Puzzle.</p><div id="l-auth"></div></div>
 <form id="lf" novalidate><label class="check"><input type="radio" name="who" id="l-pub" checked><span>Show a name</span></label><input id="l-name" maxlength="20" autocomplete="nickname" aria-label="Name to show"><label class="check"><input type="radio" name="who" id="l-hide"><span>Stay anonymous</span></label><p class="hint">Each account can like the site once.</p><button class="main" id="l-go" type="submit">Like Word Puzzle</button></form>
 <div id="l-mine" hidden><p>You like Word Puzzle. Thank you!</p><div class="row"><button id="l-un" type="button">Remove my like</button><button id="l-out" type="button">Sign out</button></div></div><p id="l-err" class="err" role="alert"></p></dialog>
+<dialog id="rank" lang="en" aria-labelledby="k-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="k-h">Word ranking</h2><p id="k-ask">See your place among other players. Everyone in the ranking can see your name, “<b id="k-name"></b>”, and how many words you have learned.</p><p id="k-in" hidden>You are in the ranking. If you leave, your name and your saved words are deleted from our database.</p><p id="k-need">You need a Word Puzzle account to join.</p><div id="k-auth"></div><p id="k-err" class="err" role="alert"></p><button class="main" id="k-go" type="button">Join the ranking</button><button id="k-out" type="button">Leave the ranking</button></dialog>
 <dialog id="report" lang="en" aria-labelledby="r-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="r-h">Report this picture</h2><form id="rf" novalidate><div id="r-body"><label class="check"><input type="radio" name="why" value="consent"><span>Someone in it did not agree to this</span></label><label class="check"><input type="radio" name="why" value="inappropriate"><span>It is not suitable for school</span></label><label class="check"><input type="radio" name="why" value="other"><span>Something else is wrong</span></label><button class="main" id="r-go" type="submit">Send the report</button></div><p id="r-msg" role="status"></p></form></dialog>
-<script src="questions.js?v=10"></script>
-<script src="config.js?v=10"></script>
-<script src="community.js?v=10"></script>
+<script src="questions.js?v=11"></script>
+<script src="config.js?v=11"></script>
+<script src="community.js?v=11"></script>
 <script>{
 const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -215,8 +216,18 @@ function drawPieces(){const[C,R]=dim(),w=W/C,h=H/R;let o='';
  o+=`<g class="p" id="p${i}" data-i="${i}" role="button" tabindex="0" aria-label="Piece ${i+1}"><path d="${d}" fill="${FILL[(r*3+c*5+(r&c))%4]}"/><text x="${x+w/2}" y="${y+h/2}">${i+1}</text></g>`}
  $('pcs').innerHTML=o}
 const btn=(t,f,m)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;if(m)b.className='main';return b};
-function stat(){const g=S.g,t=g.ok+g.miss;$('stat').innerHTML=`<b>${g.gone.length}</b> of ${g.n} pieces removed`+(t?`, <b>${Math.round(g.ok/t*100)}%</b> correct`:'');
+function stat(){prog();const g=S.g,t=g.ok+g.miss;$('stat').innerHTML=`<b>${g.gone.length}</b> of ${g.n} pieces removed`+(t?`, <b>${Math.round(g.ok/t*100)}%</b> correct`:'');
  $('wrong').hidden=!S.wrong.length;$('wl').innerHTML=S.wrong.filter(w=>byWord[w]).map(w=>{const q=byWord[w];return`<tr><th scope="row">${esc(w)}</th><td>${esc(q.e)}</td><td>${esc(q.s.replace(/[\[\]]/g,''))}</td></tr>`}).join('')}
+/* 學會的字 = 答對過的字。排名由玩家自己加入（S.rank），加入後才會送到資料庫 */
+let RK=null,rkOn=false,rkT=0,rkN=0;
+const okNow=()=>(S.ok||[]).filter(w=>byWord[w]?.l===LV);
+function prog(){const n=okNow().length,k=RK&&RK.l===LV&&RK.s===S?RK:null;$('pn').textContent=n;$('pb').style.width=n/10+'%';$('pk').hidden=!rkOn;$('pk').textContent=S.rank&&k?'Ranking':'See my rank';
+ const L=[];if(S.rank&&k){if(!k.rank)L.push('Learn one word to get a rank.');else{L.push(`Rank ${k.rank} of ${k.total}`);if(k.up)L.push(`Behind ${k.up} (${k.up_n})`);if(k.down)L.push(`Ahead of ${k.down} (${k.down_n})`)}}
+ $('pr').replaceChildren(...L.map(t=>{const e=document.createElement('span');e.textContent=t;return e}))}
+async function sendRank(){const me=S,l=LV,no=++rkN,k=await Community.rpc('save_score',{p_name:me.name,p_level:l,p_words:okNow()});
+ if(me!==S||l!==LV||no!==rkN)return;me.ok=[...new Set([...me.ok,...(k.words||[]).filter(w=>byWord[w])])];RK={...k,l,s:me};rkOn=true;save();prog()}
+const rankSoon=ms=>{clearTimeout(rkT);if(S.rank&&Community.on)rkT=setTimeout(()=>{if(view==='game'&&S.rank)sendRank().catch(e=>{if(e.message==='BLOCKED'){delete S.rank;save()}if(/SIGN_IN|BLOCKED|permission denied/.test(e.message)){RK=null;prog()}})},ms)};
+$('pk').onclick=()=>Community.rankForm();
 function idle(){const g=S.g,sh=g.pic==='x';$('q').hidden=true;$('idle').hidden=false;$('panel').classList.remove('open');$('ib').replaceChildren();
  if(g.won){const w=way(),six=!sh&&S.lv===KEYS.length&&g.pic===ORDER[KEYS.length-1];$('it').textContent=`Puzzle complete! Well done, ${S.name}!`;
   $('ip').textContent=(sh?`“${X.title}” has joined your guest pictures.`:`The ${MAP[g.pic][1]} has joined you.`)+(six?' You have met all six companions!':'')+` You got ${g.ok} right and ${g.miss} wrong.`+(w?'':' You have finished every map for now. New ones appear when players share their pictures.');
@@ -240,7 +251,7 @@ function show(){const o=S.g.open,q=byWord[o.w];document.querySelectorAll('.p.on'
  $('fb').hidden=o.done==null;$('say').hidden=o.done==null||!voice; /* 答完才能聽，否則會唸出答案 */
  if(o.done!=null){const y=o.o[o.done]===q.a;$('verdict').textContent=y?'Correct!':`The answer is “${q.a}”.`;$('verdict').className=y?'y':'n';$('mean').textContent=`${o.w}: ${q.e}`;$('next').textContent=y?'Remove this piece':'OK, pick another piece'}}
 function answer(k){const g=S.g,o=g.open;if(!o||o.done!=null)return;const q=byWord[o.w],y=o.o[k]===q.a;o.done=k;if(!S.met.includes(o.w))S.met.push(o.w);
- if(y){g.ok++;if(!(S.used??=[]).includes(o.w))S.used.push(o.w);g.gone.push(o.i);S.wrong=S.wrong.filter(w=>w!==o.w)}
+ if(y){if(!S.ok.includes(o.w)){S.ok.push(o.w);rankSoon(900)}g.ok++;if(!(S.used??=[]).includes(o.w))S.used.push(o.w);g.gone.push(o.i);S.wrong=S.wrong.filter(w=>w!==o.w)}
  else{g.miss++;if(!S.wrong.includes(o.w))S.wrong.unshift(o.w);g.queue.splice(4,0,o.w);const e=$('p'+o.i);e.classList.add('no');setTimeout(()=>e.classList.remove('no'),400)}
  save();stat();show();$('next').focus({preventScroll:true});$('fb').scrollIntoView({block:'nearest'})}
 function close(){const g=S.g,o=g.open;if(!o||o.done==null)return;const e=$('p'+o.i);g.open=null;e?.classList.remove('on');
@@ -312,11 +323,11 @@ bank(false);
 /* 選級數：開場選完去填名字，遊戲中選完回到遊戲 */
 let playing=false;
 const level=p=>{playing=p;$('lv').querySelectorAll('button').forEach(b=>+b.dataset.l===LV&&read(KEY+'-level')?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));go('level')};
-$('lv').onclick=e=>{const b=e.target.closest('button');if(!b)return;LV=+b.dataset.l;try{localStorage.setItem(KEY+'-level',LV)}catch{}go(playing?'game':'who')};
+$('lv').onclick=e=>{const b=e.target.closest('button');if(!b)return;LV=+b.dataset.l;try{localStorage.setItem(KEY+'-level',LV)}catch{}go(playing?'game':'who');if(playing){prog();rankSoon(0)}};
 $('lv-back').onclick=()=>bank(playing);$('b-lv').onclick=()=>level(true);
 function enter(name,lvl,pool){let s=read(slot(name));
  if(!s&&(s=read(KEY)))try{localStorage.removeItem(KEY)}catch{} /* 舊版沒有名字的進度，交給第一位填名字的人 */
- load(s,name);if(lvl)share(lvl,pool);tidy();$('gt').textContent=name+'’s Word Puzzle';go('game')}
+ load(s,name);if(lvl)share(lvl,pool);tidy();$('gt').textContent=name+'’s Word Puzzle';go('game');rankSoon(0)}
 $('nf').onsubmit=async e=>{e.preventDefault();const n=$('name').value.trim().replace(/\s+/g,' '),c=Community.on?$('code').value.replace(/[^a-z0-9]/gi,''):'',b=$('n-go'),t=b.textContent;if(b.disabled)return;
  $('ne').textContent=n?'':'Please type your name first.';if(!n)return $('name').focus();
  if(!$('code').value.trim()||!Community.on){
@@ -329,15 +340,18 @@ $('nf').onsubmit=async e=>{e.preventDefault();const n=$('name').value.trim().rep
  $('ne').textContent='We cannot find this puzzle. Check the code, or clear it to play the six maps.';$('code').focus()};
 function load(s,name){
  if(s?.hold){if(s.g?.pic==='x')s.cx=s.g;s.g=s.hold;delete s.hold}
- if(s&&s.g&&DIM[s.g.n]){S={wrong:[],...s,name};S.met??=[...new Set([...(S.used||[]),...S.wrong])];delete S.photo;delete S.tall;if(!S.v)S.g.pic='p';S.v=2;const odd=!(S.g.pic in MAP);if(odd)S.g.pic='p';if(S.g.open&&!byWord[S.g.open.w])S.g.open=null;
+ if(s&&s.g&&DIM[s.g.n]){S={wrong:[],...s,name};S.met??=[...new Set([...(S.used||[]),...S.wrong])];S.ok??=[...new Set([...(S.used||[]),...S.met.filter(w=>!S.wrong.includes(w))])];delete S.photo;delete S.tall;if(!S.v)S.g.pic='p';S.v=2;const odd=!(S.g.pic in MAP);if(odd)S.g.pic='p';if(S.g.open&&!byWord[S.g.open.w])S.g.open=null;
  if(S.g.open&&S.g.open.done!=null){S.g.open=null;S.g.won=S.g.gone.length===S.g.n}
- if(S.m2)S.lv=Math.max(S.lv||0,1);if(odd)S.g.pic='';order();if(odd)return start(ORDER[Math.min(S.lv||0,ORDER.length-1)],12,'all');clear();save();sync();draw()}else{S={v:2,g:null,wrong:[],met:[],name};order();start(ORDER[0],12,'all')}}
+ if(S.m2)S.lv=Math.max(S.lv||0,1);if(odd)S.g.pic='';order();if(odd)return start(ORDER[Math.min(S.lv||0,ORDER.length-1)],12,'all');clear();save();sync();draw()}else{S={v:2,g:null,wrong:[],met:[],ok:[],name};order();start(ORDER[0],12,'all')}}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({view,name:$('name').value}));
 const boot=d=>{$('name').value=d?.name||read(KEY+'-last')||'';if(d?.view==='game'&&$('name').value)enter($('name').value.trim());else if(d?.view==='who')go('who')};
-Community.init({go,start:()=>level(false),name:()=>$('name').value.trim(),
+Community.init({go,start:()=>level(false),name:()=>$('name').value.trim(),joined:()=>!!S.rank,
+ join:async()=>{const me=S;await sendRank();me.rank=true;save();prog()},left:()=>{delete S.rank;RK=null;rkN++;save();prog()},
  play:async c=>{$('code').value=c;if(view!=='game')return go('who');
  /* 遊戲中做好的關卡直接開始玩，目前這關先存起來 */
  const me=S;$('msg').textContent='Finding the puzzle…';let l;try{l=await Community.getLevel(c)}catch{}
  if(me!==S||view!=='game')return;$('msg').textContent='';if(!l)return go('who');close();leave();share(l)}});$('code').value=read(CODE)||'';loadPub();
+/* 資料庫還沒有排名功能時，不顯示排名按鈕 */
+if(Community.on)Community.rpc('save_score',{p_name:'',p_level:4,p_words:[]}).catch(e=>{rkOn=/permission denied|SIGN_IN|NO_NAME/.test(e.message);if(S?.g)prog()});
 hot?.ready?hot.ready(boot):boot(hot?.data);
 }</script></body></html>
