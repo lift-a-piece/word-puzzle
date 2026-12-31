@@ -289,12 +289,13 @@ const Community = (() => {
   const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
   const face = n => { const e = el('span', { className: 'av ' + 'abcd'[[...n.toLowerCase()].reduce((t, x) => t + x.charCodeAt(0), 0) % 4], textContent: n[0] }); e.setAttribute('aria-hidden', true); return e };
   const when = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  let plV = 0;                                // 按讚後，較早送出、較晚回來的舊結果不能蓋掉新的
   let now = null, title = '';                 // 目前顯示的照片
   function social(code, name) {
     const box = $('social');
     if (!code || !plOn) { now = null; box.hidden = true; box.replaceChildren(); if (code) { now = code; title = name } return }
     const again = now === code; now = code; title = name; if (!again || box.hidden) paint();
-    rpc('picture_likes', { p_code: code }).then(k => { PL[code] = k; if (now === code) paint() }).catch(() => {});
+    const v = ++plV; rpc('picture_likes', { p_code: code }).then(k => { if (v !== plV) return; PL[code] = k; if (now === code) paint() }).catch(() => {});
   }
   function paint(pop) {
     const box = $('social'), k = PL[now], code = now; box.hidden = !k; if (!k) return box.replaceChildren();
@@ -319,7 +320,7 @@ const Community = (() => {
     const open_ = PL[code].comments != null;
     if (!s) { want = () => press(code, true); $('ps-t').textContent = open_ ? 'Other players can see your name on pictures you like.' : 'The person who made it will see your name.'; return open('psign') }
     err(''); const b = box.querySelector('button'); b.disabled = true;
-    try { PL[code] = await rpc('like_picture', { p_code: code, p_name: userOf(s), p_on: on, ...(open_ ? { p_public: true } : {}) }); if (now === code) paint(on) }
+    try { plV++; const k = await rpc('like_picture', { p_code: code, p_name: userOf(s), p_on: on, ...(open_ ? { p_public: true } : {}) }); plV++; PL[code] = k; if (now === code) paint(on) }
     catch (e) { if (e.message === 'OWN') { PL[code] = { ...PL[code], own: true }; if (now === code) paint() } else { b.disabled = false; err(message(e)) } }
   }
   async function openComments() {
