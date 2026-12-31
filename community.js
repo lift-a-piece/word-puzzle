@@ -424,7 +424,7 @@ const Community = (() => {
     if (!on) return;
     document.querySelectorAll('.com').forEach(e => e.hidden = false);
     document.querySelectorAll('dialog').forEach(d => {
-      d.querySelector('.x').onclick = () => { if (d.id === 'gift') stay = false; d.close() };
+      const x = d.querySelector('.x'); if (x) x.onclick = () => { if (d.id === 'gift') stay = false; d.close() };
       d.addEventListener('click', e => { if (e.target === d && !(d.id === 'gift' && stay)) d.close() });
     });
 

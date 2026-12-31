@@ -9,7 +9,7 @@ const Effects = (() => {
     if (cv) return;
     cv = document.createElement('canvas'); cv.id = 'fx'; cv.setAttribute('aria-hidden', 'true');
     const d = Math.min(devicePixelRatio || 1, 2); cv.width = innerWidth * d; cv.height = innerHeight * d; cx = cv.getContext('2d'); cx.scale(d, d);
-    document.body.append(cv); last = performance.now(); sy = scrollY; raf = requestAnimationFrame(frame);
+    (document.querySelector('#star[open]') || document.body).append(cv); last = performance.now(); sy = scrollY; raf = requestAnimationFrame(frame);
   }
   function frame(t) {
     const s = Math.min((t - last) / 1000, .05); last = t; const dy = sy - scrollY; sy = scrollY;
@@ -43,6 +43,14 @@ const Effects = (() => {
     }
   }
 
+  // 超級彩蛋：彩帶加上連續的金色煙火
+  function fireworks() {
+    if (calm.matches) return; run(); const w = innerWidth, h = innerHeight, small = w < 700;
+    for (let k = 0; k < (small ? 9 : 13); k++) {
+      const x = R(.08, .92) * w, y = R(.08, .5) * h, wait = .2 + k * .55, power = R(170, small ? 300 : 430), c = [GOLD, PARTY][k % 2];
+      for (let i = 0, n = small ? 46 : 70; i < n; i++) { const a = R(0, 6.283), v = power * Math.sqrt(R(.15, 1)); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 120, drag: 1.5, r: R(1.2, 3), c: any(c), a: 0, spin: 0, age: 0, life: R(1.1, 2), wait }) }
+    }
+  }
   let ac = null, on = false; try { on = localStorage.getItem(KEY) === '1' } catch {}
   function notes(list) {
     if (!on) return;
@@ -57,10 +65,11 @@ const Effects = (() => {
   }
   const ding = () => notes([[1047, 0, .5, .11], [1568, .09, .7, .09]]);
   const fanfare = () => notes([[784, 0, .5, .1], [1047, .12, .5, .1], [1319, .24, .6, .1], [1568, .38, 1.5, .11], [1047, .38, 1.5, .06]]);
+  const grand = () => notes([[523, 0, .6, .09], [659, .14, .6, .09], [784, .28, .6, .1], [1047, .42, 1, .11], [784, .95, .5, .08], [1047, 1.1, .5, .1], [1319, 1.25, .6, .1], [1568, 1.4, .8, .1], [2093, 1.6, 2.2, .1], [1047, 1.6, 2.2, .07], [1319, 1.6, 2.2, .06]]);
   function button(b) {
     const draw = () => { b.textContent = 'Sound: ' + (on ? 'on' : 'off') }; draw();
     b.onclick = () => { on = !on; try { localStorage.setItem(KEY, on ? '1' : '0') } catch {} draw(); if (on) ding(); else { ac?.close(); ac = null } };
   }
   addEventListener('resize', clear);
-  return { piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, clear, button };
+  return { piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
 })();

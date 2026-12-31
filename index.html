@@ -152,6 +152,17 @@ dialog{scrollbar-width:thin}#site .s2 button{border-radius:0}.tabs button{border
 #game header .ln{flex:0 0 100%;height:1px;margin:6px 0 10px;background:#ead9c066;box-shadow:0 0 0 100vmax #ead9c066;clip-path:inset(0 -100vmax)}@media(max-width:860px){#game header .ln{order:-1}#game header h1{order:-2;flex-basis:100%}}
 /* 頁尾：製作者和聯絡方式 */
 #foot{margin:56px 0 0;padding:44px 16px 48px;background:#1f070e;border-top:1px solid #ead9c033;color:var(--ivory);text-align:center;font-size:17px}#foot h2{font-size:30px;margin:0 0 14px}#foot ul{list-style:none;margin:0 auto;padding:0;width:fit-content;max-width:100%;text-align:left}#foot li a{display:flex;align-items:center;gap:16px;min-height:44px;color:#d8c2bb;text-decoration:none;overflow-wrap:anywhere}#foot li a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}#foot svg{flex:none;width:22px;height:22px;fill:var(--ivory)}#foot .soc{display:flex;justify-content:center;gap:18px;margin-top:22px}#foot .soc a{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#fcf9f5;transition:background .2s}#foot .soc a:hover{background:var(--champ)}#foot .soc svg{width:28px;height:28px;fill:#1f070e}#foot a:focus-visible{outline:2px solid var(--champ);outline-offset:4px}#foot .soc a[hidden]{display:none!important}
+/* 彩蛋：作者資訊、超級彩蛋卡片 */
+#brand{user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#about{text-align:center;max-width:420px}#about .me{display:block;width:132px;height:132px;margin:6px auto 16px;border-radius:50%;border:3px solid #d3a955;background:url(designer.jpg) 36.92% 6.65%/320.57% auto}#about h2{padding:0}#about p{margin:4px auto 16px;max-width:15em}#about ul{list-style:none;margin:16px auto 0;padding:0;width:fit-content;max-width:100%;text-align:left}#about li a{display:flex;align-items:center;gap:14px;min-height:44px;color:var(--wine);overflow-wrap:anywhere}#about li svg{flex:none;width:22px;height:22px;fill:var(--wine)}
+.igl{display:inline-flex;align-items:center;gap:10px;min-height:46px;padding:0 20px;border-radius:23px;background:var(--wine);color:#fff;font-weight:700;text-decoration:none}.igl svg{width:22px;height:22px;fill:currentColor}.igl:hover{text-decoration:underline;text-underline-offset:4px}
+#star{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;overflow:hidden auto;background:radial-gradient(circle at 50% 40%,#7c2036,#35101b 48%,#14040a);color:#fff}#star #fx{z-index:3}#star .x{position:fixed;z-index:4;background:none;color:#fff;box-shadow:none}
+#st-r{position:fixed;left:50%;top:40%;width:220vmax;height:220vmax;margin:-110vmax;background:repeating-conic-gradient(#f4e3bd2b 0 7deg,#0000 7deg 20deg);-webkit-mask:radial-gradient(#000,#0000 48%);mask:radial-gradient(#000,#0000 48%);animation:st-spin 50s linear infinite}
+#st-b{position:relative;z-index:2;min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px 16px;text-align:center}#st-b img{display:block;width:auto;height:min(54dvh,112vw);min-height:220px;border-radius:16px;border:3px solid #e6c98a;animation:st-in 1.2s cubic-bezier(.2,1.4,.4,1) both,st-glow 2.6s 1.2s ease-in-out infinite alternate}
+#st-t{display:flex;flex-wrap:wrap;justify-content:center;gap:0 .28em;margin:0;padding:0;font:italic 600 clamp(42px,8vw,84px)/1.1 var(--d);color:#f4e3bd}#st-t span{display:inline-flex}#st-t b{font-weight:inherit;display:inline-block;text-shadow:0 0 22px #e6c98a99,0 2px 6px #0008;animation:st-let .8s calc(1.1s + var(--i)*.09s) cubic-bezier(.2,1.5,.4,1) both,st-wave 2.4s calc(3s + var(--i)*.09s) ease-in-out infinite}
+#star .igl{background:#fcf9f5;color:var(--wine);animation:st-up .7s 2.9s both}#star .main{animation:st-up .7s 3.2s both}
+@keyframes st-spin{to{transform:rotate(1turn)}}@keyframes st-in{from{transform:scale(.3) rotate(-8deg);opacity:0}}@keyframes st-glow{from{box-shadow:0 0 24px #e6c98a55}to{box-shadow:0 0 70px #f4e3bdb0}}@keyframes st-let{from{transform:translateY(60px) rotate(18deg) scale(.4);opacity:0}}@keyframes st-wave{50%{transform:translateY(-7px);color:#fff6de}}@keyframes st-up{from{transform:translateY(16px);opacity:0}}
+@media(prefers-reduced-motion:reduce){#star *{animation:none!important}}
 </style></head><body>
 <header id="site" lang="en" hidden><div class="s1"><div><p id="brand"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 8h5.2a2.6 2.6 0 1 1 4.6 0H18v5.2a2.6 2.6 0 1 1 0 4.6V22H3z"/></svg>Word Puzzle</p><div id="corner"><button class="com" id="g-make" type="button" hidden>Want to make your puzzle?</button><button class="bell" type="button" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3.2a6 6 0 0 0-6 6v4.3L4.2 17h15.6L18 13.5V9.2a6 6 0 0 0-6-6z"/><path d="M9.8 19.5a2.3 2.3 0 0 0 4.4 0"/></svg><b></b></button></div></div></div>
 <nav class="s2" aria-label="Pages"><div><button id="g-play" type="button" data-v="game">Puzzle</button><button id="g-path" type="button" data-v="level">My path</button><button id="g-words" type="button" data-v="bank">Word bank</button><button id="g-rank" type="button" data-v="ranks">Ranking</button><button id="g-rev" type="button" data-v="review">Review</button></div></nav></header>
@@ -189,6 +200,8 @@ dialog{scrollbar-width:thin}#site .s2 button{border-radius:0}.tabs button{border
 <div class="tabs" id="rk-lv" role="group" aria-label="Word level"><button type="button" data-l="4">5000 words</button><button type="button" data-l="5">6000 words</button><button type="button" data-l="6">7000 words</button></div>
 <p id="rk-t" role="status"></p><p id="rk-e" role="alert"></p><ol id="rk-l"></ol><p class="note">This week counts the different words you answer correctly, including words you already know. It starts again every Monday. All time counts every word you have learned.</p></div></div></section>
 <section id="review" lang="en" hidden><div class="in"><button id="rv-back" type="button">‹ Back to the game</button><h1>Words to review</h1><p id="rv-p"></p><div id="rv-l"></div></div></section>
+<dialog id="about" lang="en" aria-labelledby="ab-h"><button class="x" type="button" aria-label="Close">×</button><i class="me" aria-hidden="true"></i><h2 id="ab-h">Sean Huang</h2><p>Designer of Word Puzzle. You found the hidden page!</p><a class="igl" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.500 2h9A5.500 5.500 0 0 1 22 7.500v9a5.500 5.500 0 0 1-5.500 5.500h-9A5.500 5.500 0 0 1 2 16.500v-9A5.500 5.500 0 0 1 7.500 2zm0 2A3.500 3.500 0 0 0 4 7.500v9A3.500 3.500 0 0 0 7.500 20h9a3.500 3.500 0 0 0 3.500-3.500v-9A3.500 3.500 0 0 0 16.500 4zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.300-3.600a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600z"/></svg><span></span></a><ul id="ab-l"></ul></dialog>
+<dialog id="star" lang="en" aria-labelledby="st-t"><button class="x" type="button" aria-label="Close">×</button><div id="st-r" aria-hidden="true"></div><div id="st-b"><img src="designer.jpg" alt="Sean Huang sitting on a bench beside a brown and white dog" loading="lazy" width="1122" height="1402"><h2 id="st-t" aria-label="I am the designer"></h2><a class="igl" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.500 2h9A5.500 5.500 0 0 1 22 7.500v9a5.500 5.500 0 0 1-5.500 5.500h-9A5.500 5.500 0 0 1 2 16.500v-9A5.500 5.500 0 0 1 7.500 2zm0 2A3.500 3.500 0 0 0 4 7.500v9A3.500 3.500 0 0 0 7.500 20h9a3.500 3.500 0 0 0 3.500-3.500v-9A3.500 3.500 0 0 0 16.500 4zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.300-3.600a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600z"/></svg><span></span></a><button class="main" id="st-ok" type="button" autofocus>Keep the card</button></div></dialog>
 <footer id="foot" lang="en"><h2>Made by seanhuang</h2><ul><li><a data-c="mailto:" data-x="bW9jLmxpYW1nQDQyMDE5MDAyZ25hdWhuYWVz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v.8l-10 6.6L2 5.8zM2 8.2l10 6.6 10-6.6V19H2z"/></svg><span></span></a></li><li><a data-c="tel:" data-x="NDMyNDM4OTA5MA=="><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 2.5 10 7.2 8 9.9c1.2 2.6 3.4 4.8 6.1 6.1l2.7-2 4.7 3.4c-.2 2.3-1.8 4.1-4.1 4.1C9.700 21.500 2.500 14.300 2.500 6.600c0-2.300 1.800-3.900 4.100-4.100z"/></svg><span></span></a></li></ul><div class="soc"><a id="f-ig" href="" target="_blank" rel="noopener" aria-label="Instagram" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.500 2h9A5.500 5.500 0 0 1 22 7.500v9a5.500 5.500 0 0 1-5.500 5.500h-9A5.500 5.500 0 0 1 2 16.500v-9A5.500 5.500 0 0 1 7.500 2zm0 2A3.500 3.500 0 0 0 4 7.500v9A3.500 3.500 0 0 0 7.500 20h9a3.500 3.500 0 0 0 3.500-3.500v-9A3.500 3.500 0 0 0 16.500 4zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.300-3.600a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600z"/></svg></a></div></footer>
 <div id="tour" hidden></div><div id="tour-r" hidden></div><svg id="tour-a" viewBox="0 0 44 60" aria-hidden="true" hidden><path d="M22 56V8M6 24L22 7l16 17"/></svg><div id="tour-t" lang="en" role="dialog" aria-labelledby="tour-p" hidden><p id="tour-p"></p><button id="tour-x" type="button">Skip</button></div>
 <div id="menu" lang="en" hidden><button id="mn-n" type="button"><span>My profile</span><i id="mn-nn"></i></button><button id="mn-w" type="button"><span>Words to review</span><i id="mn-wn"></i></button><button id="mn-r" type="button"><span>Ranking</span></button><button id="mn-i" type="button" hidden><span>Invite a friend</span><i id="mn-in"></i></button><button id="mn-l" type="button"><span>Likes</span><i id="mn-ln"></i><b id="mn-new" hidden></b></button><button id="mn-c" type="button" hidden><span>Comments</span><i id="mn-cn"></i><b id="mn-cnew" hidden></b></button></div>
@@ -248,9 +261,9 @@ Do not tell me which animal you chose. Let the finished photo reveal the answer.
 <dialog id="rare" lang="en" aria-labelledby="ra-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="ra-h">You found a rare animal!</h2><div id="ra-c" aria-hidden="true"><div><i></i><span><i></i><b></b></span></div></div><p id="ra-t"></p><p id="ra-n"></p><div class="row"><button class="main" id="ra-ok" type="button">Keep the card</button></div></dialog>
 <dialog id="ask" lang="en" aria-labelledby="a-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="a-h">Leave this map?</h2><p id="a-t"></p><div class="row"><button class="main" id="a-yes" type="button">Yes, play my picture</button><button id="a-no" type="button">No, finish this map first</button></div></dialog>
 <dialog id="report" lang="en" aria-labelledby="r-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="r-h">Report this picture</h2><form id="rf" novalidate><div id="r-body"><label class="check"><input type="radio" name="why" value="consent"><span>Someone in it did not agree to this</span></label><label class="check"><input type="radio" name="why" value="inappropriate"><span>It is not suitable for school</span></label><label class="check"><input type="radio" name="why" value="other"><span>Something else is wrong</span></label><button class="main" id="r-go" type="submit">Send the report</button></div><p id="r-msg" role="status"></p></form></dialog>
-<script src="questions.js?v=32"></script>
-<script src="config.js?v=32"></script>
-<script src="community.js?v=32"></script><script src="effects.js?v=32"></script>
+<script src="questions.js?v=33"></script>
+<script src="config.js?v=33"></script>
+<script src="community.js?v=33"></script><script src="effects.js?v=33"></script>
 <script>{
 const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -273,6 +286,8 @@ let X=null;
 /* 地圖順序：破一張才解鎖下一張。S.lv = 已破到第幾張 */
 /* 每位玩家的地圖順序都是隨機的，第一次玩就排好並存在 S.ord。舊玩家：破過的和正在玩的留在前面，其餘重排 */
 const KEYS=Object.keys(MAP);let ORDER=KEYS;
+/* 超級彩蛋：作者的卡片。不在 KEYS 裡，所以不影響六隻動物的收集。g.egg = 抽到的，S.egg = 已經有這張卡 */
+MAP.z=['designer.jpg','designer',285,70,350];
 const order=()=>{if(!(S.ord?.length===KEYS.length&&KEYS.every(k=>S.ord.includes(k)))){const a=S.g?KEYS.slice(0,S.lv||0):[];if(S.g&&S.g.pic in MAP&&!a.includes(S.g.pic))a.push(S.g.pic);S.ord=[...a,...mix(KEYS.filter(k=>!a.includes(k)))]}ORDER=S.ord};
 const clear=()=>{if(S.g.rare||S.g.re)return;const i=ORDER.indexOf(S.g.pic);if(S.g.won&&i>=0)S.lv=Math.max(S.lv||0,i+1)};
 const dim=()=>[...DIM[S.g.n]].reverse();
@@ -313,7 +328,7 @@ function learned(w){const W=week(),l=byWord[w].l;let hit=false;if(!S.ok.includes
  if(S.wk?.w!==W)S.wk={w:W,ok:[]};if(!S.wk.ok.includes(w)){S.wk.ok.push(w);hit=true}if(hit){if(!(S.dirty??=[]).includes(l))S.dirty.push(l);rankSoon(900)}}
 function idle(){const g=S.g,sh=g.pic==='x';Community.social(sh&&g.won?X.code:null,sh?X.title:'');$('q').hidden=true;$('idle').hidden=false;$('panel').classList.remove('open');$('ib').replaceChildren();
  if(g.won){const w=way(),six=!sh&&!g.rare&&!g.re&&S.lv===KEYS.length&&g.pic===ORDER[KEYS.length-1];$('it').textContent=`Puzzle complete! Well done, ${S.name}!`;
-  $('ip').textContent=(sh?`“${X.title}” has joined your guest pictures.`:g.rare?`You found a rare animal: the ${MAP[g.pic][1]}!`:g.re?`You have played the ${MAP[g.pic][1]} again.`:`The ${MAP[g.pic][1]} has joined you.`)+(six?' You have met all six companions!':'')+` You got ${g.ok} right and ${g.miss} wrong.`+(!own()&&!fresher(S).length&&!S.q?.length?' You have seen every map, so they will now repeat in a random order. New ones appear when players share their pictures.':'');
+  $('ip').textContent=(sh?`“${X.title}” has joined your guest pictures.`:g.rare?`You found a rare animal: the ${MAP[g.pic][1]}!`:g.pic==='z'?'You found the designer, the rarest card in the game! It is now on your path.':g.re?`You have played the ${MAP[g.pic][1]} again.`:`The ${MAP[g.pic][1]} has joined you.`)+(six?' You have met all six companions!':'')+` You got ${g.ok} right and ${g.miss} wrong.`+(!own()&&!fresher(S).length&&!S.q?.length?' You have seen every map, so they will now repeat in a random order. New ones appear when players share their pictures.':'');
   if(w)$('ib').append(btn(w==='back'?'Continue your map':'Next map',w==='back'?next:askNext,1));$('ib').append(btn('Play again',()=>start(g.pic,g.n,'all'),!w));$('ib').append(btn('My path',()=>level(true)));if(S.wrong.length)$('ib').append(btn('Review missed words',()=>start(g.pic,12,'w')))}
  else{$('it').textContent=g.gone.length?'Pick another piece':'Pick a piece to start';$('ip').textContent='Read the sentence and choose the word that fits the blank. A right answer removes the piece. A wrong answer shows you the correct word, and the piece stays for a new question.'}}
 function draw(){Effects.clear();tour();Community.social(null);const sh=S.g.pic==='x';$('shared').hidden=!sh;{const n=sh&&S.x.named&&X.author;$('now').hidden=!n;$('now').textContent=n?`You are currently playing ${n}’s map`:''}$('ct').textContent=sh?X.title:'';if(sh&&X.author){const e=document.createElement('span');e.textContent=` (by ${X.author})`;$('ct').append(e)}drawPic();drawPieces();stat();S.g.open&&!S.g.won?show():idle()}
@@ -340,12 +355,12 @@ function answer(k){const g=S.g,o=g.open;if(!o||o.done!=null)return;const q=byWor
 /* 完成時照片要在畫面裡，才看得到揭曉 */
 const seeBoard=()=>{const b=$('board').getBoundingClientRect();if(b.top<0||b.top>innerHeight*.45)scrollTo({top:Math.max(0,scrollY+b.top-($('now').hidden?16:64))})};
 function close(){const g=S.g,o=g.open;if(!o||o.done==null)return;const e=$('p'+o.i);g.open=null;e?.classList.remove('on');
- if(e&&g.gone.includes(o.i)){const all=g.gone.length===g.n;if(all)seeBoard();Effects[all?'done':'piece'](e.querySelector('path'));e.parentNode.append(e);e.classList.add('off');e.removeAttribute('id');e.setAttribute('tabindex','-1');setTimeout(()=>e.remove(),820)}
+ if(e&&g.gone.includes(o.i)){const all=g.gone.length===g.n;if(all)seeBoard();if(all&&g.pic==='z'){Effects.piece(e.querySelector('path'));star(g)}else Effects[all?'done':'piece'](e.querySelector('path'));e.parentNode.append(e);e.classList.add('off');e.removeAttribute('id');e.setAttribute('tabindex','-1');setTimeout(()=>e.remove(),820)}
  const half=g.gone.length===g.n/2&&!S.inv&&[S,...Object.values(S.tr||{})].some(t=>t.path?.length);if(half)setTimeout(async()=>{const me=S;if(quiet()&&S.g===g&&!g.won&&await Community.invite(true)){me.inv=1;if(me===S)save()}},1000);
- if(g.gone.length===g.n){setTimeout(Community.gifts,4000);g.won=true;const was=S.lv||0;clear();if(S.lv>was)fresh1=g.pic;if(g.rare)foundRare(g);else if(g.pic==='x')guest();else if(!g.re)log({k:g.pic});sync();const me=S,had=way();loadPub().then(()=>{if(me===S&&S.g===g&&way()!==had)idle()})}save();idle();document.querySelector('.p:not(.off)')?.focus({preventScroll:true})}
+ if(g.gone.length===g.n){if(g.pic!=='z')setTimeout(Community.gifts,4000);else if(!S.egg){S.egg=1;(S.path??=[]).push({k:'z',r:1})}g.won=true;const was=S.lv||0;clear();if(S.lv>was)fresh1=g.pic;if(g.rare)foundRare(g);else if(g.pic==='x')guest();else if(!g.re)log({k:g.pic});sync();const me=S,had=way();loadPub().then(()=>{if(me===S&&S.g===g&&way()!==had)idle()})}save();idle();document.querySelector('.p:not(.off)')?.focus({preventScroll:true})}
 const quiet=()=>view==='game'&&!TOUR&&!S.g?.open&&!document.querySelector('dialog[open]');
 function start(pic,n,pool){armed=null; if(pool==='w'&&!S.wrong.length){pool='all';$('msg').textContent='You have no missed words yet, so this game uses all the words in your level.'}else $('msg').textContent='';
- S.g={...fresh(),pic,n:+n,pool};if(RM()&&pic in MAP)S.g.re=1;
+ S.g={...fresh(),pic,n:+n,pool};if(RM()&&pic in MAP||pic==='z')S.g.re=1;
  if(pool==='all'){S.g.lvl=LV;S.g.queue=order1(deck())}
  save();sync();draw();scrollTo({top:0})}
 /* 動物夥伴：破關收集，點徽章重玩 */
@@ -395,14 +410,23 @@ const own=()=>{if(RM())return;const h=S.g.pic==='x'?S.hold:S.g;return h.won||ORD
 const halfway=()=>S.g.pic==='x'&&!S.hold.won&&(S.hold.gone.length||S.hold.miss);
 const way=()=>!S.q?.length&&halfway()?'back':'next';
 /* 還沒遇過的官方地圖每次都重新洗牌；完全沒動過的地圖也會重抽 */
-const blank=g=>g&&g.pic!=='x'&&!g.won&&!g.gone?.length&&!g.miss&&!g.open;
+const blank=g=>g&&!g.egg&&g.pic!=='x'&&!g.won&&!g.gone?.length&&!g.miss&&!g.open;
 const reshuffle=()=>{const n=S.lv||0;ORDER=S.ord=[...ORDER.slice(0,n),...mix(ORDER.slice(n))]};
+/* 每完成一張約 4% 抽到作者，連續 30 張沒抽到就一定出現；有了以後降到 1.5% */
+const lucky=()=>{const n=S.en=(S.en||0)+1;if(Math.random()>=(S.egg?.015:.04)&&(S.egg||n<30))return false;S.en=0;return true};
+/* 拼完作者的照片：先看到照片，再進入全螢幕特效 */
+function star(g){const me=S;setTimeout(()=>{if(me!==S||S.g!==g||view!=='game'||document.querySelector('dialog[open]'))return;
+ let i=0;$('st-t').replaceChildren(...'I am the designer'.split(' ').map(w=>{const e=document.createElement('span');e.append(...[...w].map(c=>{const b=document.createElement('b');b.textContent=c;b.style.setProperty('--i',i++);return b}));return e}));
+ $('star').showModal();Effects.grand()},1500)}
+$('st-ok').onclick=$('star').querySelector('.x').onclick=()=>$('star').close();$('star').onclose=()=>{Effects.clear();setTimeout(Community.gifts,600)};
 async function next(){const me=S,here=S.g;
  while(S.q?.length){const code=S.q[0];$('msg').textContent='Finding the next picture…';document.querySelectorAll('#ib button,#skip').forEach(b=>b.disabled=true);let l;
   try{l=await Community.getLevel(code)}catch(e){$('skip').disabled=false;if(me===S&&here===S.g){idle();if(here.open)show();$('msg').textContent=Community.message(e)}return}
   $('skip').disabled=false;if(me!==S||here!==S.g)return;$('msg').textContent='';S.q=S.q.filter(x=>x!==code);if(!l){save();continue}
   if(view!=='game'){S.q.unshift(code);save();return idle()}leave();return share(l,true,!Community.mine().includes(code))}
  if(halfway()){leave();return scrollTo({top:0})}
+ if(S.hold?.egg&&!S.hold.won){leave();return scrollTo({top:0})}
+ if(here.won&&!here.egg&&lucky()){leave();start('z',12,'all');S.g.egg=1;return save()}
  if(RM())return nextRare(me,here);
  const h=here.pic==='x'?S.hold:here;if(own()!==h.pic||blank(h))reshuffle();
  let o=own(),c=fresher(S);if(blank(h)&&o)o=ORDER[S.lv||0]||o;
@@ -447,8 +471,12 @@ let view='bank';
 /* 引導：第一次進入第二張地圖時，先請玩家點鈴鐺，再點 Ranking。沒登入的人沒有鈴鐺，直接指上方的 Ranking。每位玩家只出現一次 */
 let TOUR=null,tourT;
 /* 頁尾的信箱和電話打開網頁後才組合出來，減少被自動程式收集。IG 填上帳號就會出現 */
-const IG='';
-document.querySelectorAll('#foot [data-x]').forEach(a=>{const t=[...atob(a.dataset.x)].reverse().join('');a.href=a.dataset.c+t;a.lastElementChild.textContent=t});if(IG){$('f-ig').href='https://www.instagram.com/'+IG+'/';$('f-ig').hidden=false}
+const IG='seanhuang1024';
+document.querySelectorAll('#foot [data-x]').forEach(a=>{const t=[...atob(a.dataset.x)].reverse().join('');a.href=a.dataset.c+t;a.lastElementChild.textContent=t});if(IG){$('f-ig').href='https://www.instagram.com/'+IG+'/';$('f-ig').hidden=false;document.querySelectorAll('.igl').forEach(a=>{a.href=$('f-ig').href;a.lastElementChild.textContent='@'+IG})}
+/* 彩蛋：連點兩次 Logo 出現作者資訊 */
+$('ab-l').append(...[...document.querySelectorAll('#foot li')].map(x=>x.cloneNode(true)));
+{let at=0;$('brand').onclick=()=>{const t=Date.now();if(t-at<600&&!TOUR&&!document.querySelector('dialog[open]')){at=0;$('about').showModal()}else at=t}}
+$('about').querySelector('.x').onclick=()=>$('about').close();
 const SHOWS=['#tour','#tour-r','#tour-a','#tour-t'],seen=e=>!!e&&e.getClientRects().length>0;
 const tour=()=>{clearTimeout(tourT);let n=0;const look=()=>{const g=S.g;if(TOUR||view!=='game'||!g||S.tour||g.gone.length||g.miss||g.won||![S,...Object.values(S.tr||{})].some(t=>t.path?.length))return;
   if(!Community.on)return;const bell=document.querySelector('#corner .bell');
@@ -505,7 +533,7 @@ async function replay(l,e,b){const say=t=>{$('lv-m').textContent=t};b.disabled=t
 const OFF=[0,.55,.9,.55,0,-.55,-.9,-.55],STEP=146;
 function paths(){const s=playing?S:norm(read(slot(known()||''))||(known()?saved(known()):null)),a=[...KEYS];let at=0;
  $('lv').replaceChildren(...[4,5,6].map(l=>{const t=track(s,l),done=t.path||[],g=t.g,f=fresher(t.seen?t:null),mid=g&&!g.won,extra=mid&&g.pic==='x'&&!f.includes(t.x?.code)&&!done.some(e=>e.c===t.x?.code)?1:0;
-  const left=left6(t)+f.length+extra+(mid&&g.rare?1:0),lock=Math.max(0,left-1),show=Math.min(lock,4),nodes=[],mk=(cls,label,text,style)=>{const b=document.createElement('button'),i=document.createElement('i'),n=document.createElement('span');b.type='button';b.className=cls;i.textContent=text;if(style)i.style.cssText=style;n.textContent=label;b.append(i,n);nodes.push(b);return b};
+  const left=left6(t)+f.length+extra+(mid&&(g.rare||g.egg)?1:0),lock=Math.max(0,left-1),show=Math.min(lock,4),nodes=[],mk=(cls,label,text,style)=>{const b=document.createElement('button'),i=document.createElement('i'),n=document.createElement('span');b.type='button';b.className=cls;i.textContent=text;if(style)i.style.cssText=style;n.textContent=label;b.append(i,n);nodes.push(b);return b};
   for(const e of done){let b;if(e.k){const[p,w,x,y,z]=MAP[e.k]||MAP.p;b=mk(e.r?'met gold':'met',w[0].toUpperCase()+w.slice(1),'',`background:url(${p}) ${x/(1122-z)*100}% ${y/(1402-z)*100}%/${112200/z}% auto`)}
    else{const q=(s.guests||[]).find(x=>x.code===e.c);b=mk('met',e.t||'Shared picture',q?.th?'':'✓',q?.th?`background-image:url("${q.th}")`:'');if(q&&!q.th)b.disabled=true}
    b.setAttribute('aria-label','Play again: '+b.lastChild.textContent);b.onclick=()=>replay(l,e,b)}
