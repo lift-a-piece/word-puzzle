@@ -146,7 +146,7 @@ const Community = (() => {
       d.addEventListener('click', e => { if (e.target === d) d.close() });
     });
 
-    $('b-make').onclick = makeForm;
+    $('b-make').onclick = $('g-make').onclick = makeForm;
     $('m-file').onchange = async e => {
       const f = e.target.files[0]; ready = null; $('m-pre').hidden = true; $('m-err').textContent = '';
       if (!f) return;

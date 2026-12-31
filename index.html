@@ -103,7 +103,7 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 <div class="in" id="b-list" hidden><ul id="words"></ul></div></section>
 <section id="who" lang="en" hidden><form id="nf" novalidate><h1 id="nh"><label for="name">What is your name?</label></h1><input id="name" maxlength="20" autocomplete="nickname"><label class="com" id="code-l" for="code" hidden>Puzzle code <span>(optional)</span></label><input class="com" id="code" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-h" hidden><p class="com" id="code-h" hidden>Play a picture that a friend shared first, then carry on with your maps.</p><p id="ne" role="alert"></p><button class="main" id="n-go" type="submit">Start the game</button><button id="n-back" type="button">Back</button></form></section>
 <main id="game" lang="en" hidden>
-<header><h1 id="gt">Word Puzzle</h1><p id="stat" aria-live="polite"></p><button id="g-bank" type="button">Word bank</button></header>
+<header><h1 id="gt">Word Puzzle</h1><p id="stat" aria-live="polite"></p><div class="row"><button class="com" id="g-make" type="button" hidden>Make a puzzle</button><button id="g-bank" type="button">Word bank</button></div></header>
 <div id="shared" hidden><h2 id="ct"></h2><button id="rep" type="button">Report</button></div>
 <div class="play tall">
 <svg id="board" viewBox="0 0 960 1200" role="group" aria-label="Puzzle board"><g id="pic"></g><g id="pcs"></g></svg>
@@ -138,9 +138,9 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 <form id="lf" novalidate><label class="check"><input type="radio" name="who" id="l-pub" checked><span>Show a name</span></label><input id="l-name" maxlength="20" autocomplete="nickname" aria-label="Name to show"><label class="check"><input type="radio" name="who" id="l-hide"><span>Stay anonymous</span></label><p class="hint">We use Google only to count each person once. Your Google name and email are never shown.</p><button class="main" id="l-go" type="submit">Like with Google</button></form>
 <div id="l-mine" hidden><p>You like Word Puzzle. Thank you!</p><div class="row"><button id="l-un" type="button">Remove my like</button><button id="l-out" type="button">Sign out</button></div></div><p id="l-err" class="err" role="alert"></p></dialog>
 <dialog id="report" lang="en" aria-labelledby="r-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="r-h">Report this picture</h2><form id="rf" novalidate><div id="r-body"><label class="check"><input type="radio" name="why" value="consent"><span>Someone in it did not agree to this</span></label><label class="check"><input type="radio" name="why" value="inappropriate"><span>It is not suitable for school</span></label><label class="check"><input type="radio" name="why" value="other"><span>Something else is wrong</span></label><button class="main" id="r-go" type="submit">Send the report</button></div><p id="r-msg" role="status"></p></form></dialog>
-<script src="questions.js"></script>
-<script src="config.js"></script>
-<script src="community.js"></script>
+<script src="questions.js?v=3"></script>
+<script src="config.js?v=3"></script>
+<script src="community.js?v=3"></script>
 <script>{
 const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -267,6 +267,9 @@ function load(s,name){
  if(S.m2)S.lv=Math.max(S.lv||0,1);if(odd)return start(ORDER[Math.min(S.lv||0,ORDER.length-1)],12,'all');clear();save();sync();draw()}else{S={v:2,g:null,wrong:[],met:[],name};start('p',12,'all')}}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({view,name:$('name').value}));
 const boot=d=>{$('name').value=d?.name||read(KEY+'-last')||'';if(d?.view==='game'&&$('name').value)enter($('name').value.trim());else if(d?.view==='who')go('who')};
-Community.init({name:()=>$('name').value.trim(),play:c=>{$('code').value=c;go('who')}});$('code').value=read(CODE)||'';
+Community.init({name:()=>$('name').value.trim(),play:async c=>{$('code').value=c;if(view!=='game')return go('who');
+ /* 遊戲中做好的關卡直接開始玩，目前這關先存起來 */
+ const me=S;$('msg').textContent='Finding the puzzle…';let l;try{l=await Community.getLevel(c)}catch{}
+ if(me!==S||view!=='game')return;$('msg').textContent='';if(!l)return go('who');close();leave();share(l)}});$('code').value=read(CODE)||'';
 hot?.ready?hot.ready(boot):boot(hot?.data);
 }</script></body></html>
