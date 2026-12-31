@@ -188,6 +188,9 @@ dialog{scrollbar-width:thin}#site .s2 button{border-radius:0}.tabs button{border
 .way .met i{border-color:#f0cd85;box-shadow:0 7px 0 #1d070d,0 0 20px #f0b84a4d}.way .met span{background:#1c0a10d9;border-radius:9px;padding:2px 9px;box-sizing:border-box}.way .lock i{background-color:#1c0a10}
 @media(prefers-reduced-motion:reduce){.way svg .dust{animation:none}}
 @media(max-width:480px){#site .s2>div{gap:4px;justify-content:space-between}#site .s2 button{font-size:15px}}@media(max-width:350px){#site .s2>div{gap:2px;padding:0 10px}#site .s2 button{font-size:14px}}
+#mast{margin:0;font-size:17px;font-weight:600;color:var(--wine)}#mast.y{color:var(--ok)}#mast[hidden],#rv-m[hidden],#lv-j [hidden]{display:none}#rv-m{margin:14px 0 0}#rv-l th small{display:block;margin-top:5px;font-size:15px;font-weight:400;color:#6d5a5d}#mrd .row{margin-top:18px}
+/* 遊戲下方和對戰頁的手繪背景：由上往下慢慢出現 */
+#game,#conquest{position:relative;isolation:isolate}.flo{position:absolute;z-index:-1;bottom:0;left:50%;transform:translateX(-50%);overflow:hidden;pointer-events:none}.flo svg{position:absolute;top:0;left:0;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}.flo .bk{color:#b4546f;opacity:.2}.flo .fr{color:#e3bd78;opacity:.32}@media(max-width:700px){.flo .bk{opacity:.17}.flo .fr{opacity:.23}}#conquest{min-height:max(560px,72vh);box-sizing:border-box}
 </style></head><body>
 <header id="site" lang="en" hidden><div class="s1"><div><p id="brand"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 8h5.2a2.6 2.6 0 1 1 4.6 0H18v5.2a2.6 2.6 0 1 1 0 4.6V22H3z"/></svg>Word Puzzle</p><div id="corner"><button class="com" id="g-make" type="button" hidden>Want to make your puzzle?</button><button class="bell" type="button" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3.2a6 6 0 0 0-6 6v4.3L4.2 17h15.6L18 13.5V9.2a6 6 0 0 0-6-6z"/><path d="M9.8 19.5a2.3 2.3 0 0 0 4.4 0"/></svg><b></b></button></div></div></div>
 <nav class="s2" aria-label="Pages"><div><button id="g-play" type="button" data-v="game">Puzzle</button><button id="g-duel" type="button" data-v="duel" hidden>Conquest</button><button id="g-path" type="button" data-v="level">My path</button><button id="g-words" type="button" data-v="bank">Word bank</button><button id="g-rank" type="button" data-v="ranks">Ranking</button><button id="g-rev" type="button" data-v="review">Review</button></div></nav></header>
@@ -195,7 +198,7 @@ dialog{scrollbar-width:thin}#site .s2 button{border-radius:0}.tabs button{border
 <div class="in" id="luck" hidden><h2>Rare animals found this week</h2><ul id="luck-l"></ul><p id="luck-p"></p></div><div class="in" id="b-list" hidden><ul id="words"></ul></div></section>
 <section id="sign" lang="en" hidden><div class="card"><h1>Your account</h1><p>Sign in with just a name and a password. Then you can make your own puzzles, and like and comment on pictures. You can also play without an account.</p><p class="gf" hidden>Your friend sent you a gift. Create an account and finish one puzzle, and you both unlock 👍 😂 😮 😢 🙏 for pictures.</p><div id="s-auth"></div><button id="s-skip" type="button">Play without signing in</button><p class="fine">Other players see your name in the ranking, on pictures you make, and when you find a rare animal. You can hide it in the ranking. <a href="privacy.html">Privacy policy</a></p></div></section>
 <section id="level" lang="en" hidden><div id="path"><h1>Choose your words</h1><p>Word Puzzle helps you prepare vocabulary for the GSAT, Taiwan’s college entrance exam. Which words do you want to practice?</p>
-<div class="row" id="lv-j" role="group" aria-label="Go to"><button type="button" data-j="4">5000</button><button type="button" data-j="5">6000</button><button type="button" data-j="6">7000</button></div>
+<div class="row" id="lv-j" role="group" aria-label="Go to"><button type="button" data-j="4">5000</button><button type="button" data-j="5">6000</button><button type="button" data-j="6">7000</button><button type="button" data-j="m" hidden></button></div>
 <div id="lv"></div><p id="lv-m" role="status"></p><button id="lv-back" type="button">Back</button></div></section>
 <section id="who" lang="en" hidden><form id="nf" novalidate><h1 id="nh"><label for="name">What is your name?</label><span id="n-hi"></span></h1><input id="name" maxlength="20" autocomplete="nickname" aria-describedby="name-h"><p id="name-h">We suggest your real name. When you comment on a friend’s picture, they will know it is you!</p><label class="com" id="code-l" for="code" hidden>A friend’s name <span>(optional)</span></label><input class="com" id="code" list="players" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="code-h" hidden><datalist id="players"></datalist><p class="com" id="code-h" hidden>Want to play pictures a friend made? Choose or type your friend’s name, and your next maps will be their pictures. You can also leave this empty.</p><p id="ne" role="alert"></p><button class="main" id="n-go" type="submit">Start the game</button><button id="n-back" type="button">Back</button><p class="fine" id="n-acc" hidden>Signed in as <span id="n-mail"></span>. <button id="n-out" type="button">Sign out</button></p></form></section>
 <main id="game" lang="en" hidden><p id="now" role="status" hidden></p>
@@ -207,14 +210,14 @@ dialog{scrollbar-width:thin}#site .s2 button{border-radius:0}.tabs button{border
 <aside id="panel">
 <div id="idle"><h2 id="it"></h2><p id="ip" style="margin-top:8px"></p><div class="row" id="ib" style="margin-top:14px"></div></div>
 <div id="q" hidden>
-<h2 id="qh" tabindex="-1" style="outline:none"></h2><div id="sentence"><p id="sent" lang="en"></p><button id="say" type="button" hidden>Listen</button></div><div id="opts" lang="en"></div>
+<h2 id="qh" tabindex="-1" style="outline:none"></h2><p id="mast" hidden></p><div id="sentence"><p id="sent" lang="en"></p><button id="say" type="button" hidden>Listen</button></div><div id="opts" lang="en"></div>
 <div id="fb" hidden><p id="verdict" role="status"></p><p id="mean"></p>
 <div class="row" style="margin-top:12px"><button class="main" id="next" type="button"></button></div></div></div>
 </aside></div>
 <section id="friends"><h2 id="fh">Animal companions</h2><p id="fc"></p><ul id="fl"></ul></section>
 <section id="guests" hidden><h2>Guest pictures</h2><p>Shared puzzles you have finished.</p><ul id="gl"></ul></section>
 <p id="msg" role="status" style="margin:16px 0 0;text-align:center"></p>
-<section id="wrong" hidden><h2><button id="rv-go" type="button">Words to review ›</button></h2><p style="margin:0 0 12px">Answer a word correctly once and it leaves this list.</p><table class="rv" lang="en"><thead><tr><th scope="col">Word</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead><tbody id="wl"></tbody></table></section>
+<section id="wrong" hidden><h2><button id="rv-go" type="button">Words to review ›</button></h2><p id="wr-p" style="margin:0 0 12px"></p><table class="rv" lang="en"><thead><tr><th scope="col">Word</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead><tbody id="wl"></tbody></table></section>
 <button class="like com in-game" type="button" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5l-5.9 3.1 1.2-6.5L2.5 9.5l6.6-.9z"/></svg><span>We’d really appreciate your review of Word Puzzle</span></button>
 <footer>The 150 words come from Levels 4 to 6 of the CEEC high school English word list (Taiwan). The sentences, definitions and choices were written with AI; they are not past exam questions. Your progress is saved only in this browser. If you sign in, the words you learn are also saved online for the ranking.<span class="com" hidden> Shared pictures and their names are stored online for 90 days, or until they are deleted. An account is optional; only the name you choose is shown. <a href="privacy.html" style="color:inherit">Privacy policy</a></span></footer>
 </main>
@@ -236,7 +239,7 @@ dialog{scrollbar-width:thin}#site .s2 button{border-radius:0}.tabs button{border
 <div class="tabs" role="group" aria-label="Time"><button id="rk-w" type="button">This week</button><button id="rk-a" type="button">All time</button></div>
 <div class="tabs" id="rk-lv" role="group" aria-label="Word level"><button type="button" data-l="4">5000 words</button><button type="button" data-l="5">6000 words</button><button type="button" data-l="6">7000 words</button></div>
 <p id="rk-t" role="status"></p><p id="rk-e" role="alert"></p><ol id="rk-l"></ol><p class="note">This week counts the different words you answer correctly, including words you already know. It starts again every Monday. All time counts every word you have learned.</p></div></div></section>
-<section id="review" lang="en" hidden><div class="in"><button id="rv-back" type="button">‹ Back to the game</button><h1>Words to review</h1><p id="rv-p"></p><div id="rv-l"></div></div></section>
+<section id="review" lang="en" hidden><div class="in"><button id="rv-back" type="button">‹ Back to the game</button><h1>Words to review</h1><p id="rv-p"></p><button class="main" id="rv-m" type="button" hidden></button><div id="rv-l"></div></div></section>
 <dialog id="about" lang="en" aria-labelledby="ab-h"><button class="x" type="button" aria-label="Close">×</button><i class="me" aria-hidden="true"></i><h2 id="ab-h">Sean Huang</h2><p>Designer of Word Puzzle. You found the hidden page!</p><a class="igl" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.500 2h9A5.500 5.500 0 0 1 22 7.500v9a5.500 5.500 0 0 1-5.500 5.500h-9A5.500 5.500 0 0 1 2 16.500v-9A5.500 5.500 0 0 1 7.500 2zm0 2A3.500 3.500 0 0 0 4 7.500v9A3.500 3.500 0 0 0 7.500 20h9a3.500 3.500 0 0 0 3.500-3.500v-9A3.500 3.500 0 0 0 16.500 4zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.300-3.600a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600z"/></svg><span></span></a><ul id="ab-l"></ul></dialog>
 <dialog id="star" lang="en" aria-labelledby="st-t"><button class="x" type="button" aria-label="Close">×</button><div id="st-r" aria-hidden="true"></div><div id="st-b"><img src="designer.jpg" alt="Sean Huang sitting on a bench beside a brown and white dog" loading="lazy" width="1122" height="1402"><h2 id="st-t" aria-label="I am the designer"></h2><a class="igl" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.500 2h9A5.500 5.500 0 0 1 22 7.500v9a5.500 5.500 0 0 1-5.500 5.500h-9A5.500 5.500 0 0 1 2 16.500v-9A5.500 5.500 0 0 1 7.500 2zm0 2A3.500 3.500 0 0 0 4 7.500v9A3.500 3.500 0 0 0 7.500 20h9a3.500 3.500 0 0 0 3.500-3.500v-9A3.500 3.500 0 0 0 16.500 4zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.300-3.600a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600z"/></svg><span></span></a><button class="main" id="st-ok" type="button" autofocus>Keep the card</button></div></dialog>
 <footer id="foot" lang="en"><h2>Made by seanhuang</h2><ul><li><a data-c="mailto:" data-x="bW9jLmxpYW1nQDQyMDE5MDAyZ25hdWhuYWVz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v.8l-10 6.6L2 5.8zM2 8.2l10 6.6 10-6.6V19H2z"/></svg><span></span></a></li><li><a data-c="tel:" data-x="NDMyNDM4OTA5MA=="><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 2.5 10 7.2 8 9.9c1.2 2.6 3.4 4.8 6.1 6.1l2.7-2 4.7 3.4c-.2 2.3-1.8 4.1-4.1 4.1C9.700 21.500 2.500 14.300 2.500 6.600c0-2.300 1.800-3.900 4.100-4.100z"/></svg><span></span></a></li></ul><div class="soc"><a id="f-ig" href="" target="_blank" rel="noopener" aria-label="Instagram" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7.500 2h9A5.500 5.500 0 0 1 22 7.500v9a5.500 5.500 0 0 1-5.500 5.500h-9A5.500 5.500 0 0 1 2 16.500v-9A5.500 5.500 0 0 1 7.500 2zm0 2A3.500 3.500 0 0 0 4 7.500v9A3.500 3.500 0 0 0 7.500 20h9a3.500 3.500 0 0 0 3.500-3.500v-9A3.500 3.500 0 0 0 16.500 4zM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm5.300-3.600a1.300 1.300 0 1 1 0 2.600 1.300 1.300 0 0 1 0-2.600z"/></svg></a></div></footer>
@@ -296,11 +299,12 @@ Do not tell me which animal you chose. Let the finished photo reveal the answer.
 <dialog id="fr" lang="en" aria-labelledby="fr-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="fr-h">Play a friend’s map next?</h2><div class="fr"><p id="fr-t"></p><ul id="fr-l"></ul><p id="f-err" class="err" role="alert"></p><button id="f-no" type="button">No, choose a random map</button><details id="fr-d"><summary>My friend is not on the list</summary><form id="ff" novalidate><label for="f-name">Your friend’s name</label><input id="f-name" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false"><button id="f-go" type="submit">Play these pictures</button></form></details></div></dialog>
 <dialog id="gift" lang="en" aria-labelledby="gi-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="gi-h"></h2><p class="em" aria-hidden="true">👍 😂 😮 😢 🙏</p><p id="gi-t"></p><div id="gi-in"><label for="gi-m">Your message</label><textarea id="gi-m" lang="zh-Hant" rows="10" readonly></textarea><div class="row"><button class="main" id="gi-c" type="button">Copy message</button><button id="gi-s" type="button">Share</button></div><p id="gi-say" role="status"></p></div><div id="gi-sign"><p class="hint">Create a free account first, so we know who to give the gift to.</p><div id="gi-auth"></div></div><button id="gi-ok" type="button"></button></dialog>
 <dialog id="rare" lang="en" aria-labelledby="ra-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="ra-h">You found a rare animal!</h2><div id="ra-c" aria-hidden="true"><div><i></i><span><i></i><b></b></span></div></div><p id="ra-t"></p><p id="ra-n"></p><div class="row"><button class="main" id="ra-ok" type="button">Keep the card</button></div></dialog>
+<dialog id="mrd" lang="en" aria-labelledby="mr-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="mr-h">Mistake Review is open!</h2><p id="mr-t"></p><div class="row"><button class="main" id="mr-ok" type="button">Start now</button><button id="mr-no" type="button">Later</button></div></dialog>
 <dialog id="ask" lang="en" aria-labelledby="a-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="a-h">Leave this map?</h2><p id="a-t"></p><div class="row"><button class="main" id="a-yes" type="button">Yes, play my picture</button><button id="a-no" type="button">No, finish this map first</button></div></dialog>
 <dialog id="report" lang="en" aria-labelledby="r-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="r-h">Report this picture</h2><form id="rf" novalidate><div id="r-body"><label class="check"><input type="radio" name="why" value="consent"><span>Someone in it did not agree to this</span></label><label class="check"><input type="radio" name="why" value="inappropriate"><span>It is not suitable for school</span></label><label class="check"><input type="radio" name="why" value="other"><span>Something else is wrong</span></label><button class="main" id="r-go" type="submit">Send the report</button></div><p id="r-msg" role="status"></p></form></dialog>
-<script src="questions.js?v=34"></script>
-<script src="config.js?v=34"></script>
-<script src="community.js?v=34"></script><script src="effects.js?v=34"></script><script src="conquest.js?v=34"></script><script src="flora.js?v=34"></script>
+<script src="questions.js?v=35"></script>
+<script src="config.js?v=35"></script>
+<script src="community.js?v=35"></script><script src="effects.js?v=35"></script><script src="conquest.js?v=35"></script><script src="flora.js?v=35"></script>
 <script>{
 const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -342,7 +346,8 @@ const shapes=(C,R)=>{const w=W/C,h=H/R,a=[];
  a.push({d,x:x+w/2,y:y+h/2,fill:FILL[(r*3+c*5+(r&c))%4]})}return a};
 function drawPieces(){$('pcs').innerHTML=shapes(...dim()).map((p,i)=>S.g.gone.includes(i)?'':`<g class="p" id="p${i}" data-i="${i}" role="button" tabindex="0" aria-label="Piece ${i+1}"><path d="${p.d}" fill="${p.fill}"/><text x="${p.x}" y="${p.y}">${i+1}</text></g>`).join('')}
 const btn=(t,f,m)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;if(m)b.className='main';return b};
-function stat(){prog();const g=S.g,t=g.ok+g.miss;$('stat').innerHTML=`<b>${g.gone.length}</b> of ${g.n} pieces removed`+(t?`, <b>${Math.round(g.ok/t*100)}%</b> correct`:'');
+const wrongNote=s=>s.mr?'In Mistake Review, get a word right in two rounds in a row, and it leaves this list.':`Miss ${NEED-pend(s).length} more different ${NEED-pend(s).length===1?'word':'words'} to open Mistake Review, where you can clear this list.`;
+function stat(){prog();const g=S.g,t=g.ok+g.miss;$('stat').innerHTML=`<b>${g.gone.length}</b> of ${g.n} pieces removed`+(t?`, <b>${Math.round(g.ok/t*100)}%</b> correct`:'')+(rev()?`<br>Mistake Review: <b>${pend(S).length}</b> left`:'');$('wr-p').textContent=wrongNote(S);
  $('wrong').hidden=!S.wrong.length;$('wl').innerHTML=S.wrong.filter(w=>byWord[w]).map(w=>{const q=byWord[w];return`<tr><th scope="row">${esc(w)}</th><td>${esc(q.e)}</td><td>${esc(q.s.replace(/[\[\]]/g,''))}</td></tr>`}).join('')}
 /* 學會的字 = 答對過的字。登入的玩家都會加入排行榜；S.wk = 這一週答對的字，S.dirty = 還沒送出的級數 */
 let RK=null,rkOn=false,rkT=0,rkN=0;
@@ -366,16 +371,31 @@ function learned(w){const W=week(),l=byWord[w].l;let hit=false;if(!S.ok.includes
 function idle(){const g=S.g,sh=g.pic==='x';Community.social(sh&&g.won?X.code:null,sh?X.title:'');$('q').hidden=true;$('idle').hidden=false;$('panel').classList.remove('open');$('ib').replaceChildren();
  if(g.won){const w=way(),six=!sh&&!g.rare&&!g.re&&S.lv===KEYS.length&&g.pic===ORDER[KEYS.length-1];$('it').textContent=`Puzzle complete! Well done, ${S.name}!`;
   $('ip').textContent=(sh?`“${X.title}” has joined your guest pictures.`:g.rare?`You found a rare animal: the ${MAP[g.pic][1]}!`:g.pic==='z'?'You found the designer, the rarest card in the game! It is now on your path.':g.re?`You have played the ${MAP[g.pic][1]} again.`:`The ${MAP[g.pic][1]} has joined you.`)+(six?' You have met all six companions!':'')+` You got ${g.ok} right and ${g.miss} wrong.`+(!own()&&!fresher(S).length&&!S.q?.length?' You have seen every map, so they will now repeat in a random order. New ones appear when players share their pictures.':'');
-  if(w)$('ib').append(btn(w==='back'?'Continue your map':'Next map',w==='back'?next:askNext,1));$('ib').append(btn('Play again',()=>start(g.pic,g.n,'all'),!w));$('ib').append(btn('My path',()=>level(true)));if(S.wrong.length)$('ib').append(btn('Review missed words',()=>start(g.pic,12,'w')))}
- else{$('it').textContent=g.gone.length?'Pick another piece':'Pick a piece to start';$('ip').textContent='Read the sentence and choose the word that fits the blank. A right answer removes the piece. A wrong answer shows you the correct word, and the piece stays for a new question.'}}
+  if(w)$('ib').append(btn(w==='back'?'Continue your map':'Next map',w==='back'?next:askNext,1));$('ib').append(btn('Play again',()=>start(g.pic,g.n,'all'),!w));$('ib').append(btn('My path',()=>level(true)));if(rev()){const n=pend(S).length;$('ip').append(n?` ${words(n)} left to review.`:'');if(!n){$('ip').append(' '+NOREV);$('ib').replaceChildren(btn('My path',()=>level(true),1))}}else if(S.mr&&pend(S).length)$('ib').append(btn(`Mistake Review (${pend(S).length})`,openRev))}
+ else if(rev()&&!g.rid){const n=pend(S).length;$('it').textContent=n?'Pick a piece to start':'All mistakes reviewed!';$('ip').textContent=n?`This round uses ${n>=g.n?`${g.n} of your ${words(n)} to review`:`your ${words(n)} to review and some words you already know`}. Get a word right in two rounds in a row, and it leaves your list. If you miss it, it starts again from 0/2.`:NOREV;if(!n)$('ib').append(btn('My path',()=>level(true),1))}
+ else{$('it').textContent=g.gone.length?'Pick another piece':'Pick a piece to start';$('ip').textContent='Read the sentence and choose the word that fits the blank. A right answer removes the piece. A wrong answer shows you the correct word, and the piece stays for a new question.'}tellRev()}
 function draw(){Effects.clear();tour();Community.social(null);const sh=S.g.pic==='x';$('shared').hidden=!sh;{const n=sh&&S.x.named&&X.author;$('now').hidden=!n;$('now').textContent=n?`You are currently playing ${n}’s map`:''}$('ct').textContent=sh?X.title:'';if(sh&&X.author){const e=document.createElement('span');e.textContent=` (by ${X.author})`;$('ct').append(e)}drawPic();drawPieces();stat();S.g.open&&!S.g.won?show():idle()}
 /* 級數：4 = 5000 單，5 = 6000 單，6 = 7000 單。進度共用，只換題目 */
 let LV=[4,5,6].includes(read(KEY+'-level'))?read(KEY+'-level'):6;
 /* 先出還沒答對過的字，全部答對過就重新輪 */
 const order1=all=>{if(all.every(w=>S.used?.includes(w)))S.used=S.used.filter(w=>!all.includes(w));const old=S.used||[];return[...mix(all.filter(w=>!old.includes(w))),...mix(all.filter(w=>old.includes(w)))]};
 const deck=()=>Object.keys(byWord).filter(w=>byWord[w].l===LV);
-const nextWord=()=>{const g=S.g;if(g.lvl!==LV&&g.pool!=='w')g.queue=[];g.lvl=LV;if(!g.queue.length){let p=g.pool==='w'?mix(S.wrong.filter(w=>byWord[w])):[];if(!p.length)p=order1(deck());g.queue=p;if(p.length>1&&g.queue[0]===g.last)g.queue.push(g.queue.shift())}return g.last=g.queue.shift()};
-function pick(i){const g=S.g;if(g.won||g.gone.includes(i))return;
+const nextWord=()=>{const g=S.g;if(rev()){if(!g.rid||!g.queue.length)newRound(g);return g.last=g.queue.shift()}if(g.lvl!==LV&&g.pool!=='w')g.queue=[];g.lvl=LV;if(!g.queue.length){let p=g.pool==='w'?mix(S.wrong.filter(w=>byWord[w])):[];if(!p.length)p=order1(deck());g.queue=p;if(p.length>1&&g.queue[0]===g.last)g.queue.push(g.queue.shift())}return g.last=g.queue.shift()};
+/* 錯題複習（S.tl==='m'）：和三個級數一樣是獨立的一段路，只有出的題目不同。
+   S.wrong = 錯題庫；S.mas[字] = {r:答對的那一輪}，有記錄就是 1/2；S.mr = 已解鎖（永久）；S.rn = 第幾輪；S.mt[字] = 上次出現在第幾輪 */
+const NEED=12,rev=()=>S.tl==='m',pend=s=>[...new Set(s?.wrong||[])].filter(w=>byWord[w]);
+const unlock=s=>{if(!s.mr&&pend(s).length>=NEED)s.mr=1};
+const missWord=(s,w)=>{if(!(s.wrong??=[]).includes(w))s.wrong.unshift(w);if(s.mas)delete s.mas[w];unlock(s)};
+/* 一輪 = 一張拼圖。同一輪只算一次；不同輪連續答對兩次就移出 */
+const goodWord=w=>{if(!S.wrong.includes(w))return-1;const m=(S.mas??={})[w];if(!m){S.mas[w]={r:S.g.rid};return 1}if(m.r===S.g.rid)return 1;delete S.mas[w];S.wrong=S.wrong.filter(x=>x!==w);return 2};
+/* 先出待複習的字（太久沒出現的優先），不夠再用學過的字補滿 */
+function newRound(g){g.rid=S.rn=(S.rn||0)+1;const t=S.mt??={},p=mix(pend(S)).sort((a,b)=>(t[a]||0)-(t[b]||0)).slice(0,g.n),old=[...new Set([...S.ok,...S.met])].filter(w=>byWord[w]&&!S.wrong.includes(w)),more=[...mix(old),...mix(Object.keys(byWord).filter(w=>!S.wrong.includes(w)&&!old.includes(w)))];
+ for(const w of p)t[w]=g.rid;g.queue=mix([...p,...more.slice(0,g.n-p.length)])}
+const words=n=>n+(n===1?' word':' words'),NOREV='You have reviewed all your missed words. Well done! New mistakes will appear here.';
+async function openRev(){if(!S.g){const n=known();if(!n)return;stay=false;enter(n)}await toTrack('m');go('game');prog();rankSoon(0);if(S.g.won&&pend(S).length)next()}
+const tellRev=()=>{const me=S;if(S.mr&&!S.mrt)setTimeout(()=>{if(me!==S||S.mrt||S.g.won||!quiet())return;S.mrt=1;save();$('mr-t').textContent=`You have ${words(pend(S).length)} to review. Get a word right in two rounds in a row, and it leaves your list. You can always find this mode on My path.`;$('mrd').showModal()},900)};
+$('mr-ok').onclick=()=>{$('mrd').close();openRev()};$('mr-no').onclick=$('mrd').querySelector('.x').onclick=()=>$('mrd').close();
+function pick(i){const g=S.g;if(g.won||g.gone.includes(i))return;if(rev()&&!g.rid&&!pend(S).length)return idle();
  if(g.open&&g.open.done==null){g.open.i=i}
  else{if(g.open)close();const w=nextWord(),q=byWord[w];g.open={i,w,o:mix([q.a,...q.d]),done:null}}
  save();show();$('qh').focus({preventScroll:true})}
@@ -383,11 +403,12 @@ function show(){const o=S.g.open,q=byWord[o.w];document.querySelectorAll('.p.on'
  $('idle').hidden=true;$('q').hidden=false;$('panel').classList.add('open');$('qh').textContent=`Piece ${o.i+1}`;
  const[a,b]=q.s.split(/\[.+\]/),u=document.createElement('u');u.textContent=o.done==null?'\u00a0':q.a;$('sent').replaceChildren(a,u,b);
  $('opts').replaceChildren(...o.o.map((t,k)=>{const e=btn(`${k+1}. ${t}`,()=>answer(k));if(o.done!=null){e.disabled=true;if(t===q.a)e.className='good';else if(k===o.done)e.className='bad'}return e}));
+ {const m=$('mast'),k=o.done!=null?o.ms:!S.wrong.includes(o.w)?-1:S.mas?.[o.w]?1:0,d=o.done!=null;m.hidden=!rev();m.className=k===2?'y':'';m.textContent=k<0?(d?'You still know this word.':'A word you already know'):`${'●'.repeat(k)}${'○'.repeat(2-k)} Mastery ${k}/2`+(!d?'':k===2?'. This word has left your list!':k?'. Get it right again in your next round.':'. You will see this word again.')}
  $('fb').hidden=o.done==null;$('say').hidden=o.done==null||!voice; /* 答完才能聽，否則會唸出答案 */
  if(o.done!=null){const y=o.o[o.done]===q.a;$('verdict').textContent=y?'Correct!':`The answer is “${q.a}”.`;$('verdict').className=y?'y':'n';$('mean').textContent=`${o.w}: ${q.e}`;$('next').textContent=y?'Remove this piece':'OK, pick another piece'}}
 function answer(k){const g=S.g,o=g.open;if(!o||o.done!=null)return;const q=byWord[o.w],y=o.o[k]===q.a;o.done=k;if(!S.met.includes(o.w))S.met.push(o.w);
- if(y){learned(o.w);g.ok++;if(!(S.used??=[]).includes(o.w))S.used.push(o.w);g.gone.push(o.i);S.wrong=S.wrong.filter(w=>w!==o.w)}
- else{g.miss++;if(!S.wrong.includes(o.w))S.wrong.unshift(o.w);g.queue.splice(4,0,o.w);const e=$('p'+o.i);e.classList.add('no');setTimeout(()=>e.classList.remove('no'),400)}
+ if(y){learned(o.w);g.ok++;if(!(S.used??=[]).includes(o.w))S.used.push(o.w);g.gone.push(o.i);if(rev())o.ms=goodWord(o.w)}
+ else{g.miss++;missWord(S,o.w);o.ms=0;g.queue.splice(4,0,o.w);const e=$('p'+o.i);e.classList.add('no');setTimeout(()=>e.classList.remove('no'),400)}
  save();stat();show();spring($('opts').children[k]);$('next').focus({preventScroll:true});$('fb').scrollIntoView({block:'nearest'})}
 /* 完成時照片要在畫面裡，才看得到揭曉 */
 const seeBoard=()=>{const b=$('board').getBoundingClientRect();if(b.top<0||b.top>innerHeight*.45)scrollTo({top:Math.max(0,scrollY+b.top-($('now').hidden?16:64))})};
@@ -405,7 +426,7 @@ let armed=null,fresh1=null;
 function sync(){$('fh').textContent=RM()?'Rare animals':'Animal companions';if(RM()){const n=KEYS.filter(k=>S.rare?.[k]).length;
  $('fc').textContent=(n?`You have found ${n} of ${KEYS.length}. `:'None found yet. ')+'A rare animal hides in about 1 of every 10 maps. Finish its map to win its card.';
  $('fl').innerHTML=[...KEYS].sort((a,b)=>!!S.rare?.[b]-!!S.rare?.[a]).map(k=>{const m=S.rare?.[k],a=MAP[k][1];return`<li><button type="button" data-k="${k}" class="${m?'met gold':''}" ${m?'':'disabled'}><i ${m?`style="background:${face6(k)}"`:''}>${m?'':'?'}</i><span>${m?a[0].toUpperCase()+a.slice(1):'Not found yet'}${m>1?`<small>${m} cards</small>`:''}</span></button></li>`}).join('');fresh1=null;return guests()}
- const lv=S.lv||0;$('fc').textContent=lv?`${Math.min(lv,ORDER.length)} of ${ORDER.length} have joined you on the ${LV+1}000 words path. Choose one to play its map again.`:'Keep finishing maps to find out who is waiting.';
+ const lv=S.lv||0;$('fc').textContent=lv?`${Math.min(lv,ORDER.length)} of ${ORDER.length} have joined you on the ${rev()?'Mistake Review':LV+1+'000 words'} path. Choose one to play its map again.`:'Keep finishing maps to find out who is waiting.';
  $('fl').innerHTML=ORDER.map((k,i)=>{const[f,a,x,y,z]=MAP[k],met=i<lv,open=i<=lv;return`<li><button type="button" data-k="${k}" class="${met?'met':''} ${k===S.g.pic?'now':''} ${k===fresh1?'new':''}" ${open?'':'disabled'} ${k===S.g.pic?'aria-current="true"':''}><i ${met?`style="background:url(${f}) ${x/(1122-z)*100}% ${y/(1402-z)*100}%/${112200/z}% auto"`:''}>${met?'':'?'}</i>${met?a[0].toUpperCase()+a.slice(1):'Not met yet'}</button></li>`}).join('');fresh1=null;guests()}
 $('fl').onclick=e=>{const k=e.target.closest('button')?.dataset.k,g=S.g;if(!k)return;
  if(g.pic==='x'){leave();$('msg').textContent='You are back on your own map.';return}
@@ -544,7 +565,7 @@ const mark=(o,n)=>{const s=read(slot(o));if(s&&!s.acct)try{localStorage.setItem(
 function adopt(n){if(other||read(slot(n)))return;if(S.g){if(!S.acct||S.acct===n.toLowerCase()){const o=S.name;S.name=n;save();mark(o,n);$('gt').textContent=n+'’s Word Puzzle'}}else{const s=saved(n);if(s){const o=read(KEY+'-last');put(n,s);mark(o,n)}}}
 function renamed(a,b){const A=a.toLowerCase(),B=b.toLowerCase(),live=S.g&&(S.name.toLowerCase()===A||S.acct===A),s=live?S:read(slot(a)),o=A===B?null:read(slot(b));if(!s)return;
  /* 新名字在這台裝置已經有進度時，學過的字合在一起 */
- if(o)for(const k of['ok','met'])s[k]=[...new Set([...(s[k]||[]),...(o[k]||[])])];if(s.acct===A)s.acct=B;
+ if(o)for(const k of['ok','met'])s[k]=[...new Set([...(s[k]||[]),...(o[k]||[])])];if(o){s.wrong=[...new Set([...(s.wrong||[]),...(o.wrong||[])])];s.mas={...o.mas,...s.mas};s.rn=Math.max(s.rn||0,o.rn||0);if(o.mr)s.mr=1;unlock(s)}if(s.acct===A)s.acct=B;
  const from=live?S.name:a;s.name=b;put(b,s);if(from.toLowerCase()!==B)try{localStorage.removeItem(slot(from))}catch{}if(live){$('gt').textContent=b+'’s Word Puzzle';prog()}else if(view==='bank'&&!S.g)bank(false)}
 /* 路：三個級數各走一段。正在走的那段直接放在 S，其他段收在 S.tr[級數]。S.path = 這一段依序完成的地圖 */
 const LV0=LV,TF=['g','lv','ord','seen','hold','x','cx','q','m2','path'];
@@ -554,32 +575,36 @@ function norm(s){if(!s||s.tl)return s; /* 以前沒有分段：進度算在當�
 function swap(s,l){const t={};for(const k of TF)if(k in s){t[k]=s[k];delete s[k]}s.tr={...s.tr,[s.tl]:t};Object.assign(s,s.tr[l]);delete s.tr[l];s.tl=l;return s}
 const track=(s,l)=>!s?{}:s.tl===l?s:s.tr?.[l]||{};
 const same=(a,b)=>a.k?a.k===b.k:a.c===b.c,log=e=>{if(!(S.path??=[]).some(x=>same(x,e)))S.path.push(e)};
-const setLV=l=>{LV=l;try{localStorage.setItem(KEY+'-level',LV)}catch{}};
+let stay=true; /* 重新整理後，沒有另外選級數就留在錯題複習 */
+const setLV=l=>{stay=false;LV=l;try{localStorage.setItem(KEY+'-level',LV)}catch{}};
 /* 換到另一段：接著玩那一段的地圖；第一次走就隨機選一張 */
-async function toTrack(l){setLV(l);if(S.tl===l)return;if(S.g.open?.done!=null)close();const me=S;swap(S,l);X=null;keep();let c='',named;
+async function toTrack(l){if(l==='m')stay=true;else setLV(l);if(S.tl===l)return;if(S.g.open?.done!=null)close();const me=S;swap(S,l);X=null;keep();let c='',named;
  if(S.hold){if(S.g?.pic==='x'){if(!S.g.won){c=S.x.code;named=S.x.named}S.cx=S.g}S.g=S.hold;delete S.hold}
  if(S.g){order();save();sync();draw();if(!c&&RM()&&blank(S.g)&&!S.g.rare)c=pickPic(S)}else{order();start(ORDER[0],12,'all');c=pickPic(S)}
  if(c){let x;try{x=await Community.getLevel(c)}catch{}if(x&&me===S&&S.tl===l)share(x,true,!!named)}}
 /* 重玩路上的一張 */
 async function replay(l,e,b){const say=t=>{$('lv-m').textContent=t};b.disabled=true;say('');let x;
  try{if(e.c&&!(x=await Community.getLevel(e.c)))return say('This picture is no longer shared.');if(view!=='level')return;
-  if(!playing){const n=known();if(!n)return;setLV(l);enter(n)}else await toTrack(l);go('game');prog();rankSoon(0);
+  if(!playing){const n=known();if(!n)return;if(l==='m')stay=false;else setLV(l);enter(n)}if(playing||l==='m')await toTrack(l);go('game');prog();rankSoon(0);
   const g=S.g,at=g.pic==='x'?{c:S.x.code}:{k:g.pic};if(!g.won&&same(at,e))return;if(S.g.open?.done!=null)close();
   const h=e.k?(g.pic==='x'?S.hold:g):g.pic==='x'?g:null;if(h&&!h.won&&(h.gone.length||h.miss)&&!await askLeave(true))return;if(S.g!==g)return;
   leave();e.k?start(e.k,12,'all'):share(x)}catch(er){say(Community.message(er))}finally{b.disabled=false}}
 const OFF=[0,.55,.9,.55,0,-.55,-.9,-.55],STEP=146;
+new ResizeObserver(()=>{if(view==='game')Flora.strip($('game'),$('game').querySelector('.play'),'game');if(view==='duel')Flora.strip($('conquest'),null,'duel')}).observe(document.querySelector('main#game'));new ResizeObserver(()=>{if(view==='duel')Flora.strip($('conquest'),null,'duel')}).observe($('conquest'));
 new ResizeObserver(()=>{if(view==='level')Flora.draw($('level'),$('path'))}).observe($('path'));
 function paths(){const s=playing?S:norm(read(slot(known()||''))||(known()?saved(known()):null)),a=[...KEYS];let at=0;
- $('lv').replaceChildren(...[4,5,6].map(l=>{const t=track(s,l),done=t.path||[],g=t.g,f=fresher(t.seen?t:null),mid=g&&!g.won,extra=mid&&g.pic==='x'&&!f.includes(t.x?.code)&&!done.some(e=>e.c===t.x?.code)?1:0;
-  const left=left6(t)+f.length+extra+(mid&&(g.rare||g.egg)?1:0),lock=Math.max(0,left-1),show=Math.min(lock,4),nodes=[],mk=(cls,label,text,style)=>{const b=document.createElement('button'),i=document.createElement('i'),n=document.createElement('span');b.type='button';b.className=cls;i.textContent=text;if(style)i.style.cssText=style;n.textContent=label;b.append(i,n);nodes.push(b);return b};
+ const pn=pend(s).length;$('lv-j').querySelector('[data-j=m]').hidden=!s?.mr;$('lv-j').querySelector('[data-j=m]').textContent=`Mistakes (${pn})`;
+ $('lv').replaceChildren(...[4,5,6,...(s?.mr?['m']:[])].map(l=>{const M=l==='m',t=track(s,l),done=t.path||[],g=t.g,f=fresher(t.seen?t:null),mid=g&&!g.won,extra=mid&&g.pic==='x'&&!f.includes(t.x?.code)&&!done.some(e=>e.c===t.x?.code)?1:0;
+  const left=left6(t)+f.length+extra+(mid&&(g.rare||g.egg)?1:0),lock=M?0:Math.max(0,left-1),show=Math.min(lock,4),nodes=[],mk=(cls,label,text,style)=>{const b=document.createElement('button'),i=document.createElement('i'),n=document.createElement('span');b.type='button';b.className=cls;i.textContent=text;if(style)i.style.cssText=style;n.textContent=label;b.append(i,n);nodes.push(b);return b};
   for(const e of done){let b;if(e.k){const[p,w,x,y,z]=MAP[e.k]||MAP.p;b=mk(e.r?'met gold':'met',w[0].toUpperCase()+w.slice(1),'',`background:url(${p}) ${x/(1122-z)*100}% ${y/(1402-z)*100}%/${112200/z}% auto`)}
    else{const q=(s.guests||[]).find(x=>x.code===e.c);b=mk('met',e.t||'Shared picture',q?.th?'':'✓',q?.th?`background-image:url("${q.th}")`:'');if(q&&!q.th)b.disabled=true}
    b.setAttribute('aria-label','Play again: '+b.lastChild.textContent);b.onclick=()=>replay(l,e,b)}
-  const go=mk('go','',left?'?':'★'),em=document.createElement('em');em.textContent=!left?'Play a random map':mid&&(g.gone.length||g.miss)?'Continue':'Start';go.prepend(em);go.dataset.l=l;go.setAttribute('aria-label',`${em.textContent}: ${l+1}000 words`);if(l===LV&&read(KEY+'-level'))go.setAttribute('aria-current','true');
+  const none=M&&!pn&&!(mid&&g.rid),go=mk('go','',none?'✓':left||M?'?':'★'),em=document.createElement('em');go.disabled=none;em.textContent=none?'All done!':!left&&!M?'Play a random map':mid&&(g.gone.length||g.miss)?'Continue':'Start';go.prepend(em);go.dataset.l=l;go.setAttribute('aria-label',`${em.textContent}: ${M?'Mistake Review':l+1+'000 words'}`);if(s?.tl==='m'?M:l===LV&&read(KEY+'-level'))go.setAttribute('aria-current','true');
   for(let i=0;i<show;i++){const b=mk('lock','','?');b.disabled=true;b.setAttribute('aria-label','Locked map')}
   const w=document.createElement('div'),gap=done.length?46:0,pt=nodes.map((b,i)=>{const o=OFF[at++%8],y=i*STEP+(i>=done.length?gap:0);b.style.left=50+o*29+'%';b.style.top=y+'px';return[160+o*92.8,y+48]}),H=nodes.length*STEP+gap;w.className='way';w.style.height=H+'px';
   w.innerHTML=`<svg viewBox="0 0 320 ${H}" preserveAspectRatio="none" aria-hidden="true">${(()=>{const d=(a,b)=>b>a?`M${pt[a]}`+pt.slice(a+1,b+1).map((p,i)=>`C${pt[a+i][0]} ${pt[a+i][1]+80} ${p[0]} ${p[1]-80} ${p}`).join(''):'',k=Math.min(done.length,pt.length-1),lit=d(0,k),dim=d(k,pt.length-1);return(dim&&`<path class="dim" d="${dim}"/>`)+(lit&&['g1','g2','lit','dust'].map(c=>`<path class="${c}" d="${lit}"/>`).join(''))})()}</svg>`;w.append(...nodes);
-  const c=document.createElement('section');c.dataset.s=l;c.innerHTML=`<div class="ban"><div><h2>${l+1}000 words</h2><p>${['Level 4 of the official list','Level 5, more difficult','Level 6, the most difficult'][l-4]}</p></div><b>${done.length} done</b></div>`;c.append(w);
+  const c=document.createElement('section');c.dataset.s=l;c.innerHTML=`<div class="ban"><div><h2>${M?'Mistake Review':l+1+'000 words'}</h2><p>${M?'Get each word right in two rounds in a row':['Level 4 of the official list','Level 5, more difficult','Level 6, the most difficult'][l-4]}</p></div><b>${M?pn+' to review':done.length+' done'}</b></div>`;c.append(w);
+  if(none){const m=document.createElement('p');m.className='more';m.textContent=NOREV;c.append(m)}
   if(lock>show){const m=document.createElement('p');m.className='more';m.textContent=`and ${lock-show} more`;c.append(m)}return c}))}
 $('lv-j').onclick=e=>{const l=e.target.closest('button')?.dataset.j;if(l)document.querySelector(`#lv [data-s="${l}"]`).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
 $('g-path').onclick=()=>level(true);$('g-play').onclick=()=>{if(view!=='game'){go('game');prog();rankSoon(0)}};$('g-words').onclick=()=>bank(true);$('g-rank').onclick=e=>ranks(e.currentTarget);$('g-rev').onclick=e=>review(e.currentTarget);
@@ -600,8 +625,9 @@ const back=(id,from)=>{$(id).textContent=from==='game'?'‹ Back to the game':'�
 const last=()=>S.g?S:read(slot(read(KEY+'-last')||''))||S;
 const missed=()=>(last().wrong||[]).filter(w=>byWord[w]);
 let review,ranks;
-{let y=0,from='game',by;$('rv-go').onclick=e=>review(e.currentTarget);review=b=>{by=b;from=S?.g?'game':'bank';y=view===from?scrollY:0;back('rv-back',from);const a=missed().filter(w=>byWord[w]).map(w=>byWord[w]);$('rv-p').textContent=a.length?`${a.length} ${a.length===1?'word':'words'} you missed. Answer a word correctly once in the game and it leaves this list.`:'You have no missed words. When you answer a word wrong, you will find it here.';
- $('rv-l').innerHTML=[[4,5000],[5,6000],[6,7000]].map(([l,n])=>{const b=a.filter(q=>q.l===l).sort((p,q)=>p.w<q.w?-1:1);return b.length?`<h2>${n} words</h2><table class="rv"><thead><tr><th scope="col">Word</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead><tbody>${b.map(q=>`<tr><th scope="row">${esc(q.w)}${voice?`<button type="button" data-w="${esc(q.w)}" aria-label="Listen to ${esc(q.w)}">Listen</button>`:''}</th><td>${esc(q.e)}<span lang="zh-Hant">${esc(q.m)}</span></td><td>${esc(q.s).replace(/&#91;|\[/,'<b>').replace(/&#93;|\]/,'</b>')}</td></tr>`).join('')}</tbody></table>`:''}).join('');
+{let y=0,from='game',by;$('rv-go').onclick=e=>review(e.currentTarget);review=b=>{by=b;from=S?.g?'game':'bank';y=view===from?scrollY:0;back('rv-back',from);const a=missed().filter(w=>byWord[w]).map(w=>byWord[w]);$('rv-p').textContent=a.length?`${a.length} ${a.length===1?'word':'words'} you missed. ${wrongNote(last())}`:'You have no missed words. When you answer a word wrong, you will find it here.';
+ {const s=last(),b=$('rv-m');b.hidden=!s.mr||!a.length;b.textContent=`Start Mistake Review (${a.length})`;b.onclick=openRev}
+ $('rv-l').innerHTML=[[4,5000],[5,6000],[6,7000]].map(([l,n])=>{const b=a.filter(q=>q.l===l).sort((p,q)=>p.w<q.w?-1:1);return b.length?`<h2>${n} words</h2><table class="rv"><thead><tr><th scope="col">Word</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead><tbody>${b.map(q=>`<tr><th scope="row">${esc(q.w)}${voice?`<button type="button" data-w="${esc(q.w)}" aria-label="Listen to ${esc(q.w)}">Listen</button>`:''}<small>Mastery ${last().mas?.[q.w]?1:0}/2</small></th><td>${esc(q.e)}<span lang="zh-Hant">${esc(q.m)}</span></td><td>${esc(q.s).replace(/&#91;|\[/,'<b>').replace(/&#93;|\]/,'</b>')}</td></tr>`).join('')}</tbody></table>`:''}).join('');
  go('review');$('rv-back').focus({preventScroll:true})};
 $('rv-back').onclick=()=>{go(from);scrollTo(0,y);by.focus({preventScroll:true})};
 $('rv-l').onclick=e=>{const b=e.target.closest('button');if(b)say(b.dataset.w)}}
@@ -627,8 +653,8 @@ bank(false);
 let playing=false;
 const level=p=>{playing=p;Effects.clear();$('lv-m').textContent='';paths();go('level');const see=()=>{const b=document.querySelector('#lv [aria-current]');if(b&&document.querySelector('#lv .met'))scrollTo(0,Math.max(0,b.getBoundingClientRect().top+scrollY-innerHeight*.45))};see();
  const had=PUB.join();loadPub().then(()=>{if(view==='level'&&PUB.join()!==had){const y=scrollY;paths();scrollTo(0,y)}})};
-$('lv').onclick=async e=>{const b=e.target.closest('[data-l]');if(!b||b.disabled)return;const l=+b.dataset.l;if(!playing){setLV(l);return go('who')}
- b.disabled=true;await toTrack(l);b.disabled=false;if(view!=='level')return;go('game');prog();rankSoon(0);if(S.g.won)next()};
+$('lv').onclick=async e=>{const b=e.target.closest('[data-l]');if(!b||b.disabled)return;const l=b.dataset.l==='m'?'m':+b.dataset.l;if(!playing){if(l==='m'){b.disabled=true;await openRev();b.disabled=false;return}setLV(l);return go('who')}
+ b.disabled=true;await toTrack(l);b.disabled=false;if(view!=='level')return;go('game');prog();rankSoon(0);if(S.g.won&&(l!=='m'||pend(S).length))next()};
 $('lv-back').onclick=()=>bank(playing);$('b-lv').onclick=()=>level(true);
 function enter(name,lvl,pool,q,named){let s=read(slot(name));
  if(!s&&(s=read(KEY)))try{localStorage.removeItem(KEY)}catch{} /* 舊版沒有名字的進度，交給第一位填名字的人 */
@@ -649,10 +675,10 @@ async function friend(f,b,pub){const me=S,here=S.g,say=t=>{$('f-err').textConten
  try{o=await byMaker(f,me.seen||[],pub)}catch(er){say(Community.message(er));return}finally{b.disabled=false;seeking=false}
  if(me!==S||here!==S.g||view!=='game'||!$('fr').open)return;if(!o.l)return say(pub?'These pictures are no longer shared. Please choose another player.':NONE+'.');$('fr').close();leave();S.q=o.q;share(o.l,true,true)}
 $('ff').onsubmit=e=>{e.preventDefault();const f=$('f-name').value.trim();if(!f){$('f-err').textContent='Please type your friend’s name.';return $('f-name').focus()}friend(f,$('f-go'))};
-function mapFor(n){const o=norm(read(slot(n))||read(KEY)),k0=track(o,LV),s=k0.g?k0:null;let w='';if(s){if(s.g?.pic==='x'&&s.x&&!s.g.won)w=s.x.code;else if(RM()){const h=s.g?.pic==='x'?s.hold:s.g;if(!h||blank(h)&&!h.rare||h.won&&h!==s.g)w=pickPic(s)}else if(blank(s.g)&&!s.hold)w=pickPic(s)}else w=pickPic(null);return w}
+function mapFor(n){const o=norm(read(slot(n))||read(KEY)),k0=track(o,o?.tl==='m'&&stay?'m':LV),s=k0.g?k0:null;let w='';if(s){if(s.g?.pic==='x'&&s.x&&!s.g.won)w=s.x.code;else if(RM()){const h=s.g?.pic==='x'?s.hold:s.g;if(!h||blank(h)&&!h.rare||h.won&&h!==s.g)w=pickPic(s)}else if(blank(s.g)&&!s.hold)w=pickPic(s)}else w=pickPic(null);return w}
 $('b-res').onclick=async()=>{const b=$('b-res');if(b.disabled)return;b.disabled=true;const t=b.textContent;b.textContent='Finding your map…';let n=known(),l;
  try{const s=Community.on&&Community.name()&&await Community.account();n=s&&Community.name()||n;const w=mapFor(n);if(w&&Community.on)l=await Community.getLevel(w)}catch{}b.disabled=false;b.textContent=t;if(view!=='bank'||S.g)return;
- enter(n,l||undefined,true);if(!read(KEY+'-level'))level(true)};
+ enter(n,l||undefined,true);level(true)}; /* 先看到自己的路，再從那裡繼續 */
 $('b-not').onclick=async()=>{other=true;$('name').value='';bank(false);await Community.leave();Community.begin()};
 $('nf').onsubmit=async e=>{e.preventDefault();const n=$('name').value.trim().replace(/\s+/g,' '),c=Community.on?$('code').value.replace(/[^a-z0-9]/gi,''):'',b=$('n-go'),t=b.textContent;if(b.disabled)return;
  $('ne').textContent=n?'':'Please type your name first.';if(!n)return $('name').focus();
@@ -665,7 +691,7 @@ $('nf').onsubmit=async e=>{e.preventDefault();const n=$('name').value.trim().rep
  if(view!=='who')return;if(l){$('code').value='';return enter(n,l,true,q,true)}
  $('ne').textContent=NONE+', or clear it to play other maps.';$('code').focus()};
 function load(s,name){
- s=norm(s);if(s&&!s.v)s.tl=LV;if(s&&s.tl!==LV)swap(s,LV);
+ s=norm(s);if(s){s.wrong=[...new Set(s.wrong||[])];unlock(s)}if(s&&!s.v)s.tl=LV;if(s&&s.tl!==LV&&!(s.tl==='m'&&stay&&s.g))swap(s,LV);
  if(s?.hold){if(s.g?.pic==='x')s.cx=s.g;s.g=s.hold;delete s.hold}
  if(s&&s.g&&DIM[s.g.n]){S={wrong:[],...s,name};S.met??=[...new Set([...(S.used||[]),...S.wrong])];S.ok??=[...new Set([...(S.used||[]),...S.met.filter(w=>!S.wrong.includes(w))])];delete S.photo;delete S.tall;if(!S.v)S.g.pic='p';S.v=2;const odd=!(S.g.pic in MAP);if(odd)S.g.pic='p';if(S.g.open&&!byWord[S.g.open.w])S.g.open=null;
  if(S.g.open&&S.g.open.done!=null){S.g.open=null;S.g.won=S.g.gone.length===S.g.n}
@@ -686,8 +712,8 @@ Community.init({go,start:()=>level(false),name:()=>$('name').value.trim(),
  if(me!==S||view!=='game')return;$('msg').textContent='';if(!l)return go('who');close();leave();share(l)}});loadPub();
 /* 資料庫還沒有排行榜功能時，不顯示按鈕 */
 if(Community.on)Community.rpc('ranking',{p_level:4,p_weekly:true}).then(()=>true,e=>/permission denied|SIGN_IN/.test(e.message)).then(y=>{rkOn=y;if(S?.g){prog();rankSoon(0)}});
-/* 雙人對戰。答錯的字記到這位玩家的複習單，答對就移除；不動排行榜和單人進度 */
-Conquest.init({go,view:()=>view,bar:()=>topBar(view),home:()=>S?.g?go('game'):(go('bank'),bank(false)),mix,shapes,word:w=>byWord[w],deck:l=>Object.keys(byWord).filter(w=>byWord[w].l===l),animal:k=>KEYS.includes(k)?MAP[k][0]:'',say:voice?say:null,level:()=>LV,setLevel:l=>{if(S?.g)toTrack(l);else setLV(l)},
- study:(w,ok)=>{const n=Community.name();if(!n)return;const on=S?.g&&slot(S.name)===slot(n),s=on?S:read(slot(n))||{v:2,cq:1,g:null,wrong:[],met:[],ok:[],name:n};s.wrong=(s.wrong||[]).filter(x=>x!==w);if(!ok)s.wrong.unshift(w);if(!(s.met??=[]).includes(w))s.met.push(w);if(on){save();stat()}else try{localStorage.setItem(slot(n),JSON.stringify(s))}catch{}}});
+/* 雙人對戰。答錯的字記到這位玩家的錯題庫；不動排行榜和單人進度 */
+Conquest.init({go,view:()=>view,bar:()=>topBar(view),home:()=>S?.g?go('game'):(go('bank'),bank(false)),mix,shapes,word:w=>byWord[w],deck:l=>Object.keys(byWord).filter(w=>byWord[w].l===l),animal:k=>KEYS.includes(k)?MAP[k][0]:'',say:voice?say:null,level:()=>LV,setLevel:l=>{if(S?.g&&!rev())toTrack(l);else setLV(l)},
+ study:(w,ok)=>{const n=Community.name();if(!n)return;const on=S?.g&&slot(S.name)===slot(n),s=on?S:read(slot(n))||{v:2,cq:1,g:null,wrong:[],met:[],ok:[],name:n};if(!ok)missWord(s,w);if(!(s.met??=[]).includes(w))s.met.push(w);if(on){save();stat()}else try{localStorage.setItem(slot(n),JSON.stringify(s))}catch{}}});
 hot?.ready?hot.ready(boot):boot(hot?.data);
 }</script></body></html>

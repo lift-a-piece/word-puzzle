@@ -23,22 +23,38 @@ const Flora = (() => {
     stars() { const s = [[40, 60], [88, 104], [72, 170], [134, 206], [168, 150], [120, 290], [60, 330], [150, 356]]; let o = line('M40 60L88 104L72 170L134 206L168 150L88 104M134 206L120 290L60 330M120 290L150 356', .9); for (const [x, y] of s) { const r = rnd(9, 6); o += dot(x, y, 2.6) + line(`M${x} ${f(y - r)}V${f(y + r)}M${f(x - r)} ${y}H${f(x + r)}`, .9) } for (let i = 0; i < 16; i++) o += dot(rnd(190, 10), rnd(390, 20), rnd(1.6, .8)); return o },
     planet() { let o = `<circle cx="100" cy="200" r="38" stroke-width="1.8"/>`; for (const [x, y, k] of [[78, 26, 1.2], [90, 32, 1], [66, 20, .8]]) o += `<ellipse cx="100" cy="200" rx="${x}" ry="${y}" transform="rotate(-20 100 200)" stroke-width="${k}"/>`; for (let i = 0; i < 6; i++) o += line(`M${f(100 - Math.sqrt(1444 - (i * 10 - 25) ** 2) * .96)} ${175 + i * 10}Q100 ${181 + i * 10} ${f(100 + Math.sqrt(1444 - (i * 10 - 25) ** 2) * .96)} ${175 + i * 10}`, .7); for (let i = 0; i < 12; i++) o += dot(rnd(195, 5), rnd(1) < .5 ? rnd(140, 40) : rnd(370, 260), rnd(1.8, .9)); return o },
   };
-  const ZONE = [['parsley', 'butterfly', 'branch', 'parsley', 'shell'], ['fern', 'feather', 'mushroom', 'branch', 'feather', 'helix'], ['moon', 'feather', 'stars', 'planet', 'parsley', 'stars']];
-  const TINT = ['#340f1a', '#1e2723', '#141a31'];
+  const ZONE = [['parsley', 'butterfly', 'branch', 'parsley', 'shell'], ['fern', 'feather', 'mushroom', 'branch', 'feather', 'helix'], ['moon', 'feather', 'stars', 'planet', 'parsley', 'stars'], ['branch', 'feather', 'shell', 'parsley', 'helix']];
+  const TINT = ['#340f1a', '#1e2723', '#141a31', '#33210f'];
   let made = '', last = '';
   function draw(box, path) {                  // box = 整頁，path = 中間的路。畫面寬度或長度改變才重畫
     const W = box.clientWidth, H = path.offsetTop + path.offsetHeight; if (!W || !H) return; const tops = [...path.querySelectorAll('section')].map(s => s.offsetTop), key = [W, H, ...tops].join(); if (key === last) return; last = key;
-    made ||= '<defs>' + Object.entries(DRAW).map(([k, d]) => `<g id="fl-${k}">${d()}</g>`).join('') + '</defs>';
+    defs();
     seed = 11; const wide = W > 900, size = wide ? 1.05 : .8, col = Math.max(74, Math.min(330, (W - 400) / 2)); let back = '', front = '';
-    const zone = y => y >= tops[2] - 60 ? 2 : y >= tops[1] - 60 ? 1 : 0, n = [0, 0, 0];
+    const zone = y => Math.max(0, tops.findLastIndex(t => y >= t - 60)), n = [0, 0, 0, 0];
     for (const side of [0, 1]) for (let y = side ? 150 : 30, i = 0; y < H - 120; y += 330 * size, i++) {
       const z = zone(y + 150), k = ZONE[z][n[z]++ % ZONE[z].length], x = side ? W - col * rnd(.62, .5) : col * rnd(.62, .5), a = rnd(9, -9), m = side ? -1 : 1;
       front += `<use href="#fl-${k}" transform="translate(${f(x)} ${f(y)}) rotate(${f(a)}) scale(${f(m * size * 10) / 10} ${size}) translate(-100 0)"/>`;
-      const b = ['parsley', 'fern', 'stars'][z]; back += `<use href="#fl-${b}" transform="translate(${f(side ? W - col * rnd(.95, .1) : col * rnd(.95, .1))} ${f(y + 120)}) rotate(${f(rnd(16, -16))}) scale(${f(-m * size * 14) / 10} ${size * 1.4}) translate(-100 0)"/>`;
+      const b = ['parsley', 'fern', 'stars', 'branch'][z]; back += `<use href="#fl-${b}" transform="translate(${f(side ? W - col * rnd(.95, .1) : col * rnd(.95, .1))} ${f(y + 120)}) rotate(${f(rnd(16, -16))}) scale(${f(-m * size * 14) / 10} ${size * 1.4}) translate(-100 0)"/>`;
     }
     let e = document.getElementById('flora'); if (!e) { e = document.createElement('div'); e.id = 'flora'; e.setAttribute('aria-hidden', 'true'); box.prepend(e) }
-    const g = tops.map((t, i) => i ? `${TINT[i - 1]} ${t - 420}px,${TINT[i]} ${t + 260}px` : `${TINT[0]} 0`).join(',') + `,${TINT[2]} ${H - 260}px,#340f1a ${H}px`;
-    e.style.background = `linear-gradient(${g})`; e.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${made}<g class="bk">${back}</g><g class="fr">${front}</g></svg>`;
+    const g = tops.map((t, i) => i ? `${TINT[i - 1]} ${t - 420}px,${TINT[i]} ${t + 260}px` : `${TINT[0]} 0`).join(',') + `,${TINT[tops.length - 1]} ${H - 260}px,#340f1a ${H}px`;
+    e.style.background = `linear-gradient(${g})`; e.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><g class="bk">${back}</g><g class="fr">${front}</g></svg>`;
   }
-  return { draw };
+  // 圖案的定義整頁共用一份
+  function defs() { if (made) return; made = Object.entries(DRAW).map(([k, d]) => `<g id="fl-${k}">${d()}</g>`).join(''); const s = document.createElement('div'); s.setAttribute('aria-hidden', 'true'); s.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden'; s.innerHTML = `<svg width="0" height="0"><defs>${made}</defs></svg>`; document.body.append(s) }
+  const KIND = { game: ['feather', 'parsley', 'fern', 'butterfly', 'feather', 'branch', 'shell'], duel: ['feather', 'branch', 'parsley', 'fern', 'feather', 'planet'] }, seen = {};
+  // 一般頁面的背景：從 after 那個區塊的下緣開始，越往下越明顯
+  function strip(host, after, kind) {
+    const W = document.documentElement.clientWidth, top = after ? after.offsetTop - host.offsetTop * (after.offsetParent !== host) + after.offsetHeight : 0, foot = [...document.querySelectorAll('footer')].pop(), gap = foot ? Math.max(0, Math.round(foot.getBoundingClientRect().top - host.getBoundingClientRect().bottom)) : 0, H = host.offsetHeight - top + gap; if (!W || H < 80) return;
+    const h = Math.ceil(H / 120) * 120, key = [W, h].join(); let e = host.querySelector(':scope>.flo'); if (!e) { e = document.createElement('div'); e.className = 'flo'; e.setAttribute('aria-hidden', 'true'); host.prepend(e) }
+    e.style.width = W + 'px'; e.style.height = H + 'px'; e.style.bottom = -gap + 'px'; if (seen[kind] === key) return; seen[kind] = key; defs(); seed = 23;
+    const size = W > 900 ? 1 : .78, col = Math.max(70, Math.min(420, (W - 560) / 2)), K = KIND[kind], fade = Math.min(420, h * .5); let back = '', front = '', n = 0;
+    for (const side of [0, 1]) for (let y = side ? 110 : 10; y < h - 40; y += 320 * size) {
+      const m = side ? -1 : 1, p = v => side ? W - v : v, xs = col > 260 ? [col * .22, col * .72] : [col * .55];
+      xs.forEach((x, i) => { front += `<use href="#fl-${K[n++ % K.length]}" transform="translate(${f(p(x))} ${f(y + i * 130)}) rotate(${f(rnd(12, -12))}) scale(${f(m * size * 10) / 10} ${size}) translate(-100 0)"/>` });
+      back += `<use href="#fl-${n % 2 ? 'fern' : 'parsley'}" transform="translate(${f(p(col * rnd(.9, .1)))} ${f(y + 60)}) rotate(${f(rnd(16, -16))}) scale(${f(-m * size * 14) / 10} ${size * 1.4}) translate(-100 0)"/>`;
+    }
+    const g = after ? `linear-gradient(#0000,#000 ${fade}px)` : `linear-gradient(#0006,#000 ${fade}px)`; e.style.maskImage = e.style.webkitMaskImage = g; e.innerHTML = `<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}"><g class="bk">${back}</g><g class="fr">${front}</g></svg>`;
+  }
+  return { draw, strip };
 })();
