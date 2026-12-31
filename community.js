@@ -86,7 +86,7 @@ const Community = (() => {
     if (!data.session) throw { code: 'CLOSED' };
     try {
       if (create) keep(data.session, (await rpc('take_name', { p_name: name })).name);
-      else { const m = await rpc('my_name'); keep(data.session, !m.set && m.name === name.toLowerCase() ? name : m.name) }
+      else { const m = await rpc('player_name'); keep(data.session, !m.set && m.name === name.toLowerCase() ? name : m.name) }
     } catch (e) { await signOut(); throw e }
   }
   // 登入／建立帳號的表單，放在三個地方共用
@@ -188,7 +188,7 @@ const Community = (() => {
   async function account() {                  // 登入後，遊戲名字就是帳號的名字
     let s = null; try { s = await session() } catch {}
     if (s) {
-      const check = rpc('my_name').then(async m => {
+      const check = rpc('player_name').then(async m => {
         const old = userOf(s);
         if (!m.name) { await signOut(); return 'out' }                    // 帳號還沒取名就中斷了
         if (m.set ? m.name !== old : !old) { keep(s, m.name); if (old) hooks.renamed(old, m.name); return 'new' }

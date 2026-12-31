@@ -297,7 +297,7 @@ language sql stable security definer set search_path = '' as $$
   where u.id = private.name_owner(lower(private.tidy_name(p_name))) and u.email like '%@lift-a-piece.github.io'
 $$;
 
-create or replace function public.my_name() returns json
+create or replace function public.player_name() returns json
 language sql stable security definer set search_path = '' as $$
   select json_build_object('name', coalesce(n.name, private.account()), 'set', n.name is not null)
   from (select 1) one left join private.names n on n.user_id = auth.uid()
@@ -334,9 +334,9 @@ begin
   return json_build_object('name', t);
 end $$;
 revoke execute on function private.tidy_name(text), private.account(), private.shown_name(text), private.name_owner(text),
-  public.find_account(text), public.my_name(), public.take_name(text) from public, anon, authenticated;
+  public.find_account(text), public.player_name(), public.take_name(text) from public, anon, authenticated;
 grant execute on function public.find_account(text) to anon, authenticated;
-grant execute on function public.my_name(), public.take_name(text) to authenticated;
+grant execute on function public.player_name(), public.take_name(text) to authenticated;
 
 -- ---------- 上傳者的實際名字：管理員自己標註，只有管理員讀得到 ----------
 create table if not exists private.real_names (
