@@ -155,12 +155,23 @@ language sql stable security definer set search_path = '' as $$
   where public and not hidden and expires_at > now()
 $$;
 
-create or replace function public.maker_levels(p_name text) returns text[]
+-- 名單：只列出有公開照片的玩家
+create or replace function public.public_makers() returns json
+language sql stable security definer set search_path = '' as $$
+  select coalesce(json_agg(json_build_object('name', name, 'n', n) order by at desc), '[]')
+  from (select (array_agg(author order by created_at desc))[1] as name, count(*) as n, max(created_at) as at
+        from private.levels where public and author <> '' and not hidden and expires_at > now()
+        group by lower(author) order by at desc limit 200) x
+$$;
+
+-- p_public：從名單點選時只給公開的照片；自己輸入名字才包含「輸入名字才能玩」的
+drop function if exists public.maker_levels(text);
+create or replace function public.maker_levels(p_name text, p_public boolean default false) returns text[]
 language sql stable security definer set search_path = '' as $$
   select coalesce(array_agg(code order by created_at desc), '{}')
   from (select code, created_at from private.levels
         where private.clean_text(p_name, 20) <> '' and lower(author) = lower(private.clean_text(p_name, 20))
-          and (by_name or public) and not hidden and expires_at > now()
+          and (public or by_name and not coalesce(p_public, false)) and not hidden and expires_at > now()
         order by created_at desc limit 30) x
 $$;
 
@@ -273,14 +284,14 @@ revoke all on all tables in schema private from public, anon, authenticated;
 revoke execute on all functions in schema private from public, anon, authenticated;
 revoke execute on function
   public.create_level(text, text, text), public.create_level(text, text, text, boolean, boolean),
-  public.public_levels(), public.maker_levels(text), public.get_level(text), public.live_levels(text[]),
+  public.public_levels(), public.maker_levels(text, boolean), public.public_makers(), public.get_level(text), public.live_levels(text[]),
   public.delete_level(text, text), public.report_level(text, text, text), public.likes_summary(),
   public.like_site(text), public.unlike_site(), public.admin_overview(), public.admin_image(uuid),
   public.admin_level(uuid, text), public.admin_clear_name(uuid)
   from public, anon, authenticated;
 grant execute on function
   public.create_level(text, text, text), public.create_level(text, text, text, boolean, boolean),
-  public.public_levels(), public.maker_levels(text), public.get_level(text), public.live_levels(text[]),
+  public.public_levels(), public.maker_levels(text, boolean), public.public_makers(), public.get_level(text), public.live_levels(text[]),
   public.delete_level(text, text), public.report_level(text, text, text), public.likes_summary()
   to anon, authenticated;
 grant execute on function

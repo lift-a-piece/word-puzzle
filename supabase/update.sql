@@ -1,4 +1,4 @@
--- 更新：加入單字排名，並改用製作者名字找照片。不會刪除任何資料，可以重複執行。
+-- 更新：加入單字排名，改用製作者名字找照片，並加入玩家名單。不會刪除任何資料，可以重複執行。
 create table if not exists private.scores (        -- 單字排名：自願加入，每個級數一列
   user_id uuid not null references auth.users (id) on delete cascade,
   level   smallint not null check (level in (4, 5, 6)),
@@ -117,12 +117,23 @@ begin
   return json_build_object('code', r.code, 'title', r.title, 'delete_code', del, 'expires_at', r.expires_at);
 end $$;
 
-create or replace function public.maker_levels(p_name text) returns text[]
+-- 名單：只列出有公開照片的玩家
+create or replace function public.public_makers() returns json
+language sql stable security definer set search_path = '' as $$
+  select coalesce(json_agg(json_build_object('name', name, 'n', n) order by at desc), '[]')
+  from (select (array_agg(author order by created_at desc))[1] as name, count(*) as n, max(created_at) as at
+        from private.levels where public and author <> '' and not hidden and expires_at > now()
+        group by lower(author) order by at desc limit 200) x
+$$;
+
+-- p_public：從名單點選時只給公開的照片；自己輸入名字才包含「輸入名字才能玩」的
+drop function if exists public.maker_levels(text);
+create or replace function public.maker_levels(p_name text, p_public boolean default false) returns text[]
 language sql stable security definer set search_path = '' as $$
   select coalesce(array_agg(code order by created_at desc), '{}')
   from (select code, created_at from private.levels
         where private.clean_text(p_name, 20) <> '' and lower(author) = lower(private.clean_text(p_name, 20))
-          and (by_name or public) and not hidden and expires_at > now()
+          and (public or by_name and not coalesce(p_public, false)) and not hidden and expires_at > now()
         order by created_at desc limit 30) x
 $$;
 
@@ -140,8 +151,8 @@ begin
       from private.likes where name is not null));
 end $$;
 
-revoke execute on function public.create_level(text, text, text, boolean, boolean), public.maker_levels(text) from public, anon, authenticated;
-grant execute on function public.create_level(text, text, text, boolean, boolean), public.maker_levels(text) to anon, authenticated;
+revoke execute on function public.create_level(text, text, text, boolean, boolean), public.maker_levels(text, boolean), public.public_makers() from public, anon, authenticated;
+grant execute on function public.create_level(text, text, text, boolean, boolean), public.maker_levels(text, boolean), public.public_makers() to anon, authenticated;
 notify pgrst, 'reload schema';
 
 select 'ok' as result;
