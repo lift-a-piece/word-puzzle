@@ -39,8 +39,8 @@ option{background:var(--ivory);color:var(--text)}option:disabled{color:#8b7a7c}
 #opts button:hover:enabled{background:#f1e6e0;border-color:var(--wine)}
 /* 立體按鈕：平常浮起，按下時凹進去，放開會彈回來（spring）。--face 是面、--edge 是側邊 */
 :where(body){--face0:#4b1b2a;--edge:#8d5f63}:where(dialog,aside,#nf,#sign .card,#words,#review .rv,#ranks .card){--face0:#fff;--edge:#cbb1a8}
-:where(button,.file):where(:not(#site *,#menu *,#social *,#fl *,#gl *,.way *,.tabs *,.x,.bell,#cm-l *,#rw-l *,#be-l *,#g-path,#g-make,#pk,#rv-go,.swap,#n-out)){--up:1;--face:var(--face0);position:relative;box-shadow:inset 0 1px 0 #ffffff40,0 4px 0 var(--edge),0 6px 10px #0000002e;margin-bottom:4px}
-:where(button,.file):where(:not(#site *,#menu *,#social *,#fl *,#gl *,.way *,.tabs *,.x,.bell,#cm-l *,#rw-l *,#be-l *,#g-path,#g-make,#pk,#rv-go,.swap,#n-out)):active:enabled{transform:translateY(4px);box-shadow:inset 0 3px 6px #00000059}
+:where(button,.file):where(:not(#tour-t *,#site *,#menu *,#social *,#fl *,#gl *,.way *,.tabs *,.x,.bell,#cm-l *,#rw-l *,#be-l *,#g-path,#g-make,#pk,#rv-go,.swap,#n-out)){--up:1;--face:var(--face0);position:relative;box-shadow:inset 0 1px 0 #ffffff40,0 4px 0 var(--edge),0 6px 10px #0000002e;margin-bottom:4px}
+:where(button,.file):where(:not(#tour-t *,#site *,#menu *,#social *,#fl *,#gl *,.way *,.tabs *,.x,.bell,#cm-l *,#rw-l *,#be-l *,#g-path,#g-make,#pk,#rv-go,.swap,#n-out)):active:enabled{transform:translateY(4px);box-shadow:inset 0 3px 6px #00000059}
 :where(.tabs) [aria-pressed=true]{box-shadow:inset 0 3px 6px #00000040}.main,.go{--edge:#a5854f}:is(aside,#nf,#sign,dialog,#ranks .card) .main{--edge:#2b0712}#opts .good{--edge:#17382b}
 :is(button,select,input):focus-visible,.file:focus-within{outline:2px solid var(--champ);outline-offset:3px}
 :is(aside,#nf,#words) :is(button,input):focus-visible{outline-color:var(--wine)}
@@ -136,6 +136,9 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 #rw-top{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0 14px;margin-top:22px}#rw-top>.av{width:52px;height:52px;font-size:24px}#rw-who b{display:block;font-size:20px;line-height:1.3;overflow-wrap:anywhere}#rw-who span{font-size:16px;color:#6d5a5d}
 #rw-s{border:0;margin:16px 0 0 -6px;padding:0;display:flex}#rw-s label{position:relative;padding:4px 6px;cursor:pointer}#rw-s input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}#rw-s svg{display:block;width:40px;height:40px;fill:#fff;stroke:#96701f;stroke-width:1.3;stroke-linejoin:round}#rw-s .on svg{fill:#e5a823}#rw-s input:focus-visible+svg{outline:2px solid var(--wine);outline-offset:2px}
 #rw-b{box-sizing:border-box;width:100%;min-height:120px;margin-top:14px;padding:12px 14px;border:1px solid #b79f9b;border-bottom:2px solid var(--wine);border-radius:2px;background:#fff;color:var(--text);font:400 18px/1.45 var(--b);resize:vertical}#rw-f .row{margin-top:12px}#rw-m{min-height:1.5em;margin:8px 0 0}#rw-all{margin-top:26px;padding-top:20px;border-top:1px solid #d8c2bb}#rw-all h3{margin:0;font:600 24px/1.2 var(--d);color:var(--wine)}.st{color:#96701f;letter-spacing:.06em;white-space:nowrap}#rw-l .st{display:block}
+/* 第二張地圖的引導：其他地方變暗，只留要點的按鈕 */
+#tour{position:fixed;inset:0;z-index:80;background:#1a060ce0;animation:tin .25s}#tour-r{position:fixed;box-sizing:border-box;z-index:81;pointer-events:none;border:3px solid #e5a823;border-radius:8px;box-shadow:0 0 0 5px #e5a82355,0 0 34px #e5a823aa;animation:tp 1.2s ease-in-out infinite}#tour-a{position:fixed;z-index:81;pointer-events:none;width:44px;height:60px;fill:none;stroke:#f3c14b;stroke-width:5;stroke-linecap:round;stroke-linejoin:round;animation:ta .9s ease-in-out infinite}
+#tour-t{position:fixed;z-index:82;box-sizing:border-box;width:min(300px,calc(100vw - 32px));padding:16px 18px;background:var(--ivory);color:var(--text);border-radius:4px;box-shadow:0 14px 40px #000a}#tour-t p{margin:0;font-size:20px;line-height:1.35;font-weight:600}#tour-t button{min-height:44px;margin:4px 0 -8px;padding:0;border:0;background:none;color:#6d5a5d;font-size:16px;text-decoration:underline;text-underline-offset:3px}@keyframes tin{from{opacity:0}}@keyframes tp{50%{box-shadow:0 0 0 10px #e5a82333,0 0 44px #e5a823}}@keyframes ta{50%{transform:translateY(-8px)}}@media(prefers-reduced-motion:reduce){#tour,#tour-r,#tour-a{animation:none}}
 </style></head><body>
 <header id="site" lang="en" hidden><div class="s1"><div><p id="brand"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 8h5.2a2.6 2.6 0 1 1 4.6 0H18v5.2a2.6 2.6 0 1 1 0 4.6V22H3z"/></svg>Word Puzzle</p><div id="corner"><button class="com" id="g-make" type="button" hidden>Want to make your puzzle?</button><button class="bell" type="button" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 3.2a6 6 0 0 0-6 6v4.3L4.2 17h15.6L18 13.5V9.2a6 6 0 0 0-6-6z"/><path d="M9.8 19.5a2.3 2.3 0 0 0 4.4 0"/></svg><b></b></button></div></div></div>
 <nav class="s2" aria-label="Pages"><div><button id="g-play" type="button" data-v="game">Puzzle</button><button id="g-path" type="button" data-v="level">My path</button><button id="g-words" type="button" data-v="bank">Word bank</button><button id="g-rank" type="button" data-v="ranks">Ranking</button><button id="g-rev" type="button" data-v="review">Review</button></div></nav></header>
@@ -173,6 +176,7 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 <div class="tabs" id="rk-lv" role="group" aria-label="Word level"><button type="button" data-l="4">5000 words</button><button type="button" data-l="5">6000 words</button><button type="button" data-l="6">7000 words</button></div>
 <p id="rk-t" role="status"></p><p id="rk-e" role="alert"></p><ol id="rk-l"></ol><p class="note">This week counts the different words you answer correctly, including words you already know. It starts again every Monday. All time counts every word you have learned.</p></div></div></section>
 <section id="review" lang="en" hidden><div class="in"><button id="rv-back" type="button">‹ Back to the game</button><h1>Words to review</h1><p id="rv-p"></p><div id="rv-l"></div></div></section>
+<div id="tour" hidden></div><div id="tour-r" hidden></div><svg id="tour-a" viewBox="0 0 44 60" aria-hidden="true" hidden><path d="M22 56V8M6 24L22 7l16 17"/></svg><div id="tour-t" lang="en" role="dialog" aria-labelledby="tour-p" hidden><p id="tour-p"></p><button id="tour-x" type="button">Skip</button></div>
 <div id="menu" lang="en" hidden><button id="mn-n" type="button"><span>Change my name</span><i id="mn-nn"></i></button><button id="mn-w" type="button"><span>Words to review</span><i id="mn-wn"></i></button><button id="mn-r" type="button"><span>Ranking</span></button><button id="mn-i" type="button" hidden><span>Invite a friend</span><i id="mn-in"></i></button><button id="mn-l" type="button"><span>Likes</span><i id="mn-ln"></i><b id="mn-new" hidden></b></button><button id="mn-c" type="button" hidden><span>Comments</span><i id="mn-cn"></i><b id="mn-cnew" hidden></b></button></div>
 <dialog id="bells" lang="en" aria-labelledby="be-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="be-h">Likes on your pictures</h2><p id="be-t" role="status"></p><div id="be-l"></div></dialog>
 <dialog id="ren" lang="en" aria-labelledby="rn-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="rn-h">Change my name</h2><form id="rn-f" class="auth" novalidate><label for="rn-in">Your name</label><input id="rn-in" maxlength="20" autocomplete="nickname" spellcheck="false" aria-describedby="rn-t"><p class="hint" id="rn-t">We suggest your real name. When you comment on a friend’s picture, they will know it is you! Your pictures, likes, comments and ranking will show the new name. You can change it once a day.</p><p id="rn-err" class="err" role="alert"></p><p id="rn-ok" role="status"></p><button class="main" id="rn-go" type="submit">Save</button></form></dialog>
@@ -230,9 +234,9 @@ Do not tell me which animal you chose. Let the finished photo reveal the answer.
 <dialog id="rare" lang="en" aria-labelledby="ra-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="ra-h">You found a rare animal!</h2><div id="ra-c" aria-hidden="true"><div><i></i><span><i></i><b></b></span></div></div><p id="ra-t"></p><p id="ra-n"></p><div class="row"><button class="main" id="ra-ok" type="button">Keep the card</button></div></dialog>
 <dialog id="ask" lang="en" aria-labelledby="a-h"><button class="x" type="button" aria-label="Close">×</button><h2 id="a-h">Leave this map?</h2><p id="a-t"></p><div class="row"><button class="main" id="a-yes" type="button">Yes, play my picture</button><button id="a-no" type="button">No, finish this map first</button></div></dialog>
 <dialog id="report" lang="en" aria-labelledby="r-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="r-h">Report this picture</h2><form id="rf" novalidate><div id="r-body"><label class="check"><input type="radio" name="why" value="consent"><span>Someone in it did not agree to this</span></label><label class="check"><input type="radio" name="why" value="inappropriate"><span>It is not suitable for school</span></label><label class="check"><input type="radio" name="why" value="other"><span>Something else is wrong</span></label><button class="main" id="r-go" type="submit">Send the report</button></div><p id="r-msg" role="status"></p></form></dialog>
-<script src="questions.js?v=29"></script>
-<script src="config.js?v=29"></script>
-<script src="community.js?v=29"></script><script src="effects.js?v=29"></script>
+<script src="questions.js?v=30"></script>
+<script src="config.js?v=30"></script>
+<script src="community.js?v=30"></script><script src="effects.js?v=30"></script>
 <script>{
 const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -298,7 +302,7 @@ function idle(){const g=S.g,sh=g.pic==='x';Community.social(sh&&g.won?X.code:nul
   $('ip').textContent=(sh?`“${X.title}” has joined your guest pictures.`:g.rare?`You found a rare animal: the ${MAP[g.pic][1]}!`:g.re?`You have played the ${MAP[g.pic][1]} again.`:`The ${MAP[g.pic][1]} has joined you.`)+(six?' You have met all six companions!':'')+` You got ${g.ok} right and ${g.miss} wrong.`+(!own()&&!fresher(S).length&&!S.q?.length?' You have seen every map, so they will now repeat in a random order. New ones appear when players share their pictures.':'');
   if(w)$('ib').append(btn(w==='back'?'Continue your map':'Next map',w==='back'?next:askNext,1));$('ib').append(btn('Play again',()=>start(g.pic,g.n,'all'),!w));$('ib').append(btn('My path',()=>level(true)));if(S.wrong.length)$('ib').append(btn('Review missed words',()=>start(g.pic,12,'w')))}
  else{$('it').textContent=g.gone.length?'Pick another piece':'Pick a piece to start';$('ip').textContent='Read the sentence and choose the word that fits the blank. A right answer removes the piece. A wrong answer shows you the correct word, and the piece stays for a new question.'}}
-function draw(){Effects.clear();Community.social(null);const sh=S.g.pic==='x';$('shared').hidden=!sh;{const n=sh&&S.x.named&&X.author;$('now').hidden=!n;$('now').textContent=n?`You are currently playing ${n}’s map`:''}$('ct').textContent=sh?X.title:'';if(sh&&X.author){const e=document.createElement('span');e.textContent=` (by ${X.author})`;$('ct').append(e)}drawPic();drawPieces();stat();S.g.open&&!S.g.won?show():idle()}
+function draw(){Effects.clear();tour();Community.social(null);const sh=S.g.pic==='x';$('shared').hidden=!sh;{const n=sh&&S.x.named&&X.author;$('now').hidden=!n;$('now').textContent=n?`You are currently playing ${n}’s map`:''}$('ct').textContent=sh?X.title:'';if(sh&&X.author){const e=document.createElement('span');e.textContent=` (by ${X.author})`;$('ct').append(e)}drawPic();drawPieces();stat();S.g.open&&!S.g.won?show():idle()}
 /* 級數：4 = 5000 單，5 = 6000 單，6 = 7000 單。進度共用，只換題目 */
 let LV=[4,5,6].includes(read(KEY+'-level'))?read(KEY+'-level'):6;
 /* 先出還沒答對過的字，全部答對過就重新輪 */
@@ -325,7 +329,7 @@ function close(){const g=S.g,o=g.open;if(!o||o.done==null)return;const e=$('p'+o
  if(e&&g.gone.includes(o.i)){const all=g.gone.length===g.n;if(all)seeBoard();Effects[all?'done':'piece'](e.querySelector('path'));e.parentNode.append(e);e.classList.add('off');e.removeAttribute('id');e.setAttribute('tabindex','-1');setTimeout(()=>e.remove(),820)}
  const half=g.gone.length===g.n/2&&!S.inv&&[S,...Object.values(S.tr||{})].some(t=>t.path?.length);if(half)setTimeout(async()=>{const me=S;if(quiet()&&S.g===g&&!g.won&&await Community.invite(true)){me.inv=1;if(me===S)save()}},1000);
  if(g.gone.length===g.n){setTimeout(Community.gifts,4000);g.won=true;const was=S.lv||0;clear();if(S.lv>was)fresh1=g.pic;if(g.rare)foundRare(g);else if(g.pic==='x')guest();else if(!g.re)log({k:g.pic});sync();const me=S,had=way();loadPub().then(()=>{if(me===S&&S.g===g&&way()!==had)idle()})}save();idle();document.querySelector('.p:not(.off)')?.focus({preventScroll:true})}
-const quiet=()=>view==='game'&&!S.g?.open&&!document.querySelector('dialog[open]');
+const quiet=()=>view==='game'&&!TOUR&&!S.g?.open&&!document.querySelector('dialog[open]');
 function start(pic,n,pool){armed=null; if(pool==='w'&&!S.wrong.length){pool='all';$('msg').textContent='You have no missed words yet, so this game uses all the words in your level.'}else $('msg').textContent='';
  S.g={...fresh(),pic,n:+n,pool};if(RM()&&pic in MAP)S.g.re=1;
  if(pool==='all'){S.g.lvl=LV;S.g.queue=order1(deck())}
@@ -426,9 +430,28 @@ const say=t=>{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;s
 $('say').onclick=()=>say(byWord[S.g.open.w].s.replace(/[\[\]]/g,''));
 /* 畫面：單字庫 → 登入（可跳過）→ 級數 → 名字 → 遊戲 */
 let view='bank';
+/* 引導：第一次進入第二張地圖時，先請玩家點鈴鐺，再點 Ranking。沒登入的人沒有鈴鐺，直接指上方的 Ranking。每位玩家只出現一次 */
+let TOUR=null,tourT;
+const SHOWS=['#tour','#tour-r','#tour-a','#tour-t'],seen=e=>!!e&&e.getClientRects().length>0;
+const tour=()=>{clearTimeout(tourT);let n=0;const look=()=>{const g=S.g;if(TOUR||view!=='game'||!g||S.tour||g.gone.length||g.miss||g.won||![S,...Object.values(S.tr||{})].some(t=>t.path?.length))return;
+  if(!Community.on)return;const bell=document.querySelector('#corner .bell');
+  if(n++<16&&(!rkOn||(Community.name()&&!seen(bell))||!quiet())){tourT=setTimeout(look,300);return}
+  if(!rkOn||!quiet())return;S.tour=1;save();scrollTo(0,0);step(seen(bell)?bell:$('g-rank'))};tourT=setTimeout(look,500)};
+function step(t){const b=t.classList.contains('bell');TOUR=t;$('tour-p').textContent=b?'Tap the bell to open your menu.':t.id==='mn-r'?'Now tap Ranking to see your place.':'Tap Ranking to see how you compare with other players.';SHOWS.forEach(q=>{document.querySelector(q).toggleAttribute('hidden',false)});t.focus({preventScroll:true});follow()}
+function endTour(){TOUR=null;SHOWS.forEach(q=>document.querySelector(q).toggleAttribute('hidden',true))}
+function follow(){const t=TOUR;if(!t)return;if(view!=='game'||document.querySelector('dialog[open]'))return endTour();
+ if(!seen(t)){const b=document.querySelector('#corner .bell');return t.id==='mn-r'&&seen(b)?step(b):endTour()}
+ const r=t.getBoundingClientRect(),p=5,x=r.left-p,y=r.top-p,X=r.right+p,Y=r.bottom+p,c=(x+X)/2,tip=$('tour-t'),W=tip.offsetWidth;
+ $('tour').style.clipPath=`polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,${x}px ${y}px,${X}px ${y}px,${X}px ${Y}px,${x}px ${Y}px,${x}px ${y}px)`;
+ Object.assign($('tour-r').style,{left:x-3+'px',top:y-3+'px',width:X-x+6+'px',height:Y-y+6+'px'});Object.assign($('tour-a').style,{left:c-22+'px',top:Y+14+'px'});
+ Object.assign(tip.style,{left:Math.max(16,Math.min(document.documentElement.clientWidth-W-16,c-W/2))+'px',top:Y+82+'px'});requestAnimationFrame(follow)}
+$('tour-x').onclick=endTour;$('tour').onclick=e=>e.stopPropagation();
+['wheel','touchmove'].forEach(k=>addEventListener(k,e=>{if(TOUR)e.preventDefault()},{passive:false}));
+addEventListener('keydown',e=>{if(!TOUR)return;if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endTour()}else if(e.key==='Tab'){e.preventDefault();(document.activeElement===$('tour-x')?TOUR:$('tour-x')).focus()}},true);
+addEventListener('click',e=>{const t=TOUR;if(!t||!t.contains(e.target))return;setTimeout(()=>{if(TOUR!==t)return;t.classList.contains('bell')&&seen($('mn-r'))?step($('mn-r')):endTour()})},true);
 const topBar=v=>{const on=!!S?.g&&!['sign','who'].includes(v);$('site').hidden=v==='bank'&&$('bank').classList.contains('first');$('corner').hidden=document.querySelector('#site .s2').hidden=!on;$('g-rank').hidden=!rkOn;$('g-make').style.display=v==='game'?'':'none';
  document.querySelectorAll('#site [data-v]').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'))};
-const go=v=>{view=v;for(const[k,i]of[['bank','bank'],['sign','sign'],['level','level'],['who','who'],['game','game'],['review','review'],['ranks','ranks']])$(i).hidden=k!==v;topBar(v);scrollTo(0,0);if(v==='who'){$($('nf').classList.contains('acct')?'code':'name').focus();if(Community.on)Community.makers().then(a=>$('players').replaceChildren(...a.map(m=>new Option(m.name,m.name)))).catch(()=>{})}};
+const go=v=>{view=v;for(const[k,i]of[['bank','bank'],['sign','sign'],['level','level'],['who','who'],['game','game'],['review','review'],['ranks','ranks']])$(i).hidden=k!==v;topBar(v);scrollTo(0,0);if(v==='game')tour();if(v==='who'){$($('nf').classList.contains('acct')?'code':'name').focus();if(Community.on)Community.makers().then(a=>$('players').replaceChildren(...a.map(m=>new Option(m.name,m.name)))).catch(()=>{})}};
 /* 這台裝置上次玩的人。登入的話用帳號的名字；還沒有存檔時，接上次用別的名字玩的進度 */
 let other=false;
 const saved=n=>{const l=read(KEY+'-last');let s=read(slot(n));if(s?.g)return s;s=l&&!other&&read(slot(l));return s?.g&&(!s.acct||s.acct===n.toLowerCase())?s:null};
