@@ -78,7 +78,7 @@ aside.open{position:fixed;inset:auto 0 0;z-index:5;max-height:76%;overflow:auto;
 /* 自訂關卡與按讚 */
 .like{display:inline-flex;align-items:center;gap:8px}.like path{fill:none;stroke:currentColor;stroke-width:1.5}.like.mine path{fill:currentColor}
 .first #b-com{justify-content:center;margin-top:-14px}#bank:not(.first) #b-com{display:none}.in-game{margin:36px auto 0;display:flex}.in-game[hidden]{display:none}
-#nf label{font:inherit}#code-l{margin-bottom:-14px}#code-l span,dialog label>span:only-of-type:not(.check span),.lab span{color:#6d5a5d}#code-h{margin:0;font-size:16px;color:#6d5a5d}#code{text-transform:uppercase}#code::placeholder{text-transform:none}
+#nf label{font:inherit}#code-l{margin-bottom:-14px}#code-l span,dialog label>span:only-of-type:not(.check span){color:#6d5a5d}#code-h{margin:0;font-size:16px;color:#6d5a5d}#code{text-transform:uppercase}#code::placeholder{text-transform:none}
 #shared{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;margin-bottom:16px}#ct{font-size:clamp(26px,4vw,36px);line-height:1.2;color:var(--champ);overflow-wrap:anywhere;flex:1 1 200px}#rep{font-size:15px;padding:4px 14px;min-height:44px;color:var(--rose)}
 #guests{margin-top:44px;text-align:center}#guests h2{font-size:30px}#guests>p{margin:4px 0 20px;color:var(--champ)}
 #gl{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:20px 16px}#gl li{width:132px}
@@ -94,14 +94,16 @@ dialog input[type=file]{padding:6px}dialog input::file-selector-button{font:500 
 dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}dialog .main:hover{background:var(--bg)}dialog button:disabled{opacity:.65;cursor:default}
 .hint{font-size:16px;color:#6d5a5d}.err{color:var(--red)}.err:empty,#m-dmsg:empty,#l-anon:empty,#r-msg:empty{display:none}
 #m-pre{width:150px;aspect-ratio:4/5;object-fit:cover;box-shadow:0 0 0 1px var(--wine)}
-.lab{margin-top:6px!important}.codebox{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.codebox output{flex:1 1 200px;font:600 34px/1.3 var(--b);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.08em;color:var(--wine);user-select:all;overflow-wrap:anywhere}.codebox.small output{font-size:21px}
+.codebox{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:14px 16px;border:1px solid var(--rose);background:#fff}.codebox .lab{flex:1 0 100%}.codebox output{flex:1 1 180px;font:600 34px/1.3 var(--b);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.08em;color:var(--wine);user-select:all;overflow-wrap:anywhere}
+#m-done h3{margin:8px 0 0}.steps{margin:0;padding-left:24px;display:grid;gap:6px}.steps b{font-weight:600;overflow-wrap:anywhere}
+.fine{margin-top:8px!important;font-size:15px;line-height:1.5;color:#6d5a5d}.fine output{user-select:all;font-variant-numeric:lining-nums;letter-spacing:.04em}
 #m-mine,dialog details{margin-top:26px;border-top:1px solid #d8c2bb;padding-top:18px}summary{cursor:pointer;min-height:32px}#m-dmsg{margin-top:12px}
 #m-list{list-style:none;margin:0;padding:0}#m-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0}#m-list b,#m-list .code{display:block;overflow-wrap:anywhere}#m-list .code{font-size:16px;color:#6d5a5d}#m-list button{flex:none;font-size:16px}
 #l-names{list-style:none;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font:600 22px/1.4 var(--d);max-height:200px;overflow:auto;overflow-wrap:anywhere}#l-names:empty{display:none}#l-anon{margin-top:6px;color:#6d5a5d}#r-msg{margin-top:12px}
 </style></head><body>
 <section id="bank" lang="en"><div class="top"><div class="in"><div><h1>Word Bank</h1><p id="b-p"></p></div><svg id="art" viewBox="-20 -20 640 440" aria-hidden="true"></svg><button class="go" id="b-go" type="button"></button><div class="row com" id="b-com" hidden><button id="b-make" type="button">Make a puzzle</button><button class="like com" type="button" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.3A5 5 0 0 1 12 6.2a5 5 0 0 1 9.5 2.1c0 3.7-2.5 7.2-9.5 12.2z"/></svg><span>Like</span></button></div></div></div>
 <div class="in" id="b-list" hidden><ul id="words"></ul></div></section>
-<section id="who" lang="en" hidden><form id="nf" novalidate><h1 id="nh"><label for="name">What is your name?</label></h1><input id="name" maxlength="20" autocomplete="nickname"><label class="com" id="code-l" for="code" hidden>Puzzle code <span>(optional)</span></label><input class="com" id="code" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-h" hidden><p class="com" id="code-h" hidden>Play a picture that a friend shared first, then carry on with your maps.</p><p id="ne" role="alert"></p><button class="main" id="n-go" type="submit">Start the game</button><button id="n-back" type="button">Back</button></form></section>
+<section id="who" lang="en" hidden><form id="nf" novalidate><h1 id="nh"><label for="name">What is your name?</label></h1><input id="name" maxlength="20" autocomplete="nickname"><label class="com" id="code-l" for="code" hidden>Puzzle code <span>(optional)</span></label><input class="com" id="code" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-h" hidden><p class="com" id="code-h" hidden>Did a friend send you a code? Type it here to play their picture first. No code? Leave this empty.</p><p id="ne" role="alert"></p><button class="main" id="n-go" type="submit">Start the game</button><button id="n-back" type="button">Back</button></form></section>
 <main id="game" lang="en" hidden>
 <header><h1 id="gt">Word Puzzle</h1><p id="stat" aria-live="polite"></p><div class="row"><button class="com" id="g-make" type="button" hidden>Make a puzzle</button><button id="g-bank" type="button">Word bank</button></div></header>
 <div id="shared" hidden><h2 id="ct"></h2><button id="rep" type="button">Report</button></div>
@@ -127,20 +129,21 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 <label for="m-title">Name of the picture</label><input id="m-title" maxlength="40" autocomplete="off" aria-describedby="m-th"><p class="hint" id="m-th">Players see this name above the puzzle, before the picture.</p>
 <label class="check"><input id="m-ok" type="checkbox"><span>Everyone in this picture agrees to be shared, and it is suitable for school. Anyone with the code can see it.</span></label>
 <p id="m-err" class="err" role="alert"></p><button class="main" id="m-go" type="submit">Make the puzzle</button></form>
-<div id="m-done" hidden><p>“<span id="m-name"></span>” is ready. Send this code to your friends.</p>
-<p class="lab">Puzzle code</p><div class="codebox"><output id="m-code"></output><button id="m-copy" type="button">Copy</button></div>
-<p class="lab">Delete code <span>(keep this one to yourself)</span></p><div class="codebox small"><output id="m-del"></output><button id="m-copyd" type="button">Copy</button></div>
-<p class="hint">You need the delete code to delete the puzzle on another device. It is deleted automatically on <span id="m-exp"></span>.</p>
-<div class="row"><button class="main" id="m-play" type="button">Play it now</button><button id="m-more" type="button">Make another</button></div></div>
+<div id="m-done" hidden><p>“<span id="m-name"></span>” is ready! Send this puzzle code to your friends so they can play it.</p>
+<div class="codebox"><p class="lab" id="m-cl">Puzzle code</p><output id="m-code" aria-labelledby="m-cl"></output><button id="m-copy" type="button">Copy</button></div>
+<h3>How your friends play it</h3>
+<ol class="steps"><li>Open <b id="m-url"></b> and press <b>Start</b>.</li><li>Type a name, then type this code in the <b>Puzzle code</b> box.</li><li>Answer the questions to lift the pieces and see your picture.</li></ol>
+<div class="row"><button class="main" id="m-play" type="button">Play it now</button><button id="m-more" type="button">Make another</button></div>
+<p class="fine">Delete code: <output id="m-del"></output><br>Only for you. Use it to delete this puzzle on another device. The puzzle is deleted automatically on <span id="m-exp"></span>.</p></div>
 <section id="m-mine" hidden><h3>Made in this browser</h3><ul id="m-list"></ul></section>
 <details><summary>Delete a puzzle with its codes</summary><form id="df" novalidate><label for="d-code">Puzzle code</label><input id="d-code" maxlength="24" autocomplete="off"><label for="d-del">Delete code</label><input id="d-del" maxlength="24" autocomplete="off"><button id="d-go" type="submit">Delete it</button></form></details><p id="m-dmsg" role="status"></p></dialog>
 <dialog id="likes" lang="en" aria-labelledby="l-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="l-h">Likes</h2><ul id="l-names"></ul><p id="l-anon"></p>
 <form id="lf" novalidate><label class="check"><input type="radio" name="who" id="l-pub" checked><span>Show a name</span></label><input id="l-name" maxlength="20" autocomplete="nickname" aria-label="Name to show"><label class="check"><input type="radio" name="who" id="l-hide"><span>Stay anonymous</span></label><p class="hint">We use Google only to count each person once. Your Google name and email are never shown.</p><button class="main" id="l-go" type="submit">Like with Google</button></form>
 <div id="l-mine" hidden><p>You like Word Puzzle. Thank you!</p><div class="row"><button id="l-un" type="button">Remove my like</button><button id="l-out" type="button">Sign out</button></div></div><p id="l-err" class="err" role="alert"></p></dialog>
 <dialog id="report" lang="en" aria-labelledby="r-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="r-h">Report this picture</h2><form id="rf" novalidate><div id="r-body"><label class="check"><input type="radio" name="why" value="consent"><span>Someone in it did not agree to this</span></label><label class="check"><input type="radio" name="why" value="inappropriate"><span>It is not suitable for school</span></label><label class="check"><input type="radio" name="why" value="other"><span>Something else is wrong</span></label><button class="main" id="r-go" type="submit">Send the report</button></div><p id="r-msg" role="status"></p></form></dialog>
-<script src="questions.js?v=3"></script>
-<script src="config.js?v=3"></script>
-<script src="community.js?v=3"></script>
+<script src="questions.js?v=4"></script>
+<script src="config.js?v=4"></script>
+<script src="community.js?v=4"></script>
 <script>{
 const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');

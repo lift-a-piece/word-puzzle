@@ -163,14 +163,13 @@ const Community = (() => {
         try {
           const l = await rpc('create_level', { p_title: title, p_image: ready.data, p_device: device() });
           store.set(MINE, [{ code: l.code, del: l.delete_code, title: l.title, exp: l.expires_at }, ...(store.get(MINE) || [])]);
-          $('m-name').textContent = l.title; $('m-code').textContent = l.code; $('m-del').textContent = l.delete_code;
+          $('m-url').textContent = location.host + location.pathname.replace(/\/$/, ''); $('m-name').textContent = l.title; $('m-code').textContent = l.code; $('m-del').textContent = l.delete_code;
           $('m-exp').textContent = new Date(l.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
           $('mf').hidden = true; $('m-done').hidden = false; mine(); $('make').scrollTop = 0; $('m-play').focus();
         } catch (x) { err(message(x)) }
       });
     };
     $('m-copy').onclick = e => copy(e.target, $('m-code').textContent, $('m-code'));
-    $('m-copyd').onclick = e => copy(e.target, $('m-del').textContent, $('m-del'));
     $('m-play').onclick = () => { $('make').close(); hooks.play($('m-code').textContent) };
     $('m-more').onclick = makeForm;
     $('df').onsubmit = async e => {
