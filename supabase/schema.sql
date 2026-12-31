@@ -1,0 +1,255 @@
+-- Word Puzzle：自訂關卡、檢舉、按讚
+-- 在 Supabase 的 SQL Editor 貼上全部內容並執行。重複執行不會刪除資料。
+--
+-- 安全設計：資料表都放在 private，前端完全碰不到，只能呼叫下面 public 的函式。
+-- 圖片存在 levels.image，刪掉一列就連照片一起刪掉。
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+
+create table if not exists private.levels (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  title text not null,
+  image bytea not null,
+  delete_hash bytea not null,
+  hidden boolean not null default false,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default now() + interval '90 days'
+);
+create index if not exists levels_expires on private.levels (expires_at);
+
+create table if not exists private.uploads (       -- 只用來計算每日上限
+  device bytea not null,
+  at timestamptz not null default now()
+);
+create index if not exists uploads_at on private.uploads (at);
+
+create table if not exists private.reports (
+  level_id uuid not null references private.levels on delete cascade,
+  device bytea not null,
+  reason text not null,
+  at timestamptz not null default now(),
+  primary key (level_id, device)                    -- 同一裝置只算一次
+);
+
+create table if not exists private.likes (
+  user_id uuid primary key references auth.users on delete cascade,  -- 一個帳號一個讚
+  name text,                                        -- null = 匿名
+  at timestamptz not null default now()
+);
+
+create table if not exists private.admins (
+  user_id uuid primary key references auth.users on delete cascade
+);
+
+alter table private.levels  enable row level security;
+alter table private.uploads enable row level security;
+alter table private.reports enable row level security;
+alter table private.likes   enable row level security;
+alter table private.admins  enable row level security;
+
+-- ---------- 內部小工具 ----------
+create or replace function private.random_code(n int) returns text
+language plpgsql volatile set search_path = '' as $$
+declare
+  abc constant text := '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';  -- 32 個字，沒有 0 O 1 I
+  b bytea; r text := '';
+begin
+  while length(r) < n loop
+    b := uuid_send(gen_random_uuid());
+    for i in 0..5 loop r := r || substr(abc, get_byte(b, i) % 32 + 1, 1); end loop;
+  end loop;
+  return left(r, n);
+end $$;
+
+create or replace function private.clean_code(t text) returns text
+language sql immutable set search_path = '' as $$
+  select upper(regexp_replace(coalesce(t, ''), '[^A-Za-z0-9]', '', 'g'))
+$$;
+
+create or replace function private.clean_text(t text, n int) returns text
+language sql immutable set search_path = '' as $$
+  select left(btrim(regexp_replace(regexp_replace(coalesce(t, ''), '[[:cntrl:]\u200b-\u200f\u202a-\u202e\u2066-\u2069]', ' ', 'g'), '\s+', ' ', 'g')), n)
+$$;
+
+create or replace function private.device_hash(t text) returns bytea
+language plpgsql immutable set search_path = '' as $$
+begin
+  if t is null or t !~ '^[0-9a-f-]{36}$' then raise exception 'BAD_REQUEST'; end if;
+  return sha256(convert_to(t, 'UTF8'));
+end $$;
+
+create or replace function private.is_admin() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.admins where user_id = auth.uid())
+$$;
+
+create or replace function private.purge() returns void
+language sql security definer set search_path = '' as $$
+  delete from private.levels where expires_at < now();
+  delete from private.uploads where at < now() - interval '2 days';
+$$;
+
+-- ---------- 自訂關卡 ----------
+create or replace function public.create_level(p_title text, p_image text, p_device text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare
+  d bytea := private.device_hash(p_device);
+  t text := private.clean_text(p_title, 40);
+  img bytea; c text; del text; r private.levels;
+begin
+  if t = '' then raise exception 'NO_TITLE'; end if;
+  if p_image is null or length(p_image) > 560000 then raise exception 'BAD_IMAGE'; end if;
+  begin img := decode(p_image, 'base64'); exception when others then raise exception 'BAD_IMAGE'; end;
+  if length(img) < 1000 or length(img) > 410000 or substr(img, 1, 3) <> '\xffd8ff'::bytea
+    then raise exception 'BAD_IMAGE'; end if;                          -- 只收 JPEG
+
+  perform private.purge();
+  perform pg_advisory_xact_lock(4201);                                 -- 避免同時送出而超過上限
+  if (select count(*) from private.uploads where device = d and at > now() - interval '1 day') >= 5
+    then raise exception 'DAILY_LIMIT'; end if;
+  if (select count(*) from private.uploads where at > now() - interval '1 day') >= 60
+    or (select count(*) from private.levels) >= 600
+    then raise exception 'SITE_LIMIT'; end if;
+
+  del := private.random_code(12);
+  loop
+    c := private.random_code(8);
+    exit when not exists (select 1 from private.levels where code = c);
+  end loop;
+  insert into private.levels (code, title, image, delete_hash)
+    values (c, t, img, sha256(convert_to(del, 'UTF8'))) returning * into r;
+  insert into private.uploads (device) values (d);
+  return json_build_object('code', r.code, 'title', r.title, 'delete_code', del, 'expires_at', r.expires_at);
+end $$;
+
+create or replace function public.get_level(p_code text) returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object('code', code, 'title', title, 'image', translate(encode(image, 'base64'), E'\n', ''))
+  from private.levels
+  where code = private.clean_code(p_code) and not hidden and expires_at > now()
+$$;
+
+-- 已刪除、隱藏或過期的關卡，玩家瀏覽器裡的小徽章也要跟著拿掉
+create or replace function public.live_levels(p_codes text[]) returns text[]
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(code), '{}') from private.levels
+  where code = any (p_codes[1:20]) and not hidden and expires_at > now()
+$$;
+
+create or replace function public.delete_level(p_code text, p_delete_code text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from private.levels where code = private.clean_code(p_code)
+    and delete_hash = sha256(convert_to(private.clean_code(p_delete_code), 'UTF8'));
+  return found;
+end $$;
+
+create or replace function public.report_level(p_code text, p_reason text, p_device text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare lid uuid;
+begin
+  if p_reason is null or p_reason not in ('consent', 'inappropriate', 'other') then raise exception 'BAD_REQUEST'; end if;
+  select id into lid from private.levels
+    where code = private.clean_code(p_code) and not hidden and expires_at > now() for update;
+  if lid is null then return; end if;
+  insert into private.reports values (lid, private.device_hash(p_device), p_reason) on conflict do nothing;
+  if (select count(*) from private.reports where level_id = lid) >= 3
+    then update private.levels set hidden = true where id = lid; end if;
+end $$;
+
+-- ---------- 按讚 ----------
+create or replace function public.likes_summary() returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object(
+    'count', (select count(*) from private.likes),
+    'anonymous', (select count(*) from private.likes where name is null),
+    'names', (select coalesce(json_agg(name order by at desc), '[]')
+              from (select name, at from private.likes where name is not null order by at desc limit 200) x),
+    'mine', exists (select 1 from private.likes where user_id = auth.uid()))
+$$;
+
+create or replace function public.like_site(p_name text) returns json
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') <> 'google'
+    then raise exception 'SIGN_IN'; end if;
+  insert into private.likes (user_id, name) values (auth.uid(), nullif(private.clean_text(p_name, 20), ''))
+    on conflict (user_id) do update set name = excluded.name;
+  return public.likes_summary();
+end $$;
+
+create or replace function public.unlike_site() returns json
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from private.likes where user_id = auth.uid();
+  return public.likes_summary();
+end $$;
+
+-- ---------- 管理 ----------
+create or replace function public.admin_overview() returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return json_build_object(
+    'levels', (select coalesce(json_agg(x order by x.reports desc, x.created_at desc), '[]') from (
+      select l.id, l.code, l.title, l.hidden, l.created_at, l.expires_at,
+        (select count(*) from private.reports r where r.level_id = l.id) as reports,
+        (select string_agg(distinct r.reason, ', ') from private.reports r where r.level_id = l.id) as reasons
+      from private.levels l where l.expires_at > now()) x),
+    'likes', (select coalesce(json_agg(json_build_object('id', user_id, 'name', name) order by at desc), '[]')
+      from private.likes where name is not null));
+end $$;
+
+create or replace function public.admin_image(p_id uuid) returns text
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return (select translate(encode(image, 'base64'), E'\n', '') from private.levels where id = p_id);
+end $$;
+
+create or replace function public.admin_level(p_id uuid, p_action text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  if p_action = 'delete' then delete from private.levels where id = p_id;
+  elsif p_action = 'hide' then update private.levels set hidden = true where id = p_id;
+  elsif p_action = 'restore' then
+    delete from private.reports where level_id = p_id;
+    update private.levels set hidden = false where id = p_id;
+  else raise exception 'BAD_REQUEST'; end if;
+end $$;
+
+create or replace function public.admin_clear_name(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  update private.likes set name = null where user_id = p_id;
+end $$;
+
+-- ---------- 權限：先全部收回，再逐一開放 ----------
+revoke all on all tables in schema private from public, anon, authenticated;
+revoke execute on all functions in schema private from public, anon, authenticated;
+revoke execute on function
+  public.create_level(text, text, text), public.get_level(text), public.live_levels(text[]),
+  public.delete_level(text, text), public.report_level(text, text, text), public.likes_summary(),
+  public.like_site(text), public.unlike_site(), public.admin_overview(), public.admin_image(uuid),
+  public.admin_level(uuid, text), public.admin_clear_name(uuid)
+  from public, anon, authenticated;
+grant execute on function
+  public.create_level(text, text, text), public.get_level(text), public.live_levels(text[]),
+  public.delete_level(text, text), public.report_level(text, text, text), public.likes_summary()
+  to anon, authenticated;
+grant execute on function
+  public.like_site(text), public.unlike_site(), public.admin_overview(), public.admin_image(uuid),
+  public.admin_level(uuid, text), public.admin_clear_name(uuid)
+  to authenticated;
+
+-- ---------- 每天自動刪除過期照片 ----------
+do $$ begin
+  create extension if not exists pg_cron;
+  perform cron.schedule('word-puzzle-purge', '17 19 * * *', 'select private.purge()');
+exception when others then
+  raise notice '自動排程沒有開啟（%）。過期照片仍無法遊玩，並會在下次有人上傳時刪除。', sqlerrm;
+end $$;
