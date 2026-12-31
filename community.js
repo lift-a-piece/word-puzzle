@@ -12,7 +12,7 @@ const Community = (() => {
     BAD_IMAGE: 'This picture cannot be used. Please try another one.',
     DAILY_LIMIT: 'You have made 5 puzzles today. Please try again tomorrow.',
     SITE_LIMIT: 'Too many puzzles were made today. Please try again tomorrow.',
-    SIGN_IN: 'Please sign in with Google to like Word Puzzle.',
+    SIGN_IN: 'Please sign in with Google first.',
     NOT_ADMIN: 'This account cannot manage Word Puzzle.',
   };
   const OFFLINE = 'Shared puzzles and likes are not available right now. You can still play the six maps.';
@@ -115,9 +115,28 @@ const Community = (() => {
       return 'These codes do not match. Please check both of them.';
     } catch (e) { return message(e) }
   }
-  function makeForm() {
+  const NOT_DONE = 'Google sign-in did not finish. Please try again.';
+  // 跳到 Google 登入；todo 記下回來後要接著做的事
+  async function toGoogle(b, err, todo) {
+    err.textContent = '';
+    await busy(b, 'One moment…', async () => {
+      try { sessionStorage.setItem(PENDING, JSON.stringify({ ...todo, ...hooks.where() })); await signIn() }
+      catch (x) { err.textContent = message(x) }
+    });
+  }
+  async function account() {                  // 名字畫面下方顯示目前登入的帳號
+    let s = null; try { s = await session() } catch {}
+    $('n-acc').hidden = !s; $('n-mail').textContent = s?.user?.email || 'your Google account'; return s;
+  }
+  // 按 Start：沒登入先問要不要登入
+  async function begin() {
+    if (!on) return hooks.go('who');
+    const s = await account(); $('s-err').textContent = ''; hooks.go(s ? 'who' : 'sign');
+  }
+  async function makeForm() {
+    let s = null; try { s = await session() } catch {}
     ready = null; $('mf').reset(); $('m-pre').hidden = true; $('m-err').textContent = $('m-dmsg').textContent = '';
-    $('mf').hidden = false; $('m-done').hidden = true; mine(); open('make');
+    $('mf').hidden = !s; $('m-sign').hidden = !!s; $('ms-err').textContent = ''; $('m-done').hidden = true; mine(); open('make');
   }
   const copy = async (b, text, src) => {
     try { await navigator.clipboard.writeText(text) }
@@ -146,6 +165,10 @@ const Community = (() => {
       d.addEventListener('click', e => { if (e.target === d) d.close() });
     });
 
+    $('s-go').onclick = e => toGoogle(e.target, $('s-err'), { do: 'start' });
+    $('s-skip').onclick = () => hooks.go('who');
+    $('ms-go').onclick = e => toGoogle(e.target, $('ms-err'), { do: 'make' });
+    $('n-out').onclick = async () => { try { await signOut() } catch {} await account(); refresh().catch(() => {}) };
     $('b-make').onclick = $('g-make').onclick = makeForm;
     $('m-file').onchange = async e => {
       const f = e.target.files[0]; ready = null; $('m-pre').hidden = true; $('m-err').textContent = '';
@@ -166,7 +189,7 @@ const Community = (() => {
           $('m-url').textContent = location.host + location.pathname.replace(/\/$/, ''); $('m-name').textContent = l.title; $('m-code').textContent = l.code; $('m-del').textContent = l.delete_code;
           $('m-exp').textContent = new Date(l.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
           $('mf').hidden = true; $('m-done').hidden = false; mine(); $('make').scrollTop = 0; $('m-play').focus();
-        } catch (x) { err(message(x)) }
+        } catch (x) { if (x.message === 'SIGN_IN') { $('mf').hidden = true; $('m-sign').hidden = false; $('ms-err').textContent = message(x) } else err(message(x)) }
       });
     };
     $('m-copy').onclick = e => copy(e.target, $('m-code').textContent, $('m-code'));
@@ -185,15 +208,12 @@ const Community = (() => {
       e.preventDefault(); const pub = $('l-pub').checked, name = pub ? $('l-name').value.trim() : null;
       if (pub && !name) return void ($('l-err').textContent = 'Please type a name, or stay anonymous.');
       $('l-err').textContent = '';
-      await busy($('l-go'), 'One moment…', async () => {
-        try {
-          if (await session()) return await like(name);
-          sessionStorage.setItem(PENDING, JSON.stringify({ name })); await signIn();
-        } catch (x) { $('l-err').textContent = message(x) }
-      });
+      let s = null; try { s = await session() } catch {}
+      if (!s) return toGoogle($('l-go'), $('l-err'), { do: 'like', name });
+      await busy($('l-go'), 'One moment…', async () => { try { await like(name) } catch (x) { $('l-err').textContent = message(x) } });
     };
     $('l-un').onclick = e => busy(e.target, 'One moment…', async () => { try { likes = await rpc('unlike_site'); showLikes() } catch (x) { $('l-err').textContent = message(x) } });
-    $('l-out').onclick = async () => { try { await signOut(); await refresh(); $('l-err').textContent = 'You are signed out.' } catch (x) { $('l-err').textContent = message(x) } };
+    $('l-out').onclick = async () => { try { await signOut(); await account(); await refresh(); $('l-err').textContent = 'You are signed out.' } catch (x) { $('l-err').textContent = message(x) } };
 
     $('rf').onsubmit = async e => {
       e.preventDefault(); const why = new FormData(e.target).get('why');
@@ -204,15 +224,19 @@ const Community = (() => {
       });
     };
 
-    (async () => {                            // 從 Google 回來後，接著完成剛才的按讚
-      const came = back(); let pend = null;
-      try { pend = JSON.parse(sessionStorage.getItem(PENDING)); sessionStorage.removeItem(PENDING) } catch {}
-      try {
-        if (came) { const s = await session(); history.replaceState(null, '', location.pathname + location.hash); if (pend) { open('likes'); if (!s) { await refresh(); $('l-err').textContent = 'Google sign-in did not finish. Please try again.'; return } await like(pend.name); return } }
-        await refresh();
-      } catch (x) { if (came && pend) $('l-err').textContent = message(x) }
-    })();
+    (async () => {                            // 從 Google 回來後，接著完成剛才的事
+      const came = back(); let todo = null;
+      try { todo = JSON.parse(sessionStorage.getItem(PENDING)); sessionStorage.removeItem(PENDING) } catch {}
+      if (!came) return refresh();
+      const s = await account(); history.replaceState(null, '', location.pathname + location.hash);
+      if (todo?.do === 'start') { hooks.go(s ? 'who' : 'sign'); if (!s) $('s-err').textContent = NOT_DONE }
+      if (todo?.do === 'make') { await hooks.back(todo); await makeForm(); if (!s) $('ms-err').textContent = NOT_DONE }
+      if (todo?.do === 'like') {
+        await hooks.back(todo); open('likes');
+        try { s ? await like(todo.name) : await refresh(); if (!s) $('l-err').textContent = NOT_DONE } catch (x) { $('l-err').textContent = message(x) }
+      } else await refresh();
+    })().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { on, init, rpc, session, signIn, signOut, getLevel, thumb, report, message, twice, el, live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { on, init, begin, rpc, session, signIn, signOut, getLevel, thumb, report, message, twice, el, live: codes => rpc('live_levels', { p_codes: codes }) };
 })();

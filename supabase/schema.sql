@@ -95,10 +95,13 @@ $$;
 create or replace function public.create_level(p_title text, p_image text, p_device text) returns json
 language plpgsql security definer set search_path = '' as $$
 declare
-  d bytea := private.device_hash(p_device);
+  d bytea;                                                             -- 每日上限依 Google 帳號計算
   t text := private.clean_text(p_title, 40);
   img bytea; c text; del text; r private.levels;
 begin
+  if auth.uid() is null or coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') <> 'google'
+    then raise exception 'SIGN_IN'; end if;
+  d := sha256(convert_to(auth.uid()::text, 'UTF8'));
   if t = '' then raise exception 'NO_TITLE'; end if;
   if p_image is null or length(p_image) > 560000 then raise exception 'BAD_IMAGE'; end if;
   begin img := decode(p_image, 'base64'); exception when others then raise exception 'BAD_IMAGE'; end;
