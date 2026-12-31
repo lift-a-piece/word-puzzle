@@ -116,7 +116,11 @@ const Community = (() => {
       return 'These codes do not match. Please check both of them.';
     } catch (e) { return message(e) }
   }
-  const NOT_DONE = 'Google sign-in did not finish. Please try again.';
+  // 登入失敗時說明原因，方便找出是哪個設定有問題
+  let why = '';
+  const notDone = () => /exchange external code/i.test(why) ? 'Google sign-in is not set up correctly yet. Please tell the site owner: the Google client secret needs checking.'
+    : /access_denied/i.test(why) ? 'Google sign-in was cancelled. Please try again.'
+    : 'Google sign-in did not finish. Please try again.' + (why ? ` (Reason: ${why.slice(0, 160)})` : '');
   // 跳到 Google 登入；todo 記下回來後要接著做的事
   async function toGoogle(b, err, todo) {
     err.textContent = '';
@@ -131,8 +135,8 @@ const Community = (() => {
   }
   // 按 Start：沒登入先問要不要登入
   async function begin() {
-    if (!on) return hooks.go('who');
-    const s = await account(); $('s-err').textContent = ''; hooks.go(s ? 'who' : 'sign');
+    if (!on) return hooks.start();
+    const s = await account(); $('s-err').textContent = ''; s ? hooks.start() : hooks.go('sign');
   }
   async function makeForm() {
     let s = null; try { s = await session() } catch {}
@@ -178,7 +182,7 @@ const Community = (() => {
       };
     });
     $('s-go').onclick = e => toGoogle(e.target, $('s-err'), { do: 'start' });
-    $('s-skip').onclick = () => hooks.go('who');
+    $('s-skip').onclick = () => hooks.start();
     $('ms-go').onclick = e => toGoogle(e.target, $('ms-err'), { do: 'make' });
     $('n-out').onclick = async () => { try { await signOut() } catch {} await account(); refresh().catch(() => {}) };
     $('b-make').onclick = $('g-make').onclick = makeForm;
@@ -243,12 +247,15 @@ const Community = (() => {
       const came = back(); let todo = null;
       try { todo = JSON.parse(sessionStorage.getItem(PENDING)); sessionStorage.removeItem(PENDING) } catch {}
       if (!came) return refresh();
-      const s = await account(); history.replaceState(null, '', location.pathname + location.hash);
-      if (todo?.do === 'start') { hooks.go(s ? 'who' : 'sign'); if (!s) $('s-err').textContent = NOT_DONE }
-      if (todo?.do === 'make') { await hooks.back(todo); await makeForm(); if (!s) $('ms-err').textContent = NOT_DONE }
+      const q = new URLSearchParams(location.search); why = [q.get('error'), q.get('error_description')].filter(Boolean).join(': ');
+      const s = await account();
+      if (!s && !why) try { why = (await (await auth()).auth.initialize()).error?.message || 'no session' } catch (x) { why = x.message || 'the sign-in program did not load' }
+      history.replaceState(null, '', location.pathname + location.hash);
+      if (todo?.do === 'start') { s ? hooks.start() : hooks.go('sign'); if (!s) $('s-err').textContent = notDone() }
+      if (todo?.do === 'make') { await hooks.back(todo); await makeForm(); if (!s) $('ms-err').textContent = notDone() }
       if (todo?.do === 'like') {
         await hooks.back(todo); open('likes');
-        try { s ? await like(todo.name) : await refresh(); if (!s) $('l-err').textContent = NOT_DONE } catch (x) { $('l-err').textContent = message(x) }
+        try { s ? await like(todo.name) : await refresh(); if (!s) $('l-err').textContent = notDone() } catch (x) { $('l-err').textContent = message(x) }
       } else await refresh();
     })().catch(() => {});
   }
