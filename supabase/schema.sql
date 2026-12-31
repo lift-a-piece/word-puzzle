@@ -114,9 +114,9 @@ begin
   d := sha256(convert_to(auth.uid()::text, 'UTF8'));
   if t = '' then raise exception 'NO_TITLE'; end if;
   if who <> '' or coalesce(p_public, false) or coalesce(p_by_name, false) then
-    select left(split_part(email, '@', 1), 20) into acc from auth.users where id = auth.uid();
+    acc := private.account();
     if coalesce(acc, '') = '' then raise exception 'NO_AUTHOR'; end if;
-    if lower(who) <> acc then who := acc; end if;                      -- 製作者一定是自己的帳號名稱，只能差在大小寫
+    who := private.shown_name(who);                  -- 名字一定是自己的帳號
   end if;
   if p_image is null or length(p_image) > 560000 then raise exception 'BAD_IMAGE'; end if;
   begin img := decode(p_image, 'base64'); exception when others then raise exception 'BAD_IMAGE'; end;
@@ -166,11 +166,16 @@ $$;
 
 -- p_public：從名單點選時只給公開的照片；自己輸入名字才包含「輸入名字才能玩」的
 drop function if exists public.maker_levels(text);
+create or replace function private.tidy_name(t text) returns text       -- 全形英數轉半形、去掉看不見的字元
+language sql immutable set search_path = '' as $$
+  select private.clean_text(normalize(coalesce(t, ''), NFKC), 20)
+$$;
+
 create or replace function public.maker_levels(p_name text, p_public boolean default false) returns text[]
 language sql stable security definer set search_path = '' as $$
   select coalesce(array_agg(code order by created_at desc), '{}')
   from (select code, created_at from private.levels
-        where private.clean_text(p_name, 20) <> '' and lower(author) = lower(private.clean_text(p_name, 20))
+        where private.tidy_name(p_name) <> '' and lower(author) = lower(private.tidy_name(p_name))
           and (public or by_name and not coalesce(p_public, false)) and not hidden and expires_at > now()
         order by created_at desc limit 30) x
 $$;
@@ -255,12 +260,83 @@ alter table private.level_likes enable row level security;
 alter table private.like_seen   enable row level security;
 revoke all on private.level_likes, private.like_seen from public, anon, authenticated;
 
-create or replace function private.account() returns text   -- 目前登入的帳號名稱（小寫）
+-- ---------- 玩家名字：登入、排行榜、照片、讚和留言都用同一個名字，可以用中文 ----------
+create table if not exists private.names (
+  user_id uuid primary key references auth.users on delete cascade,
+  key     text not null unique,                    -- 小寫，用來比對，不能重複
+  name    text not null,                           -- 顯示用
+  changed date                                     -- 上次改名的日期（台灣時間），一天只能改一次
+);
+alter table private.names enable row level security;
+revoke all on private.names from public, anon, authenticated;
+
+-- 新帳號的信箱是隨機的（p- 開頭），名字存在 private.names；以前的帳號沒改過名時，名字就是信箱前半
+create or replace function private.account() returns text   -- 目前登入的名字（小寫）
 language sql stable security definer set search_path = '' as $$
-  select lower(left(split_part(email, '@', 1), 20)) from auth.users
-  where id = auth.uid() and email like '%@lift-a-piece.github.io'
+  select coalesce(n.key, case when u.email not like 'p-%' then lower(left(split_part(u.email, '@', 1), 20)) end)
+  from auth.users u left join private.names n on n.user_id = u.id
+  where u.id = auth.uid() and u.email like '%@lift-a-piece.github.io'
 $$;
-revoke execute on function private.account() from public, anon, authenticated;
+
+create or replace function private.shown_name(p text) returns text      -- 顯示的名字；以前的帳號只能差在大小寫
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select n.name from private.names n where n.user_id = auth.uid()),
+    case when lower(private.clean_text(p, 20)) = private.account() then private.clean_text(p, 20) else private.account() end)
+$$;
+
+create or replace function private.name_owner(p_key text) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select n.user_id from private.names n where n.key = p_key),
+    (select u.id from auth.users u where u.email = p_key || '@lift-a-piece.github.io' and p_key not like 'p-%'
+       and not exists (select 1 from private.names n where n.user_id = u.id)))
+$$;
+
+create or replace function public.find_account(p_name text) returns text   -- 用名字登入：找出登入程式要的內部信箱；沒有這個名字就是 null
+language sql stable security definer set search_path = '' as $$
+  select u.email::text from auth.users u
+  where u.id = private.name_owner(lower(private.tidy_name(p_name))) and u.email like '%@lift-a-piece.github.io'
+$$;
+
+create or replace function public.my_name() returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object('name', coalesce(n.name, private.account()), 'set', n.name is not null)
+  from (select 1) one left join private.names n on n.user_id = auth.uid()
+$$;
+
+create or replace function public.take_name(p_name text) returns json      -- 新帳號取名，或改名
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); t text := private.tidy_name(p_name); k text := lower(t); old text := private.account(); own uuid;
+  day date := (now() at time zone 'Asia/Taipei')::date; r private.names;
+begin
+  if not exists (select 1 from auth.users where id = me and email like '%@lift-a-piece.github.io') then raise exception 'SIGN_IN'; end if;
+  if char_length(t) < 2 or t !~ '[^[:punct:][:space:]]' or k ~ '(https?:|www\.)' or k in ('anonymous', 'admin', 'word puzzle')
+    then raise exception 'BAD_NAME'; end if;
+  perform pg_advisory_xact_lock(4203);
+  own := private.name_owner(k);
+  if own is not null and own <> me then raise exception 'TAKEN'; end if;
+  select * into r from private.names where user_id = me;
+  if r.name = t then return json_build_object('name', t); end if;
+  if r.changed = day then raise exception 'WAIT'; end if;
+  insert into private.names (user_id, key, name, changed) values (me, k, t, case when old is not null then day end)
+    on conflict (user_id) do update set key = excluded.key, name = excluded.name, changed = excluded.changed;
+  if old is not null then                          -- 以前的照片、讚、留言和排名都換成新名字
+    update private.levels set author = t where lower(author) = old;
+    update private.level_likes set name = t where user_id = me;
+    update private.comments set name = t where user_id = me;
+    update private.scores set name = t where user_id = me;
+    update private.week_scores set name = t where user_id = me;
+    update private.likes set name = t where user_id = me and lower(name) = old;
+    if k <> old then                               -- 管理員標註的實際名字跟著走
+      delete from private.real_names where key = 'a:' || k and exists (select 1 from private.real_names where key = 'a:' || old);
+      update private.real_names set key = 'a:' || k where key = 'a:' || old;
+    end if;
+  end if;
+  return json_build_object('name', t);
+end $$;
+revoke execute on function private.tidy_name(text), private.account(), private.shown_name(text), private.name_owner(text),
+  public.find_account(text), public.my_name(), public.take_name(text) from public, anon, authenticated;
+grant execute on function public.find_account(text) to anon, authenticated;
+grant execute on function public.my_name(), public.take_name(text) to authenticated;
 
 -- ---------- 上傳者的實際名字：管理員自己標註，只有管理員讀得到 ----------
 create table if not exists private.real_names (
@@ -418,7 +494,7 @@ begin
   if exists (select 1 from private.score_blocks where user_id = auth.uid()) then raise exception 'BLOCKED'; end if;
   if p_level is null or p_level not in (4, 5, 6) or coalesce(cardinality(p_words), 0) > 1000 or coalesce(cardinality(p_week_words), 0) > 1000
     then raise exception 'BAD_SCORE'; end if;
-  if lower(who) <> acc then who := acc; end if;    -- 名字一定是自己的帳號，只能差在大小寫
+  who := private.shown_name(who);                  -- 名字一定是自己的帳號
   w := private.clean_words(p_words);
   if cardinality(w) > 0 then                       -- 和其他裝置學過的字合併
     insert into private.scores as s (user_id, level, name, words) values (auth.uid(), p_level, who, w)
@@ -552,7 +628,7 @@ begin
     delete from private.level_likes where level_id = l.id and user_id = auth.uid();
   else
     if lower(l.author) = acc then raise exception 'OWN'; end if;
-    if lower(who) <> acc then who := acc; end if;            -- 名字一定是自己的帳號，只能差在大小寫
+    who := private.shown_name(who);                  -- 名字一定是自己的帳號
     insert into private.level_likes (level_id, user_id, name, shown) values (l.id, auth.uid(), who, coalesce(p_public, false)) on conflict do nothing;
   end if;
   return public.picture_likes(p_code);
@@ -574,7 +650,7 @@ begin
   if l.id is null then raise exception 'GONE'; end if;
   if t = '' then raise exception 'NO_COMMENT'; end if;
   if t ~* '(https?:|www\.)' then raise exception 'NO_LINKS'; end if;
-  if lower(who) <> acc then who := acc; end if;
+  who := private.shown_name(who);                  -- 名字一定是自己的帳號
   perform pg_advisory_xact_lock(4202, hashtext(auth.uid()::text));
   if (select count(*) from private.comments where user_id = auth.uid() and at > now() - interval '10 minutes') >= 10 then raise exception 'SLOW'; end if;
   if (select count(*) from private.comments where level_id = l.id) >= 300 then raise exception 'FULL'; end if;
