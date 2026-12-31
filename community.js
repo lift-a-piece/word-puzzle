@@ -6,14 +6,14 @@ const Community = (() => {
     get(k) { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } },
     set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} },
   };
-  const AUTH = 'word-puzzle-auth', MINE = 'vocab-puzzle-1-mine', PENDING = 'word-puzzle-like';
+  const AUTH = 'word-puzzle-auth', MINE = 'vocab-puzzle-1-mine';
   const TEXT = {
     NO_AUTHOR: 'Please type a name in “Made by”.',
     NO_TITLE: 'Please give your picture a name.',
     BAD_IMAGE: 'This picture cannot be used. Please try another one.',
     DAILY_LIMIT: 'You have made 5 puzzles today. Please try again tomorrow.',
     SITE_LIMIT: 'Too many puzzles were made today. Please try again tomorrow.',
-    SIGN_IN: 'Please sign in with Google first.',
+    SIGN_IN: 'Please sign in first.',
     NOT_ADMIN: 'This account cannot manage Word Puzzle.',
   };
   const OFFLINE = 'Shared puzzles and likes are not available right now. You can still play the six maps.';
@@ -27,11 +27,10 @@ const Community = (() => {
       const s = document.createElement('script');
       s.src = 'vendor/supabase-2.120.1.js'; s.onload = ok; s.onerror = no; document.head.append(s);
     });
-    return client ??= supabase.createClient(COMMUNITY.url, COMMUNITY.key, { auth: { flowType: 'pkce', storageKey: AUTH } });
+    return client ??= supabase.createClient(COMMUNITY.url, COMMUNITY.key, { auth: { storageKey: AUTH, detectSessionInUrl: false } });
   }
-  const back = () => /[?&](code|error)=/.test(location.search);
   async function session() {
-    if (!client && !store.get(AUTH) && !back()) return null;
+    if (!client && !store.get(AUTH)) return null;
     return (await (await auth()).auth.getSession()).data.session;
   }
   async function rpc(name, args = {}) {
@@ -48,10 +47,55 @@ const Community = (() => {
       return body;
     } finally { clearTimeout(t) }
   }
-  const signIn = async () => {
-    const { error } = await (await auth()).auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } });
-    if (error) throw error;
+  /* 帳號只有名稱和密碼。Supabase 需要信箱格式，所以用網站自己的網域補成信箱，不會寄信。密碼由 Supabase 加密保存。 */
+  const DOMAIN = '@lift-a-piece.github.io', userOf = s => s?.user?.email?.split('@')[0] || '';
+  const WHY = {
+    user_already_exists: 'This username is taken. Please choose another one, or sign in.',
+    email_exists: 'This username is taken. Please choose another one, or sign in.',
+    invalid_credentials: 'The username or password is not right.',
+    weak_password: 'This password is too easy to guess. Please choose a stronger one.',
+    over_request_rate_limit: 'Too many tries. Please wait a few minutes and try again.',
+    CLOSED: 'New accounts are not open yet. Please come back later. You can still play without signing in.',
   };
+  async function enterAccount(create, name, password) {
+    const a = (await auth()).auth, email = name.toLowerCase() + DOMAIN;
+    if (create) {                            // 後台若還要求信箱驗證，就先不要建立，免得帳號卡住
+      const set = await (await fetch(`${COMMUNITY.url}/auth/v1/settings`, { headers: { apikey: COMMUNITY.key } })).json();
+      if (!set.mailer_autoconfirm || set.disable_signup) throw { code: 'CLOSED' };
+    }
+    const { data, error } = await (create ? a.signUp({ email, password }) : a.signInWithPassword({ email, password }));
+    if (error) throw error;
+    if (!data.session) throw { code: 'CLOSED' };
+    store.set('word-puzzle-user', name);
+  }
+  // 登入／建立帳號的表單，放在三個地方共用
+  function authBox(box, done) {
+    let create = !store.get('word-puzzle-user');
+    const user = el('input', { maxLength: 20, autocomplete: 'username', spellcheck: false, autocapitalize: 'none' }), pass = el('input', { type: 'password', maxLength: 72 });
+    const see = el('input', { type: 'checkbox' }), err = el('p', { className: 'err' }), hint = el('p', { className: 'hint' }), go = el('button', { className: 'main', type: 'submit' }), swap = el('button', { type: 'button', className: 'swap' });
+    err.setAttribute('role', 'alert'); user.value = store.get('word-puzzle-user') || '';
+    const paint = () => {
+      go.textContent = create ? 'Create account' : 'Sign in'; swap.textContent = create ? 'I already have an account' : 'Create a new account';
+      hint.textContent = create ? 'Username: 3 to 20 letters or numbers. Password: at least 8 characters. Do not use your email password. We cannot send you a forgotten password, so write it down.' : '';
+      pass.autocomplete = create ? 'new-password' : 'current-password';
+    };
+    see.onchange = () => { pass.type = see.checked ? 'text' : 'password' };
+    swap.onclick = () => { create = !create; err.textContent = ''; paint() };
+    const form = el('form', { noValidate: true, className: 'auth' }, el('label', {}, el('span', { textContent: 'Username' }), user), el('label', {}, el('span', { textContent: 'Password' }), pass),
+      el('label', { className: 'check' }, see, el('span', { textContent: 'Show password' })), hint, err, go, swap);
+    form.onsubmit = async e => {
+      e.preventDefault(); if (go.disabled) return; const n = user.value.trim(), say = t => { err.textContent = t };
+      if (!/^[a-z0-9_]{3,20}$/i.test(n)) { say('Please type a username with 3 to 20 letters, numbers or _.'); return user.focus() }
+      if (pass.value.length < (create ? 8 : 1)) { say(create ? 'Please type a password with at least 8 characters.' : 'Please type your password.'); return pass.focus() }
+      say(''); let ok = false;
+      await busy(go, 'One moment…', async () => {
+        try { await enterAccount(create, n, pass.value); ok = true }
+        catch (x) { say(WHY[x.code] || (x.status === 429 ? WHY.over_request_rate_limit : x.status === 422 && x.message ? x.message : 'We cannot reach the account service right now. Please try again later.')) }
+      });
+      if (ok) { pass.value = ''; see.checked = false; pass.type = 'password'; create = false; paint(); done() }
+    };
+    paint(); box.replaceChildren(form);
+  }
   const signOut = async () => { await (await auth()).auth.signOut({ scope: 'local' }) };
   const device = () => {
     let d = store.get('word-puzzle-device');
@@ -97,7 +141,7 @@ const Community = (() => {
   const twice = (b, ask, f) => { const t = b.textContent; let armed = false; b.onclick = () => { if (armed) return f(); armed = true; b.textContent = ask; setTimeout(() => { armed = false; b.textContent = t }, 4000) } };
   const busy = async (b, text, f) => { const t = b.textContent; b.disabled = true; b.textContent = text; try { return await f() } finally { b.disabled = false; b.textContent = t } };
   const open = id => { const d = $(id); if (!d.open) d.showModal() };
-  let hooks = {}, ready = null, likes = null;
+  let hooks = {}, ready = null, likes = null, signed = false;
 
   function mine() {
     const list = (store.get(MINE) || []).filter(m => new Date(m.exp) > new Date()); store.set(MINE, list);
@@ -116,32 +160,19 @@ const Community = (() => {
       return 'These codes do not match. Please check both of them.';
     } catch (e) { return message(e) }
   }
-  // 登入失敗時說明原因，方便找出是哪個設定有問題
-  let why = '';
-  const notDone = () => /exchange external code/i.test(why) ? 'Google sign-in is not set up correctly yet. Please tell the site owner: the Google client secret needs checking.'
-    : /access_denied/i.test(why) ? 'Google sign-in was cancelled. Please try again.'
-    : 'Google sign-in did not finish. Please try again.' + (why ? ` (Reason: ${why.slice(0, 160)})` : '');
-  // 跳到 Google 登入；todo 記下回來後要接著做的事
-  async function toGoogle(b, err, todo) {
-    err.textContent = '';
-    await busy(b, 'One moment…', async () => {
-      try { sessionStorage.setItem(PENDING, JSON.stringify({ ...todo, ...hooks.where() })); await signIn() }
-      catch (x) { err.textContent = message(x) }
-    });
-  }
   async function account() {                  // 名字畫面下方顯示目前登入的帳號
     let s = null; try { s = await session() } catch {}
-    $('n-acc').hidden = !s; $('n-mail').textContent = s?.user?.email || 'your Google account'; return s;
+    $('n-acc').hidden = !s; $('n-mail').textContent = userOf(s); if (s && !$('name').value) $('name').value = userOf(s); return s;
   }
   // 按 Start：沒登入先問要不要登入
   async function begin() {
     if (!on) return hooks.start();
-    const s = await account(); $('s-err').textContent = ''; s ? hooks.start() : hooks.go('sign');
+    const s = await account(); s ? hooks.start() : hooks.go('sign');
   }
   async function makeForm() {
     let s = null; try { s = await session() } catch {}
     ready = null; $('mf').reset(); $('m-pre').hidden = true; $('m-err').textContent = $('m-dmsg').textContent = '';
-    $('mf').hidden = !s; $('m-sign').hidden = !!s; $('ms-err').textContent = ''; $('m-done').hidden = true; $('m-by').value = hooks.name(); mine(); open('make');
+    $('mf').hidden = !s; $('m-sign').hidden = !!s; $('m-done').hidden = true; $('m-by').value = hooks.name(); mine(); open('make');
   }
   const copy = async (b, text, src) => {
     try { await navigator.clipboard.writeText(text) }
@@ -156,9 +187,9 @@ const Community = (() => {
     $('l-h').textContent = n === 0 ? 'Be the first to like Word Puzzle' : n === 1 ? '1 person likes Word Puzzle' : `${n} people like Word Puzzle`;
     $('l-names').replaceChildren(...likes.names.map(x => el('li', { textContent: x })));
     const more = n - likes.names.length; $('l-anon').textContent = more ? `${likes.names.length ? 'and ' : ''}${more} anonymous` : '';
-    $('lf').hidden = likes.mine; $('l-mine').hidden = !likes.mine;
+    $('lf').hidden = likes.mine || !signed; $('l-sign').hidden = signed; $('l-mine').hidden = !likes.mine;
   }
-  const refresh = async () => { likes = await rpc('likes_summary'); showLikes() };
+  const refresh = async () => { try { signed = !!await session() } catch { signed = false } likes = await rpc('likes_summary'); showLikes() };
   async function like(name) { likes = await rpc('like_site', { p_name: name }); showLikes() }
 
   function init(h) {
@@ -170,20 +201,10 @@ const Community = (() => {
       d.addEventListener('click', e => { if (e.target === d) d.close() });
     });
 
-    // LINE、IG、Facebook 等 App 內建的瀏覽器，Google 會擋登入
-    const inApp = /\bLine\/|Instagram|FBAN|FBAV|FB_IAB|Threads|MicroMessenger|; wv\)/i.test(navigator.userAgent);
-    if (inApp) document.querySelectorAll('.tip').forEach(t => {
-      const b = t.querySelector('button'), p = t.querySelector('p'); t.classList.add('app'); b.hidden = false;
-      p.textContent = 'You opened this page inside another app, so Google sign-in may be blocked. Copy the link and open it in Chrome or Safari.';
-      b.onclick = async () => {
-        const url = location.origin + location.pathname;
-        try { await navigator.clipboard.writeText(url); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy the link', 1800) }
-        catch { p.textContent = `Copy this link and open it in Chrome or Safari: ${url}` }
-      };
-    });
-    $('s-go').onclick = e => toGoogle(e.target, $('s-err'), { do: 'start' });
+    authBox($('s-auth'), async () => { await account(); hooks.start(); refresh().catch(() => {}) });
+    authBox($('m-auth'), async () => { await account(); $('m-sign').hidden = true; $('mf').hidden = false; $('m-by').value ||= hooks.name(); refresh().catch(() => {}) });
+    authBox($('l-auth'), async () => { await account(); $('l-name').value ||= hooks.name(); await refresh().catch(() => {}); showLikes() });
     $('s-skip').onclick = () => hooks.start();
-    $('ms-go').onclick = e => toGoogle(e.target, $('ms-err'), { do: 'make' });
     $('n-out').onclick = async () => { try { await signOut() } catch {} await account(); refresh().catch(() => {}) };
     $('b-make').onclick = $('g-make').onclick = makeForm;
     $('m-file').onchange = async e => {
@@ -207,7 +228,7 @@ const Community = (() => {
           $('m-url').textContent = location.host + location.pathname.replace(/\/$/, ''); $('m-name').textContent = l.title; $('m-code').textContent = l.code; $('m-del').textContent = l.delete_code;
           $('m-exp').textContent = new Date(l.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
           $('m-all').hidden = !pub; $('mf').hidden = true; $('m-done').hidden = false; mine(); $('make').scrollTop = 0; $('m-play').focus();
-        } catch (x) { if (x.message === 'SIGN_IN') { $('mf').hidden = true; $('m-sign').hidden = false; $('ms-err').textContent = message(x) } else err(message(x)) }
+        } catch (x) { if (x.message === 'SIGN_IN') { $('mf').hidden = true; $('m-sign').hidden = false; $('m-sign').querySelector('.err').textContent = message(x) } else err(message(x)) }
       });
     };
     $('m-pcopy').onclick = e => copy(e.target, $('m-prompt').textContent, $('m-prompt'));
@@ -220,7 +241,7 @@ const Community = (() => {
     };
 
     document.querySelectorAll('.like').forEach(b => b.onclick = async () => {
-      $('l-name').value ||= hooks.name(); $('l-err').textContent = ''; showLikes(); open('likes');
+      $('l-name').value ||= hooks.name(); $('l-err').textContent = ''; try { signed = !!await session() } catch { signed = false } showLikes(); open('likes');
       try { await refresh() } catch (x) { $('l-err').textContent = message(x) }
     });
     $('lf').onsubmit = async e => {
@@ -228,7 +249,7 @@ const Community = (() => {
       if (pub && !name) return void ($('l-err').textContent = 'Please type a name, or stay anonymous.');
       $('l-err').textContent = '';
       let s = null; try { s = await session() } catch {}
-      if (!s) return toGoogle($('l-go'), $('l-err'), { do: 'like', name });
+      if (!s) { signed = false; return showLikes() }
       await busy($('l-go'), 'One moment…', async () => { try { await like(name) } catch (x) { $('l-err').textContent = message(x) } });
     };
     $('l-un').onclick = e => busy(e.target, 'One moment…', async () => { try { likes = await rpc('unlike_site'); showLikes() } catch (x) { $('l-err').textContent = message(x) } });
@@ -243,22 +264,8 @@ const Community = (() => {
       });
     };
 
-    (async () => {                            // 從 Google 回來後，接著完成剛才的事
-      const came = back(); let todo = null;
-      try { todo = JSON.parse(sessionStorage.getItem(PENDING)); sessionStorage.removeItem(PENDING) } catch {}
-      if (!came) return refresh();
-      const q = new URLSearchParams(location.search); why = [q.get('error'), q.get('error_description')].filter(Boolean).join(': ');
-      const s = await account();
-      if (!s && !why) try { why = (await (await auth()).auth.initialize()).error?.message || 'no session' } catch (x) { why = x.message || 'the sign-in program did not load' }
-      history.replaceState(null, '', location.pathname + location.hash);
-      if (todo?.do === 'start') { s ? hooks.start() : hooks.go('sign'); if (!s) $('s-err').textContent = notDone() }
-      if (todo?.do === 'make') { await hooks.back(todo); await makeForm(); if (!s) $('ms-err').textContent = notDone() }
-      if (todo?.do === 'like') {
-        await hooks.back(todo); open('likes');
-        try { s ? await like(todo.name) : await refresh(); if (!s) $('l-err').textContent = notDone() } catch (x) { $('l-err').textContent = message(x) }
-      } else await refresh();
-    })().catch(() => {});
+    refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { on, init, begin, rpc, session, signIn, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { on, init, begin, rpc, session, authBox, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();

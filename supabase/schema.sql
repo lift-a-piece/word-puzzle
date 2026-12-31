@@ -98,12 +98,12 @@ $$;
 create or replace function public.create_level(p_title text, p_image text, p_author text, p_public boolean) returns json
 language plpgsql security definer set search_path = '' as $$
 declare
-  d bytea;                                                             -- 每日上限依 Google 帳號計算
+  d bytea;                                                             -- 每日上限依帳號計算
   t text := private.clean_text(p_title, 40);
   who text := private.clean_text(p_author, 20);
   img bytea; c text; del text; r private.levels;
 begin
-  if auth.uid() is null or coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') <> 'google'
+  if auth.uid() is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false)
     then raise exception 'SIGN_IN'; end if;
   d := sha256(convert_to(auth.uid()::text, 'UTF8'));
   if t = '' then raise exception 'NO_TITLE'; end if;
@@ -194,7 +194,7 @@ $$;
 create or replace function public.like_site(p_name text) returns json
 language plpgsql security definer set search_path = '' as $$
 begin
-  if auth.uid() is null or coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') <> 'google'
+  if auth.uid() is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false)
     then raise exception 'SIGN_IN'; end if;
   insert into private.likes (user_id, name) values (auth.uid(), nullif(private.clean_text(p_name, 20), ''))
     on conflict (user_id) do update set name = excluded.name;

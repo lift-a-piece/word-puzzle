@@ -50,8 +50,6 @@ option{background:var(--ivory);color:var(--text)}option:disabled{color:#8b7a7c}
 #fl .met i{border-color:var(--champ)}#fl .now i{box-shadow:0 0 0 4px var(--bg),0 0 0 5px var(--champ)}#fl button:hover:enabled i{box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--champ)}
 #fl .new i{animation:new 1s ease-out}@keyframes new{from{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}}
 #wrong{margin-top:44px}#wrong h2{margin:0 0 6px;font-size:32px}
-#wl{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));column-gap:36px}
-#wl li{padding:16px 0;border-top:1px solid #ead9c066}#wl b{font:600 25px var(--d);color:var(--champ)}#wl p{margin:2px 0 0}
 footer{margin-top:40px;font-size:15px;color:var(--rose)}
 .in{max-width:1240px;margin:auto;padding:36px max(16px,3vw)}
 .top .in{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:center;justify-content:space-between}
@@ -77,7 +75,7 @@ aside.open{position:fixed;inset:auto 0 0;z-index:5;max-height:76%;overflow:auto;
 @media(prefers-reduced-motion:reduce){.p.off,.p.no,#fl .new i{animation-duration:.01s}button{transition:none}}
 /* 自訂關卡與按讚 */
 #lv{display:grid;gap:12px}#lv button{display:grid;gap:2px;justify-items:start;text-align:left;padding:14px 18px;line-height:1.3}#lv b{font:600 26px/1.2 var(--d);font-variant-numeric:lining-nums}#lv span{font-size:16px;color:#6d5a5d}#lv button:hover,#lv [aria-current]{border-color:var(--wine);box-shadow:inset 0 0 0 1px var(--wine)}#lv [aria-current] b{color:var(--wine)}#bank.first #b-lv{display:none}
-.tip p{margin:0;font-size:16px;line-height:1.5;color:#6d5a5d}.tip.app{display:grid;gap:10px;justify-items:start;padding:12px 16px;border:1px solid var(--wine);background:#fff}.tip.app p{color:var(--text);font-size:17px}
+.rv{width:100%;border-collapse:collapse;table-layout:fixed;background:#fcf9f5;color:var(--text);font-size:17px;line-height:1.4}.rv th,.rv td{border:1px solid #d3bfbb;padding:10px 14px;text-align:left;vertical-align:top;overflow-wrap:break-word}.rv thead th{background:var(--wine);color:#fcf9f5;font-weight:500;border-color:var(--wine)}.rv th:first-child{width:22%}.rv th:nth-child(2){width:33%}.rv tbody th{font-weight:600;color:var(--wine)}@media(max-width:640px){.rv{font-size:15px}.rv th,.rv td{padding:8px}.rv th:first-child{width:35%}.rv th:nth-child(2){width:30%}}.auth{display:grid;gap:14px}.auth label:not(.check){display:grid;gap:4px}.auth input:not([type=checkbox]){font:400 19px var(--b);min-height:48px;width:100%;padding:8px 10px;border:1px solid #b79f9b;border-radius:2px;background:#fff;color:var(--text)}.auth .hint:empty{display:none}.auth .check{padding:0}.auth .swap{border:0;padding:4px;text-decoration:underline;text-underline-offset:4px}#sign .auth p{margin:0}#sentence{margin:0 0 4px}#sent{display:inline}#say{display:inline-block;vertical-align:.12em;margin-left:10px;min-height:32px;padding:1px 10px;font-size:14px;line-height:1.4}#say[hidden]{display:none}#l-sign{margin-top:16px}
 #pic text{font:italic 500 34px var(--d);text-anchor:end;fill:#fbf7f3;stroke:#280a13;stroke-width:6px;stroke-linejoin:round;paint-order:stroke;pointer-events:none}
 #g-make{display:block;margin:-14px 0 0 auto;padding:4px 0;min-height:44px;border:0;background:none;font-size:16px;color:var(--champ);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}#g-make[hidden]{display:none}#g-make:hover{color:var(--ivory)}
 #sign .card,#level .card{background:var(--ivory);color:var(--text)}#sign p,#level p{margin:0}#sign .main,#sign .main:hover{background:var(--wine);color:var(--ivory);border-color:var(--wine)}#sign .main:hover{background:var(--bg)}#sign :focus-visible,#level :focus-visible{outline-color:var(--wine)!important}#sign a,.fine a{color:inherit}
@@ -110,7 +108,7 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 </style></head><body>
 <section id="bank" lang="en"><div class="top"><div class="in"><div><h1>Word Bank</h1><p id="b-p"></p></div><svg id="art" viewBox="-20 -20 640 440" aria-hidden="true"></svg><div class="row" id="b-row"><button class="go" id="b-go" type="button"></button><button id="b-lv" type="button">Change word level</button></div><div class="row com" id="b-com" hidden><button id="b-make" type="button">Make a puzzle</button><button class="like com" type="button" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.3A5 5 0 0 1 12 6.2a5 5 0 0 1 9.5 2.1c0 3.7-2.5 7.2-9.5 12.2z"/></svg><span>Like</span></button></div></div></div>
 <div class="in" id="b-list" hidden><ul id="words"></ul></div></section>
-<section id="sign" lang="en" hidden><div class="card"><h1>Sign in first?</h1><p>With a Google account you can make your own puzzles and like the site. You can play every map without one.</p><p id="s-err" class="err" role="alert"></p><button class="main" id="s-go" type="button">Continue with Google</button><button id="s-skip" type="button">Play without signing in</button><div class="tip"><p>If Google sign-in does not work, open this page in Chrome or Safari.</p><button type="button" hidden>Copy the link</button></div><p class="fine">Your Google name and email are never shown to other players. <a href="privacy.html">Privacy policy</a></p></div></section>
+<section id="sign" lang="en" hidden><div class="card"><h1>Your account</h1><p>With a Word Puzzle account you can make your own puzzles and like the site. You can play every map without one.</p><div id="s-auth"></div><button id="s-skip" type="button">Play without signing in</button><p class="fine">Other players never see your username unless you choose to show it. <a href="privacy.html">Privacy policy</a></p></div></section>
 <section id="level" lang="en" hidden><div class="card"><h1>Choose your words</h1><p>Word Puzzle helps you prepare vocabulary for the GSAT, Taiwan’s college entrance exam. Which words do you want to practice?</p>
 <div id="lv"><button type="button" data-l="4"><b>5000 words</b><span>Level 4 of the official list</span></button><button type="button" data-l="5"><b>6000 words</b><span>Level 5, more difficult</span></button><button type="button" data-l="6"><b>7000 words</b><span>Level 6, the most difficult</span></button></div><button id="lv-back" type="button">Back</button></div></section>
 <section id="who" lang="en" hidden><form id="nf" novalidate><h1 id="nh"><label for="name">What is your name?</label></h1><input id="name" maxlength="20" autocomplete="nickname"><label class="com" id="code-l" for="code" hidden>Puzzle code <span>(optional)</span></label><input class="com" id="code" maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="code-h" hidden><p class="com" id="code-h" hidden>Did a friend send you a code? Type it here to play their picture first. No code? Leave this empty.</p><p id="ne" role="alert"></p><button class="main" id="n-go" type="submit">Start the game</button><button id="n-back" type="button">Back</button><p class="fine" id="n-acc" hidden>Signed in as <span id="n-mail"></span>. <button id="n-out" type="button">Sign out</button></p></form></section>
@@ -123,19 +121,19 @@ dialog .main{background:var(--wine);color:var(--ivory);border-color:var(--wine)}
 <aside id="panel">
 <div id="idle"><h2 id="it"></h2><p id="ip" style="margin-top:8px"></p><div class="row" id="ib" style="margin-top:14px"></div></div>
 <div id="q" hidden>
-<h2 id="qh" tabindex="-1" style="outline:none"></h2><p id="sent" lang="en"></p><div id="opts" lang="en"></div>
+<h2 id="qh" tabindex="-1" style="outline:none"></h2><div id="sentence"><p id="sent" lang="en"></p><button id="say" type="button" hidden>Listen</button></div><div id="opts" lang="en"></div>
 <div id="fb" hidden><p id="verdict" role="status"></p><p id="mean"></p>
-<div class="row" style="margin-top:12px"><button class="main" id="next" type="button"></button><button id="say" type="button">Listen</button></div></div></div>
+<div class="row" style="margin-top:12px"><button class="main" id="next" type="button"></button></div></div></div>
 </aside></div>
 <section id="friends"><h2>Animal companions</h2><p id="fc"></p><ul id="fl"></ul></section>
 <section id="guests" hidden><h2>Guest pictures</h2><p>Shared puzzles you have finished.</p><ul id="gl"></ul></section>
 <p id="msg" role="status" style="margin:16px 0 0;text-align:center"></p>
-<section id="wrong" hidden><h2>Words to review</h2><p style="margin:0 0 12px">Answer a word correctly once and it leaves this list.</p><ul id="wl"></ul></section>
+<section id="wrong" hidden><h2>Words to review</h2><p style="margin:0 0 12px">Answer a word correctly once and it leaves this list.</p><table class="rv" lang="en"><thead><tr><th scope="col">Word</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead><tbody id="wl"></tbody></table></section>
 <button class="like com in-game" type="button" hidden><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20.5C5 15.5 2.5 12 2.5 8.3A5 5 0 0 1 12 6.2a5 5 0 0 1 9.5 2.1c0 3.7-2.5 7.2-9.5 12.2z"/></svg><span>Like</span></button>
-<footer>The 150 words come from Levels 4 to 6 of the CEEC high school English word list (Taiwan). The sentences, definitions and choices were written with AI; they are not past exam questions. Your progress is saved only in this browser.<span class="com" hidden> Shared pictures and their names are stored online for 90 days, or until they are deleted. Signing in with Google is optional; only the name you choose is shown. <a href="privacy.html" style="color:inherit">Privacy policy</a></span></footer>
+<footer>The 150 words come from Levels 4 to 6 of the CEEC high school English word list (Taiwan). The sentences, definitions and choices were written with AI; they are not past exam questions. Your progress is saved only in this browser.<span class="com" hidden> Shared pictures and their names are stored online for 90 days, or until they are deleted. An account is optional; only the name you choose is shown. <a href="privacy.html" style="color:inherit">Privacy policy</a></span></footer>
 </main>
 <dialog id="make" lang="en" aria-labelledby="m-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="m-h">Make a puzzle</h2>
-<div id="m-sign" hidden><p>Sign in with Google to make your own puzzle. Your Google name and email are never shown to other players.</p><p id="ms-err" class="err" role="alert"></p><button class="main" id="ms-go" type="button">Continue with Google</button><div class="tip"><p>If Google sign-in does not work, open this page in Chrome or Safari.</p><button type="button" hidden>Copy the link</button></div></div>
+<div id="m-sign" hidden><p>You need a Word Puzzle account to make your own puzzle.</p><div id="m-auth"></div></div>
 <form id="mf" novalidate><p>Choose a picture. We crop the middle to fit the board, cover it with 12 pieces and add random words.</p>
 <details class="idea"><summary>No picture yet? Make one with ChatGPT <span>(optional)</span></summary>
 <p>Find out which animal you look like, and turn it into a portrait.</p>
@@ -171,12 +169,13 @@ Do not tell me which animal you chose. Let the finished photo reveal the answer.
 <section id="m-mine" hidden><h3>Made in this browser</h3><ul id="m-list"></ul></section>
 <details><summary>Delete a puzzle with its codes</summary><form id="df" novalidate><label for="d-code">Puzzle code</label><input id="d-code" maxlength="24" autocomplete="off"><label for="d-del">Delete code</label><input id="d-del" maxlength="24" autocomplete="off"><button id="d-go" type="submit">Delete it</button></form></details><p id="m-dmsg" role="status"></p></dialog>
 <dialog id="likes" lang="en" aria-labelledby="l-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="l-h">Likes</h2><ul id="l-names"></ul><p id="l-anon"></p>
-<form id="lf" novalidate><label class="check"><input type="radio" name="who" id="l-pub" checked><span>Show a name</span></label><input id="l-name" maxlength="20" autocomplete="nickname" aria-label="Name to show"><label class="check"><input type="radio" name="who" id="l-hide"><span>Stay anonymous</span></label><p class="hint">Google sign-in counts each person once. Your Google name and email are never shown.</p><button class="main" id="l-go" type="submit">Like with Google</button><div class="tip"><p>If Google sign-in does not work, open this page in Chrome or Safari.</p><button type="button" hidden>Copy the link</button></div></form>
+<div id="l-sign" hidden><p class="hint">Sign in or create an account to like Word Puzzle.</p><div id="l-auth"></div></div>
+<form id="lf" novalidate><label class="check"><input type="radio" name="who" id="l-pub" checked><span>Show a name</span></label><input id="l-name" maxlength="20" autocomplete="nickname" aria-label="Name to show"><label class="check"><input type="radio" name="who" id="l-hide"><span>Stay anonymous</span></label><p class="hint">Each account can like the site once.</p><button class="main" id="l-go" type="submit">Like Word Puzzle</button></form>
 <div id="l-mine" hidden><p>You like Word Puzzle. Thank you!</p><div class="row"><button id="l-un" type="button">Remove my like</button><button id="l-out" type="button">Sign out</button></div></div><p id="l-err" class="err" role="alert"></p></dialog>
 <dialog id="report" lang="en" aria-labelledby="r-h"><button class="x" type="button" aria-label="Close">&times;</button><h2 id="r-h">Report this picture</h2><form id="rf" novalidate><div id="r-body"><label class="check"><input type="radio" name="why" value="consent"><span>Someone in it did not agree to this</span></label><label class="check"><input type="radio" name="why" value="inappropriate"><span>It is not suitable for school</span></label><label class="check"><input type="radio" name="why" value="other"><span>Something else is wrong</span></label><button class="main" id="r-go" type="submit">Send the report</button></div><p id="r-msg" role="status"></p></form></dialog>
-<script src="questions.js?v=9"></script>
-<script src="config.js?v=9"></script>
-<script src="community.js?v=9"></script>
+<script src="questions.js?v=10"></script>
+<script src="config.js?v=10"></script>
+<script src="community.js?v=10"></script>
 <script>{
 const $=i=>document.getElementById(i),KEY='vocab-puzzle-1';const W=960,H=1200;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -217,7 +216,7 @@ function drawPieces(){const[C,R]=dim(),w=W/C,h=H/R;let o='';
  $('pcs').innerHTML=o}
 const btn=(t,f,m)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=f;if(m)b.className='main';return b};
 function stat(){const g=S.g,t=g.ok+g.miss;$('stat').innerHTML=`<b>${g.gone.length}</b> of ${g.n} pieces removed`+(t?`, <b>${Math.round(g.ok/t*100)}%</b> correct`:'');
- $('wrong').hidden=!S.wrong.length;$('wl').innerHTML=S.wrong.filter(w=>byWord[w]).map(w=>{const q=byWord[w];return`<li><b lang="en">${esc(w)}</b> ${esc(q.e)}<p>${esc(q.s.replace(/[\[\]]/g,''))}</p></li>`}).join('')}
+ $('wrong').hidden=!S.wrong.length;$('wl').innerHTML=S.wrong.filter(w=>byWord[w]).map(w=>{const q=byWord[w];return`<tr><th scope="row">${esc(w)}</th><td>${esc(q.e)}</td><td>${esc(q.s.replace(/[\[\]]/g,''))}</td></tr>`}).join('')}
 function idle(){const g=S.g,sh=g.pic==='x';$('q').hidden=true;$('idle').hidden=false;$('panel').classList.remove('open');$('ib').replaceChildren();
  if(g.won){const w=way(),six=!sh&&S.lv===KEYS.length&&g.pic===ORDER[KEYS.length-1];$('it').textContent=`Puzzle complete! Well done, ${S.name}!`;
   $('ip').textContent=(sh?`“${X.title}” has joined your guest pictures.`:`The ${MAP[g.pic][1]} has joined you.`)+(six?' You have met all six companions!':'')+` You got ${g.ok} right and ${g.miss} wrong.`+(w?'':' You have finished every map for now. New ones appear when players share their pictures.');
@@ -238,7 +237,7 @@ function show(){const o=S.g.open,q=byWord[o.w];document.querySelectorAll('.p.on'
  $('idle').hidden=true;$('q').hidden=false;$('panel').classList.add('open');$('qh').textContent=`Piece ${o.i+1}`;
  const[a,b]=q.s.split(/\[.+\]/),u=document.createElement('u');u.textContent=o.done==null?'\u00a0':q.a;$('sent').replaceChildren(a,u,b);
  $('opts').replaceChildren(...o.o.map((t,k)=>{const e=btn(`${k+1}. ${t}`,()=>answer(k));if(o.done!=null){e.disabled=true;if(t===q.a)e.className='good';else if(k===o.done)e.className='bad'}return e}));
- $('fb').hidden=o.done==null;
+ $('fb').hidden=o.done==null;$('say').hidden=o.done==null||!voice; /* 答完才能聽，否則會唸出答案 */
  if(o.done!=null){const y=o.o[o.done]===q.a;$('verdict').textContent=y?'Correct!':`The answer is “${q.a}”.`;$('verdict').className=y?'y':'n';$('mean').textContent=`${o.w}: ${q.e}`;$('next').textContent=y?'Remove this piece':'OK, pick another piece'}}
 function answer(k){const g=S.g,o=g.open;if(!o||o.done!=null)return;const q=byWord[o.w],y=o.o[k]===q.a;o.done=k;if(!S.met.includes(o.w))S.met.push(o.w);
  if(y){g.ok++;if(!(S.used??=[]).includes(o.w))S.used.push(o.w);g.gone.push(o.i);S.wrong=S.wrong.filter(w=>w!==o.w)}
@@ -295,7 +294,7 @@ $('pcs').onkeydown=e=>{const p=e.target.closest('.p');if(p&&(e.key==='Enter'||e.
 addEventListener('keydown',e=>{if(view!=='game'||document.querySelector('dialog[open]')||e.target.closest?.('select,input')||e.ctrlKey||e.metaKey||e.altKey)return;const k=+e.key-1;if(k>=0&&k<4&&S.g?.open)answer(k)});
 $('next').onclick=close;
 const say=t=>{const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)},voice='speechSynthesis'in self;
-$('say').hidden=!voice;$('say').onclick=()=>say(byWord[S.g.open.w].s.replace(/[\[\]]/g,''));
+$('say').onclick=()=>say(byWord[S.g.open.w].s.replace(/[\[\]]/g,''));
 /* 畫面：單字庫 → 登入（可跳過）→ 級數 → 名字 → 遊戲 */
 let view='bank';
 const go=v=>{view=v;for(const[k,i]of[['bank','bank'],['sign','sign'],['level','level'],['who','who'],['game','game']])$(i).hidden=k!==v;scrollTo(0,0);if(v==='who')$('name').focus()};
@@ -336,9 +335,7 @@ function load(s,name){
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({view,name:$('name').value}));
 const boot=d=>{$('name').value=d?.name||read(KEY+'-last')||'';if(d?.view==='game'&&$('name').value)enter($('name').value.trim());else if(d?.view==='who')go('who')};
 Community.init({go,start:()=>level(false),name:()=>$('name').value.trim(),
- /* 登入前記下位置，從 Google 回來後接著做 */
- where:()=>view==='game'?{game:S.name,code:S.g.pic==='x'?S.x.code:''}:{},
- back:async w=>{if(!w.game)return;$('name').value=w.game;let l;if(w.code)try{l=await Community.getLevel(w.code)}catch{}enter(w.game,l)},play:async c=>{$('code').value=c;if(view!=='game')return go('who');
+ play:async c=>{$('code').value=c;if(view!=='game')return go('who');
  /* 遊戲中做好的關卡直接開始玩，目前這關先存起來 */
  const me=S;$('msg').textContent='Finding the puzzle…';let l;try{l=await Community.getLevel(c)}catch{}
  if(me!==S||view!=='game')return;$('msg').textContent='';if(!l)return go('who');close();leave();share(l)}});$('code').value=read(CODE)||'';loadPub();
