@@ -704,6 +704,27 @@ end $$;
 revoke execute on function public.admin_relations() from public, anon, authenticated;
 grant execute on function public.admin_relations() to authenticated;
 
+-- 評價的資料表或功能如果不是這份檔案建立的，先換掉。有人寫過評價時不會刪資料表，會停下來並顯示紅字
+do $$
+declare f regprocedure;
+begin
+  if to_regclass('private.reviews') is not null and (
+       (select count(*) from information_schema.columns where table_schema = 'private' and table_name = 'reviews'
+          and (column_name, udt_name) in (('id','uuid'), ('user_id','uuid'), ('name','text'), ('stars','int4'), ('body','text'), ('hidden','bool'), ('at','timestamptz'))) <> 7
+       or (select count(*) from information_schema.columns where table_schema = 'private' and table_name = 'reviews') <> 7
+       or to_regclass('private.review_reports') is null
+       or (select count(*) from information_schema.columns where table_schema = 'private' and table_name = 'review_reports' and column_name in ('review_id', 'user_id')) <> 2
+       or not exists (select 1 from pg_index i where i.indrelid = to_regclass('private.reviews') and i.indisunique and i.indnkeyatts = 1
+          and i.indkey[0] = (select attnum from pg_attribute where attrelid = i.indrelid and attname = 'user_id')))
+  then
+    if exists (select 1 from private.reviews) then raise exception 'REVIEWS_NOT_EMPTY: please tell Claude'; end if;
+    if to_regclass('private.review_reports') is not null then execute 'drop table private.review_reports'; end if;
+    execute 'drop table private.reviews';
+  end if;
+  for f in select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname in ('site_reviews', 'write_review', 'delete_review', 'report_review', 'admin_reviews', 'admin_restore_review')
+  loop execute 'drop function ' || f; end loop;
+end $$;
 -- ---------- 整個遊戲的評價：每個帳號一則，1 到 5 顆星加上文字，所有人看得到 ----------
 create table if not exists private.reviews (
   id      uuid primary key default gen_random_uuid(),
@@ -781,6 +802,17 @@ revoke execute on function public.site_reviews(), public.write_review(int, text)
 grant execute on function public.site_reviews() to anon, authenticated;
 grant execute on function public.write_review(int, text), public.delete_review(uuid), public.report_review(uuid),
   public.admin_reviews(), public.admin_restore_review(uuid) to authenticated;
+
+-- ---------- 檢查資料庫和這份檔案是否相同：只回傳每個功能內容的指紋，沒有任何玩家資料 ----------
+create or replace function public.db_check() returns json
+language sql stable security definer set search_path = '' as $$
+  select json_object_agg(f, h order by f) from (
+    select n.nspname || '.' || p.proname || '/' || p.pronargs as f, left(md5(string_agg(regexp_replace(p.prosrc, '\s', '', 'g'), '|' order by p.oid::regprocedure::text)), 8) as h
+    from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private' or (n.nspname = 'public' and p.prosecdef) group by 1) x
+$$;
+revoke execute on function public.db_check() from public;
+grant execute on function public.db_check() to anon, authenticated;
 
 notify pgrst, 'reload schema';
 

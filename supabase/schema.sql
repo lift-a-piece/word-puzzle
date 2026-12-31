@@ -990,6 +990,17 @@ grant execute on function public.site_reviews() to anon, authenticated;
 grant execute on function public.write_review(int, text), public.delete_review(uuid), public.report_review(uuid),
   public.admin_reviews(), public.admin_restore_review(uuid) to authenticated;
 
+-- ---------- 檢查資料庫和這份檔案是否相同：只回傳每個功能內容的指紋，沒有任何玩家資料 ----------
+create or replace function public.db_check() returns json
+language sql stable security definer set search_path = '' as $$
+  select json_object_agg(f, h order by f) from (
+    select n.nspname || '.' || p.proname || '/' || p.pronargs as f, left(md5(string_agg(regexp_replace(p.prosrc, '\s', '', 'g'), '|' order by p.oid::regprocedure::text)), 8) as h
+    from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'private' or (n.nspname = 'public' and p.prosecdef) group by 1) x
+$$;
+revoke execute on function public.db_check() from public;
+grant execute on function public.db_check() to anon, authenticated;
+
 -- ---------- 每天自動刪除過期照片 ----------
 do $$ begin
   create extension if not exists pg_cron;
