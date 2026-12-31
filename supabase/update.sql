@@ -148,6 +148,7 @@ language sql stable security definer set search_path = '' as $$
     from private.level_likes k join private.levels l on l.id = k.level_id
     where l.author <> '' and lower(l.author) = private.account() and l.expires_at > now())
   select json_build_object('unread', (select count(*) from a where new),
+    'total', (select count(*) from a), 'people', (select count(distinct name) from a),
     'items', (select coalesce(json_agg(x order by x.at desc), '[]') from (select * from a order by at desc limit 50) x))
 $$;
 

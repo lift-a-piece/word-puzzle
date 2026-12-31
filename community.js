@@ -199,17 +199,31 @@ const Community = (() => {
   const plReady = rpc0 => rpc0.then(() => true, e => /permission denied|SIGN_IN/.test(e.message));
   async function bell() {
     let s = null; try { s = await session() } catch {}
-    const no = ++bellT, show = n => { if (no === bellT) document.querySelectorAll('.bell').forEach(b => { b.hidden = !s || !plOn; b.classList.toggle('lit', n > 0); b.querySelector('b').textContent = n > 99 ? '99+' : n || ''; b.setAttribute('aria-label', n ? `Notifications: ${n} new ${n === 1 ? 'like' : 'likes'}` : 'Notifications: nothing new') }) };
+    const no = ++bellT, show = n => { if (no === bellT) document.querySelectorAll('.bell').forEach(b => { b.hidden = !s || !plOn; b.classList.toggle('lit', n > 0); b.querySelector('b').textContent = n > 99 ? '99+' : n || ''; b.setAttribute('aria-label', n ? `Menu: ${n} new ${n === 1 ? 'like' : 'likes'}` : 'Menu') }) };
+    if (!s) { got = null; toggle(null) }
     if (!s || !plOn) { show(0); return null }
-    const r = await rpc('my_likes'); show(r.unread); return r;
+    const r = await rpc('my_likes'); r.people ??= new Set(r.items.map(x => x.name.toLowerCase())).size; r.total ??= r.items.length; show(r.unread); if (no === bellT) { got = r; fill() } return r;
   }
-  async function openBell() {
+  // 選單：從鈴鐺旁邊滑出來。got = 最近一次讀到的讚
+  let got = null, at = null;
+  const people = n => `${n} ${n === 1 ? 'person' : 'people'}`;
+  function fill() {
+    const m = hooks.menu(); $('mn-wn').textContent = m.missed || ''; $('mn-r').hidden = !m.rank;
+    $('mn-ln').textContent = got ? people(got.people) : ''; $('mn-new').hidden = !got?.unread; $('mn-new').textContent = got?.unread ? `${got.unread} new` : '';
+  }
+  function toggle(b) {                        // b = 按下的鈴鐺；null = 關閉
+    const m = $('menu'); at?.setAttribute('aria-expanded', false);
+    if (!b || !m.hidden && at === b) { m.hidden = true; at = null; return }
+    at = b; b.after(m); fill(); m.hidden = false; b.setAttribute('aria-expanded', true); bell().catch(() => {});
+  }
+  async function openLikes() {
     $('be-t').textContent = 'Loading…'; $('be-l').replaceChildren(); open('bells');
     try {
       const r = await bell(); if (!r) { $('be-t').textContent = TEXT.SIGN_IN; return }
-      $('be-t').textContent = r.items.length ? '' : 'No likes yet. When someone likes a picture you made, you will see who it was here.';
-      $('be-l').replaceChildren(...r.items.map(x => el('li', { className: x.new ? 'new' : '' }, el('b', { textContent: x.name }), ` liked your picture “${x.title}”`,
-        el('time', { dateTime: x.at, textContent: (x.new ? 'New · ' : '') + new Date(x.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }))));
+      $('be-t').textContent = r.total ? `${people(r.people)} liked your pictures, with ${r.total} ${r.total === 1 ? 'like' : 'likes'} in total.` : 'No likes yet. When someone likes a picture you made, you will see who it was here.';
+      const part = (t, a) => a.length ? [el('h3', { textContent: t }), el('ul', {}, ...a.map(x => el('li', { className: x.new ? 'new' : '' }, el('b', { textContent: x.name }), ` liked your picture “${x.title}”`,
+        el('time', { dateTime: x.at, textContent: new Date(x.at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) }))))] : [];
+      $('be-l').replaceChildren(...part('New', r.items.filter(x => x.new)), ...part('Earlier', r.items.filter(x => !x.new)));
       if (r.unread) { await rpc('seen_likes', { p_at: r.items[0].at }); await bell() }
     } catch (e) { if (!$('be-l').children.length) $('be-t').textContent = message(e) }
   }
@@ -314,7 +328,11 @@ const Community = (() => {
     /* 照片的讚與鈴鐺 */
     authBox($('ps-auth'), async () => { await account(); $('psign').close(); refresh().catch(() => {}); const w = want; want = null; w?.() });
     $('psign').addEventListener('close', () => setTimeout(() => { want = null }));
-    document.querySelectorAll('.bell').forEach(b => b.onclick = openBell);
+    document.querySelectorAll('.bell').forEach(b => { b.setAttribute('aria-expanded', false); b.setAttribute('aria-controls', 'menu'); b.onclick = () => toggle(b) });
+    const item = (id, f) => { $(id).onclick = () => { const b = at; toggle(null); f(b) } };
+    item('mn-w', b => hooks.review(b)); item('mn-r', b => hooks.ranks(b)); item('mn-l', b => { b.focus({ preventScroll: true }); openLikes() });
+    document.addEventListener('click', e => { if (at && !$('menu').contains(e.target) && !at.contains(e.target)) toggle(null) });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && at) { const b = at; toggle(null); b.focus() } });
     plReady(rpc('my_likes')).then(ok => { plOn = ok; bell().catch(() => {}) });
     const look = () => { if (plOn && !document.hidden && !$('bells').open) bell().catch(() => {}) };
     setInterval(look, 60000); document.addEventListener('visibilitychange', look);
