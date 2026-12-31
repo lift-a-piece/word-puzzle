@@ -8,6 +8,7 @@ const Community = (() => {
   };
   const AUTH = 'word-puzzle-auth', MINE = 'vocab-puzzle-1-mine', PENDING = 'word-puzzle-like';
   const TEXT = {
+    NO_AUTHOR: 'Please type a name in “Made by”.',
     NO_TITLE: 'Please give your picture a name.',
     BAD_IMAGE: 'This picture cannot be used. Please try another one.',
     DAILY_LIMIT: 'You have made 5 puzzles today. Please try again tomorrow.',
@@ -86,7 +87,7 @@ const Community = (() => {
   }
   async function getLevel(code) {
     const l = await rpc('get_level', { p_code: code });
-    return l && { code: l.code, title: l.title, src: 'data:image/jpeg;base64,' + l.image };
+    return l && { code: l.code, title: l.title, author: l.author || '', src: 'data:image/jpeg;base64,' + l.image };
   }
   const thumb = async src => { const i = await load(src); return draw(i, 144, 144, 0, 90, 960, 960).toDataURL('image/jpeg', .75) };
 
@@ -136,7 +137,7 @@ const Community = (() => {
   async function makeForm() {
     let s = null; try { s = await session() } catch {}
     ready = null; $('mf').reset(); $('m-pre').hidden = true; $('m-err').textContent = $('m-dmsg').textContent = '';
-    $('mf').hidden = !s; $('m-sign').hidden = !!s; $('ms-err').textContent = ''; $('m-done').hidden = true; mine(); open('make');
+    $('mf').hidden = !s; $('m-sign').hidden = !!s; $('ms-err').textContent = ''; $('m-done').hidden = true; $('m-by').value = hooks.name(); mine(); open('make');
   }
   const copy = async (b, text, src) => {
     try { await navigator.clipboard.writeText(text) }
@@ -180,18 +181,21 @@ const Community = (() => {
       e.preventDefault(); const title = $('m-title').value.trim(), err = t => { $('m-err').textContent = t };
       if (!ready) return err('Please choose a picture first.');
       if (!title) return err(TEXT.NO_TITLE);
+      const by = $('m-by').value.trim(), pub = $('m-pub').checked;
+      if (pub && !by) return err(TEXT.NO_AUTHOR);
       if (!$('m-ok').checked) return err('Please confirm that everyone in the picture agrees.');
       err('');
       await busy($('m-go'), 'Making your puzzle…', async () => {
         try {
-          const l = await rpc('create_level', { p_title: title, p_image: ready.data, p_device: device() });
+          const l = await rpc('create_level', { p_title: title, p_image: ready.data, p_author: by, p_public: pub });
           store.set(MINE, [{ code: l.code, del: l.delete_code, title: l.title, exp: l.expires_at }, ...(store.get(MINE) || [])]);
           $('m-url').textContent = location.host + location.pathname.replace(/\/$/, ''); $('m-name').textContent = l.title; $('m-code').textContent = l.code; $('m-del').textContent = l.delete_code;
           $('m-exp').textContent = new Date(l.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-          $('mf').hidden = true; $('m-done').hidden = false; mine(); $('make').scrollTop = 0; $('m-play').focus();
+          $('m-all').hidden = !pub; $('mf').hidden = true; $('m-done').hidden = false; mine(); $('make').scrollTop = 0; $('m-play').focus();
         } catch (x) { if (x.message === 'SIGN_IN') { $('mf').hidden = true; $('m-sign').hidden = false; $('ms-err').textContent = message(x) } else err(message(x)) }
       });
     };
+    $('m-pcopy').onclick = e => copy(e.target, $('m-prompt').textContent, $('m-prompt'));
     $('m-copy').onclick = e => copy(e.target, $('m-code').textContent, $('m-code'));
     $('m-play').onclick = () => { $('make').close(); hooks.play($('m-code').textContent) };
     $('m-more').onclick = makeForm;
@@ -219,7 +223,7 @@ const Community = (() => {
       e.preventDefault(); const why = new FormData(e.target).get('why');
       if (!why) return void ($('r-msg').textContent = 'Please choose a reason.');
       await busy($('r-go'), 'Sending…', async () => {
-        try { await rpc('report_level', { p_code: $('report').dataset.code, p_reason: why, p_device: device() }); $('r-body').hidden = true; $('r-msg').textContent = 'Thank you. The report has been sent.' }
+        try { await rpc('report_level', { p_code: $('report').dataset.code, p_reason: why, p_device: device() }); $('r-body').hidden = true; $('r-msg').textContent = 'Thank you. The report has been sent. You can press Skip to leave this picture.' }
         catch (x) { $('r-msg').textContent = message(x) }
       });
     };
@@ -238,5 +242,5 @@ const Community = (() => {
     })().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { on, init, begin, rpc, session, signIn, signOut, getLevel, thumb, report, message, twice, el, live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { on, init, begin, rpc, session, signIn, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();
