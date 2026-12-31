@@ -370,55 +370,123 @@ revoke execute on function public.picture_likes(text), public.like_picture(text,
 grant execute on function public.picture_likes(text) to anon, authenticated;
 grant execute on function public.like_picture(text, text, boolean), public.my_likes(), public.seen_likes(timestamptz) to authenticated;
 
-create table if not exists private.scores (        -- 單字排名：自願加入，每個級數一列
+-- ---------- 單字排行榜 ----------
+create table if not exists private.scores (        -- 總榜：登入的玩家都會加入，每個級數一列
   user_id uuid not null references auth.users (id) on delete cascade,
   level   smallint not null check (level in (4, 5, 6)),
-  name    text not null,
+  name    text not null,                           -- 帳號名稱
   words   text[] not null default '{}',
   n       int generated always as (cardinality(words)) stored,
-  at      timestamptz not null default now(),     -- 達到目前字數的時間，同分時先到的在前面
+  at      timestamptz not null default now(),      -- 達到目前字數的時間，同分時先到的在前面
   primary key (user_id, level)
 );
 create index if not exists scores_rank on private.scores (level, n desc, at);
+create table if not exists private.week_scores (   -- 本週榜：只留這一週答對的字，換週就重新開始
+  user_id uuid not null references auth.users (id) on delete cascade,
+  level   smallint not null check (level in (4, 5, 6)),
+  week    date not null,                           -- 這一週的星期一（台灣時間）
+  name    text not null,
+  words   text[] not null default '{}',
+  n       int generated always as (cardinality(words)) stored,
+  at      timestamptz not null default now(),
+  primary key (user_id, level)
+);
+create index if not exists week_scores_rank on private.week_scores (level, week, n desc, at);
+create table if not exists private.rank_hidden (   -- 選擇不顯示名字的帳號
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
 create table if not exists private.score_blocks (  -- 被管理員移除的帳號，不能再加入排名
   user_id uuid primary key references auth.users (id) on delete cascade
 );
 alter table private.scores enable row level security;
+alter table private.week_scores enable row level security;
+alter table private.rank_hidden enable row level security;
 alter table private.score_blocks enable row level security;
-revoke all on private.scores, private.score_blocks from public, anon, authenticated;
+revoke all on private.scores, private.week_scores, private.rank_hidden, private.score_blocks from public, anon, authenticated;
 
--- ---------- 單字排名 ----------
-create or replace function public.save_score(p_name text, p_level int, p_words text[]) returns json
+-- 舊版存的是玩家填的名字（可能是真名），一律改成帳號名稱
+update private.scores s set name = lower(left(split_part(u.email, '@', 1), 20)) from auth.users u
+  where u.id = s.user_id and u.email like '%@lift-a-piece.github.io' and lower(s.name) <> lower(left(split_part(u.email, '@', 1), 20));
+delete from private.scores s using auth.users u where u.id = s.user_id and u.email not like '%@lift-a-piece.github.io';
+
+create or replace function private.this_week() returns date
+language sql stable set search_path = '' as $$
+  select date_trunc('week', now() at time zone 'Asia/Taipei')::date
+$$;
+create or replace function private.clean_words(p text[]) returns text[]
+language sql immutable set search_path = '' as $$
+  select coalesce(array_agg(distinct x), '{}') from unnest(p) x where x ~ '^[A-Za-z][A-Za-z ''.-]{0,39}$'
+$$;
+revoke execute on function private.this_week(), private.clean_words(text[]) from public, anon, authenticated;
+
+drop function if exists public.leave_ranking();
+drop function if exists public.save_score(text, int, text[]);
+create or replace function public.save_score(p_name text, p_level int, p_words text[], p_week date default null, p_week_words text[] default '{}') returns json
 language plpgsql security definer set search_path = '' as $$
-declare who text := private.clean_text(p_name, 20); w text[]; res json;
+declare acc text := private.account(); who text := private.clean_text(p_name, 20); w text[]; k text[]; res json;
 begin
-  if auth.uid() is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false)
-    then raise exception 'SIGN_IN'; end if;
-  if who = '' then raise exception 'NO_NAME'; end if;
+  if acc is null then raise exception 'SIGN_IN'; end if;
   if exists (select 1 from private.score_blocks where user_id = auth.uid()) then raise exception 'BLOCKED'; end if;
-  if p_level is null or p_level not in (4, 5, 6) or coalesce(cardinality(p_words), 0) > 1000
+  if p_level is null or p_level not in (4, 5, 6) or coalesce(cardinality(p_words), 0) > 1000 or coalesce(cardinality(p_week_words), 0) > 1000
     then raise exception 'BAD_SCORE'; end if;
-  select coalesce(array_agg(distinct x), '{}') into w from unnest(p_words) x where x ~ '^[A-Za-z][A-Za-z ''.-]{0,39}$';
+  if lower(who) <> acc then who := acc; end if;    -- 名字一定是自己的帳號，只能差在大小寫
+  w := private.clean_words(p_words);
   if cardinality(w) > 0 then                       -- 和其他裝置學過的字合併
     insert into private.scores as s (user_id, level, name, words) values (auth.uid(), p_level, who, w)
-    on conflict (user_id, level) do update set
+    on conflict (user_id, level) do update set name = excluded.name,
       words = array(select distinct x from unnest(s.words || excluded.words) x order by x limit 1000),
       at = case when excluded.words <@ s.words then s.at else now() end;
   end if;
-  update private.scores set name = who where user_id = auth.uid() and name <> who;
-  with b as (
+  k := case when p_week = private.this_week() then private.clean_words(p_week_words) else '{}' end;
+  if cardinality(k) > 0 then
+    insert into private.week_scores as s (user_id, level, week, name, words) values (auth.uid(), p_level, p_week, who, k)
+    on conflict (user_id, level) do update set name = excluded.name, week = excluded.week,
+      words = case when s.week = excluded.week then array(select distinct x from unnest(s.words || excluded.words) x order by x limit 1000) else excluded.words end,
+      at = case when s.week = excluded.week and excluded.words <@ s.words then s.at else now() end;
+  end if;
+  with a as (
+    select s.*, case when h.user_id is null then s.name end as shown
+    from private.scores s left join private.rank_hidden h using (user_id) where s.level = p_level),
+  b as (
     select user_id, words, row_number() over o as rank, count(*) over () as total,
-      lag(name) over o as up, lag(n) over o as up_n, lead(name) over o as down, lead(n) over o as down_n
-    from private.scores where level = p_level window o as (order by n desc, at, user_id))
+      lag(shown) over o as up, lag(n) over o as up_n, lead(shown) over o as down, lead(n) over o as down_n
+    from a window o as (order by n desc, at, user_id))
   select json_build_object('rank', rank, 'total', total, 'up', up, 'up_n', up_n, 'down', down, 'down_n', down_n, 'words', words)
     into res from b where user_id = auth.uid();
   return coalesce(res, json_build_object('rank', null, 'words', '[]'::json));
 end $$;
 
-create or replace function public.leave_ranking() returns void
-language sql security definer set search_path = '' as $$
-  delete from private.scores where user_id = auth.uid()
-$$;
+-- 排行榜：前 20 名，加上自己和前後各一位。隱藏名字的人 name 是 null
+create or replace function public.ranking(p_level int, p_weekly boolean) returns json
+language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := auth.uid(); res json;
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  with s as (
+    select user_id, name, n, at from private.scores where not coalesce(p_weekly, false) and level = p_level
+    union all
+    select user_id, name, n, at from private.week_scores where p_weekly and level = p_level and week = private.this_week()),
+  b as (
+    select s.*, row_number() over (order by s.n desc, s.at, s.user_id) as rank, h.user_id is not null as hid
+    from s left join private.rank_hidden h using (user_id)),
+  m as (select rank from b where user_id = me)
+  select json_build_object('total', (select count(*) from b),
+    'mine', (select rank from m),
+    'shown', not exists (select 1 from private.rank_hidden where user_id = me),
+    'blocked', exists (select 1 from private.score_blocks where user_id = me),
+    'rows', (select coalesce(json_agg(json_build_object('rank', rank, 'n', n, 'me', user_id = me, 'name', case when not hid then name end) order by rank), '[]')
+             from b where rank <= 20 or rank between (select rank - 1 from m) and (select rank + 1 from m))) into res;
+  return res;
+end $$;
+
+create or replace function public.rank_name(p_show boolean) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if coalesce(p_show, false) then delete from private.rank_hidden where user_id = auth.uid();
+  else insert into private.rank_hidden values (auth.uid()) on conflict do nothing; end if;
+  return coalesce(p_show, false);
+end $$;
 
 create or replace function public.admin_scores() returns json
 language plpgsql stable security definer set search_path = '' as $$
@@ -434,11 +502,12 @@ begin
   if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
   insert into private.score_blocks values (p_id) on conflict do nothing;
   delete from private.scores where user_id = p_id;
+  delete from private.week_scores where user_id = p_id;
 end $$;
 
-revoke execute on function public.save_score(text, int, text[]), public.leave_ranking(),
+revoke execute on function public.save_score(text, int, text[], date, text[]), public.ranking(int, boolean), public.rank_name(boolean),
   public.admin_scores(), public.admin_delete_score(uuid) from public, anon, authenticated;
-grant execute on function public.save_score(text, int, text[]), public.leave_ranking(),
+grant execute on function public.save_score(text, int, text[], date, text[]), public.ranking(int, boolean), public.rank_name(boolean),
   public.admin_scores(), public.admin_delete_score(uuid) to authenticated;
 
 -- ---------- 每天自動刪除過期照片 ----------

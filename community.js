@@ -80,7 +80,7 @@ const Community = (() => {
     err.setAttribute('role', 'alert'); user.value = store.get('word-puzzle-user') || '';
     const paint = () => {
       go.textContent = create ? 'Create account' : 'Sign in'; swap.textContent = create ? 'I already have an account' : 'Create a new account';
-      hint.textContent = create ? 'Username: 3 to 20 letters or numbers. It is shown on pictures you make, so a nickname is best. Password: at least 8 characters. Do not use your email password. We cannot send you a forgotten password, so write it down.' : '';
+      hint.textContent = create ? 'Username: 3 to 20 letters or numbers. It is shown in the ranking and on pictures you make, so a nickname is best. Password: at least 8 characters. Do not use your email password. We cannot send you a forgotten password, so write it down.' : '';
       pass.autocomplete = create ? 'new-password' : 'current-password';
     };
     see.onchange = () => { pass.type = see.checked ? 'text' : 'password' };
@@ -166,7 +166,7 @@ const Community = (() => {
   }
   async function account() {                  // 名字畫面下方顯示目前登入的帳號
     let s = null; try { s = await session() } catch {}
-    $('n-acc').hidden = !s; $('n-mail').textContent = userOf(s); if (s && !$('name').value) $('name').value = userOf(s); return s;
+    $('n-acc').hidden = !s; $('n-mail').textContent = userOf(s); if (s && !$('name').value) $('name').value = userOf(s); hooks.account?.(); return s;
   }
   // 按 Start：沒登入先問要不要登入
   async function begin() {
@@ -239,12 +239,6 @@ const Community = (() => {
   const refresh = async () => { bell().catch(() => {});  try { signed = !!await session() } catch { signed = false } likes = await rpc('likes_summary'); showLikes() };
   async function like(name) { likes = await rpc('like_site', { p_name: name }); showLikes() }
 
-  async function rankForm() {
-    let s = null; try { s = await session() } catch {}
-    const j = hooks.joined() && s; $('k-err').textContent = ''; $('k-name').textContent = hooks.name();
-    $('k-auth').hidden = !!s; $('k-need').hidden = !!s; $('k-go').hidden = !s || j; $('k-out').hidden = !j; $('k-in').hidden = !j; $('k-ask').hidden = j;
-    open('rank');
-  }
   function init(h) {
     hooks = h;
     if (!on) return;
@@ -308,11 +302,6 @@ const Community = (() => {
     $('l-un').onclick = e => busy(e.target, 'One moment…', async () => { try { likes = await rpc('unlike_site'); showLikes() } catch (x) { $('l-err').textContent = message(x) } });
     $('l-out').onclick = async () => { try { await signOut(); await account(); await refresh(); $('l-err').textContent = 'You are signed out.' } catch (x) { $('l-err').textContent = message(x) } };
 
-    /* 排名：看過名字會公開的說明、按下加入才會送出 */
-    authBox($('k-auth'), async () => { await account(); rankForm(); refresh().catch(() => {}) });
-    $('k-go').onclick = e => busy(e.target, 'One moment…', async () => { try { await hooks.join(); $('rank').close() } catch (x) { $('k-err').textContent = message(x) } });
-    twice($('k-out'), 'Tap again to leave', async () => { try { await rpc('leave_ranking'); hooks.left(); $('rank').close() } catch (x) { $('k-err').textContent = message(x) } });
-
     $('rf').onsubmit = async e => {
       e.preventDefault(); const why = new FormData(e.target).get('why');
       if (!why) return void ($('r-msg').textContent = 'Please choose a reason.');
@@ -333,5 +322,5 @@ const Community = (() => {
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { on, init, begin, rpc, session, authBox, rankForm, likeBox, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get('word-puzzle-user') || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { on, init, begin, rpc, session, authBox, likeBox, user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get('word-puzzle-user') || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();
