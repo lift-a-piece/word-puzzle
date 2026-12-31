@@ -166,6 +166,17 @@ const Community = (() => {
       d.addEventListener('click', e => { if (e.target === d) d.close() });
     });
 
+    // LINE、IG、Facebook 等 App 內建的瀏覽器，Google 會擋登入
+    const inApp = /\bLine\/|Instagram|FBAN|FBAV|FB_IAB|Threads|MicroMessenger|; wv\)/i.test(navigator.userAgent);
+    if (inApp) document.querySelectorAll('.tip').forEach(t => {
+      const b = t.querySelector('button'), p = t.querySelector('p'); t.classList.add('app'); b.hidden = false;
+      p.textContent = 'You opened this page inside another app, so Google sign-in may be blocked. Copy the link and open it in Chrome or Safari.';
+      b.onclick = async () => {
+        const url = location.origin + location.pathname;
+        try { await navigator.clipboard.writeText(url); b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy the link', 1800) }
+        catch { p.textContent = `Copy this link and open it in Chrome or Safari: ${url}` }
+      };
+    });
     $('s-go').onclick = e => toGoogle(e.target, $('s-err'), { do: 'start' });
     $('s-skip').onclick = () => hooks.go('who');
     $('ms-go').onclick = e => toGoogle(e.target, $('ms-err'), { do: 'make' });
