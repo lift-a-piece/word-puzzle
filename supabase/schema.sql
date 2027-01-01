@@ -1490,6 +1490,8 @@ create table if not exists private.class_tries (                -- 邀請碼正�
   hash bytea primary key, pick int, fails int not null default 0, until timestamptz, at timestamptz not null default now());
 create table if not exists private.class_passes (hash bytea primary key, at timestamptz not null default now());      -- 通過驗證的裝置
 create table if not exists private.class_members (user_id uuid primary key references auth.users on delete cascade, at timestamptz not null default now());
+alter table private.class_passes add column if not exists named boolean not null default false;      -- named = 真的答對過同學名字，不是用免驗證的舊帳號
+alter table private.class_members add column if not exists named boolean not null default false;
 create table if not exists private.class_fails (ip bytea not null, kind text not null, at timestamptz not null default now());
 create index if not exists class_fails_ip on private.class_fails (ip, kind, at);
 -- iPhone 主畫面的 App 和 Safari 的資料是分開的：安裝前把學習進度暫放這裡，在 App 登入後取回並刪除
@@ -1523,7 +1525,7 @@ create or replace function public.class_guard() returns void
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if not private.class_on() or private.class_pass() or private.class_known() then return; end if;
-  if coalesce(current_setting('request.path', true), '') ~ '^(/rest/v1)?/?rpc/(class_gate|class_code|class_spin|class_answer|class_join|find_account|db_check|push_take|push_gone)$' then return; end if;
+  if coalesce(current_setting('request.path', true), '') ~ '^(/rest/v1)?/?rpc/(class_gate|class_start|class_spin|class_answer|class_join|find_account|db_check|push_take|push_gone)$' then return; end if;
   raise exception 'CLASS_ONLY';
 end $$;
 
@@ -1547,44 +1549,43 @@ language sql stable security definer set search_path = '' as $$
   select json_build_object('on', private.class_on(), 'ok', private.class_pass() or private.class_known(),
     'ask', exists (select 1 from private.class_tries where hash = private.class_hash(p_ticket) and at > now() - interval '1 day'))
 $$;
-create or replace function public.class_code(p_code text, p_ticket text default '') returns json
+drop function if exists public.class_code(text, text);
+drop function if exists public.class_answer(text, int);
+create or replace function public.class_start(p_ticket text default '') returns json          -- 說自己是 227 的人，開始回答同學的名字
 language plpgsql security definer set search_path = '' as $$
-declare t text; c text := (select lower(regexp_replace(code, '\s', '', 'g')) from private.class_gate);
+declare t text;
 begin
-  if not private.class_on() then return json_build_object('off', true); end if;
-  if private.class_busy('code', 25) then return json_build_object('wait', 60); end if;
-  if c = '' or lower(regexp_replace(left(coalesce(p_code, ''), 60), '\s', '', 'g')) <> c then
-    insert into private.class_fails (ip, kind) values (private.class_ip(), 'code'); return json_build_object('wrong', true);
-  end if;
+  if (select count(*) from private.classmates) < 4 then return json_build_object('off', true); end if;
   delete from private.class_tries where at < now() - interval '1 day'; delete from private.class_fails where at < now() - interval '1 day';
   if exists (select 1 from private.class_tries where hash = private.class_hash(p_ticket)) then return json_build_object('ticket', p_ticket); end if;      -- 同一台裝置接續原本的次數和等待
+  if private.class_busy('start', 90) then return json_build_object('wait', 60); end if;
+  insert into private.class_fails (ip, kind) values (private.class_ip(), 'start');
   t := private.class_token(); insert into private.class_tries (hash) values (private.class_hash(t)); return json_build_object('ticket', t);
 end $$;
-create or replace function public.class_spin(p_ticket text) returns json          -- 抽一位同學。還沒回答以前，重新整理也是同一位
+create or replace function public.class_spin(p_ticket text) returns json          -- 抽一個座號。還沒回答以前，重新整理也是同一個
 language plpgsql security definer set search_path = '' as $$
-declare t private.class_tries; n text;
+declare t private.class_tries;
 begin
   select * into t from private.class_tries where hash = private.class_hash(p_ticket) and at > now() - interval '1 day' for update;
   if t.hash is null then return json_build_object('gone', true); end if;
   if private.class_wait(t) > 0 then return json_build_object('wait', private.class_wait(t)); end if;
-  select nick into n from private.classmates where seat = t.pick;
-  if n is null then
-    t.pick := private.class_draw(null); update private.class_tries set pick = t.pick where hash = t.hash; select nick into n from private.classmates where seat = t.pick;
+  if not exists (select 1 from private.classmates where seat = t.pick) then
+    t.pick := private.class_draw(null); update private.class_tries set pick = t.pick where hash = t.hash;
   end if;
-  return json_build_object('name', n, 'names', (select json_agg(x.nick order by random()) from (select nick from private.classmates where seat <> t.pick order by random() limit 7) x));
+  return json_build_object('seat', t.pick, 'seats', (select json_agg(x.seat order by random()) from (select seat from private.classmates where seat <> t.pick order by random() limit 7) x));
 end $$;
-create or replace function public.class_answer(p_ticket text, p_seat int) returns json
+create or replace function public.class_answer(p_ticket text, p_name text) returns json       -- 這個座號的同學叫什麼名字
 language plpgsql security definer set search_path = '' as $$
-declare t private.class_tries; k text;
+declare t private.class_tries; k text; a text := lower(regexp_replace(left(coalesce(p_name, ''), 40), '\s', '', 'g'));
 begin
   select * into t from private.class_tries where hash = private.class_hash(p_ticket) and at > now() - interval '1 day' for update;
   if t.hash is null then return json_build_object('gone', true); end if;
   if private.class_wait(t) > 0 then return json_build_object('wait', private.class_wait(t)); end if;
   if private.class_busy('seat', 45) then return json_build_object('wait', 60); end if;
-  if t.pick is null then return json_build_object('again', true); end if;
-  if t.pick = p_seat then
-    delete from private.class_tries where hash = t.hash; k := private.class_token(); insert into private.class_passes (hash) values (private.class_hash(k));
-    if auth.uid() is not null then insert into private.class_members (user_id) select id from auth.users where id = auth.uid() on conflict do nothing; end if;
+  if t.pick is null or a = '' then return json_build_object('again', true); end if;
+  if exists (select 1 from private.classmates where seat = t.pick and lower(regexp_replace(nick, '\s', '', 'g')) = a) then
+    delete from private.class_tries where hash = t.hash; k := private.class_token(); insert into private.class_passes (hash, named) values (private.class_hash(k), true);
+    if auth.uid() is not null then insert into private.class_members (user_id, named) select id, true from auth.users where id = auth.uid() on conflict (user_id) do update set named = true; end if;
     return json_build_object('pass', k);
   end if;
   insert into private.class_fails (ip, kind) values (private.class_ip(), 'seat');
@@ -1594,14 +1595,17 @@ begin
 end $$;
 create or replace function public.class_join() returns json          -- 已驗證的裝置登入後，帳號也算驗證過；免驗證的帳號登入後，這台裝置也算驗證過
 language plpgsql security definer set search_path = '' as $$
-declare k text;
+declare k text; n boolean;
 begin
   if auth.uid() is null then return json_build_object('ok', private.class_pass()); end if;
   if private.class_pass() then
-    insert into private.class_members (user_id) select id from auth.users where id = auth.uid() on conflict do nothing; return json_build_object('ok', true);
+    select named into n from private.class_passes where hash = private.class_hash(private.class_header('x-class-pass'));
+    insert into private.class_members as m (user_id, named) select id, n from auth.users where id = auth.uid() on conflict (user_id) do update set named = m.named or excluded.named;
+    return json_build_object('ok', true);
   end if;
   if not private.class_known() then return json_build_object('ok', false); end if;
-  k := private.class_token(); insert into private.class_passes (hash) values (private.class_hash(k)); return json_build_object('ok', true, 'pass', k);
+  k := private.class_token(); insert into private.class_passes (hash, named) values (private.class_hash(k), exists (select 1 from private.class_members where user_id = auth.uid() and named));
+  return json_build_object('ok', true, 'pass', k);
 end $$;
 
 create or replace function private.class_guarded() returns boolean    -- 後端檢查有沒有真的接上
@@ -1626,8 +1630,6 @@ begin
   delete from pg_temp.class_new where nick = ''; select count(*) into n from pg_temp.class_new;
   if exists (select 1 from pg_temp.class_new where seat not between 1 and 31 or seat is null) then raise exception 'C_SEAT'; end if;
   if n <> (select count(distinct seat) from pg_temp.class_new) or n <> (select count(distinct lower(nick)) from pg_temp.class_new) then raise exception 'C_SAME'; end if;
-  if length(c) > 40 then raise exception 'C_CODE'; end if;
-  if p_on and length(regexp_replace(c, '\s', '', 'g')) < 6 then raise exception 'C_CODE'; end if;
   if p_on and n < 4 then raise exception 'C_FEW'; end if;
   delete from private.classmates where true; insert into private.classmates select seat, nick from pg_temp.class_new;
   update private.class_tries set pick = null where true;
@@ -1675,9 +1677,9 @@ $$;
 revoke all on private.class_gate, private.classmates, private.class_tries, private.class_passes, private.class_members, private.class_fails, private.app_moves from public, anon, authenticated;
 revoke execute on function private.class_header(text), private.class_hash(text), private.class_token(), private.class_pass(), private.class_known(), private.class_on(), private.class_ip(), private.class_busy(text, int),
   private.class_wait(private.class_tries), private.class_draw(int), private.class_guarded(), private.purge(),
-  public.class_guard(), public.class_gate(text), public.class_code(text, text), public.class_spin(text), public.class_answer(text, int), public.class_join(), public.admin_class(), public.admin_class_save(text, json, boolean), public.admin_class_reset(),
+  public.class_guard(), public.class_gate(text), public.class_start(text), public.class_spin(text), public.class_answer(text, text), public.class_join(), public.admin_class(), public.admin_class_save(text, json, boolean), public.admin_class_reset(),
   public.app_save(text), public.app_take(boolean) from public, anon, authenticated;
-grant execute on function public.class_guard(), public.class_gate(text), public.class_code(text, text), public.class_spin(text), public.class_answer(text, int), public.class_join() to anon, authenticated;
+grant execute on function public.class_guard(), public.class_gate(text), public.class_start(text), public.class_spin(text), public.class_answer(text, text), public.class_join() to anon, authenticated;
 grant execute on function public.admin_class(), public.admin_class_save(text, json, boolean), public.admin_class_reset(), public.app_save(text), public.app_take(boolean) to authenticated;
 -- 讓 Supabase 在每個請求之前執行 class_guard
 do $$ begin
@@ -2045,6 +2047,122 @@ do $$ begin
   perform cron.schedule('word-puzzle-push', '* * * * *', 'select private.push_tick()');
 exception when others then raise notice '通知的排程沒有開啟（%）。', sqlerrm;
 end $$;
+
+-- ---------- 班級回憶 Class Memories：每天一張全班照片，切成 48 片，大家合力打開 ----------
+-- 照片只給答對過同學名字的人（或管理員）看，和網站有沒有開啟班級驗證無關
+create table if not exists private.class_photos (
+  id uuid primary key default gen_random_uuid(), image bytea not null, title text not null default '', w int not null, h int not null,
+  soon timestamptz, at timestamptz not null default clock_timestamp());                      -- soon = 管理員按了「下一張用這張」
+create table if not exists private.class_days (day date primary key, photo uuid references private.class_photos on delete set null);
+create table if not exists private.class_pieces (
+  day date not null, piece int not null check (piece between 0 and 47), user_id uuid not null references auth.users on delete cascade,
+  at timestamptz not null default clock_timestamp(), primary key (day, piece));
+create index if not exists class_pieces_user on private.class_pieces (user_id, at);
+alter table private.class_photos enable row level security; alter table private.class_days enable row level security; alter table private.class_pieces enable row level security;
+revoke all on private.class_photos, private.class_days, private.class_pieces from public, anon, authenticated;
+
+create or replace function private.class_real() returns boolean      -- 真的答對過同學名字的裝置或帳號
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.class_passes where hash = private.class_hash(private.class_header('x-class-pass')) and named)
+    or auth.uid() is not null and (private.is_admin() or exists (select 1 from private.class_members where user_id = auth.uid() and named))
+$$;
+create or replace function private.class_today() returns private.class_photos      -- 今天的照片（台灣時間）。還沒有就選一張：先用指定的，再用最久沒出現的
+language plpgsql security definer set search_path = '' as $$
+declare d date := (now() at time zone 'Asia/Taipei')::date; p private.class_photos;
+begin
+  select f.* into p from private.class_days y join private.class_photos f on f.id = y.photo where y.day = d; if p.id is not null then return p; end if;
+  perform pg_advisory_xact_lock(227048);
+  select f.* into p from private.class_days y join private.class_photos f on f.id = y.photo where y.day = d; if p.id is not null then return p; end if;
+  select f.* into p from private.class_photos f order by f.soon nulls last, (select max(y.day) from private.class_days y where y.photo = f.id) nulls first, f.at limit 1;
+  if p.id is null then return p; end if;
+  delete from private.class_pieces where day = d;                     -- 今天的照片被刪掉時，換一張重新開始
+  insert into private.class_days (day, photo) values (d, p.id) on conflict (day) do update set photo = excluded.photo;
+  update private.class_photos set soon = null where id = p.id; return p;
+end $$;
+create or replace function private.class_name(u uuid) returns text       -- 在排行榜隱藏名字的人，這裡也不顯示
+language sql stable security definer set search_path = '' as $$
+  select case when not exists (select 1 from private.rank_hidden where user_id = u) then (select name from private.names where user_id = u) end
+$$;
+create or replace function public.class_memory() returns json
+language plpgsql security definer set search_path = '' as $$
+declare d date := (now() at time zone 'Asia/Taipei')::date; p private.class_photos; me uuid := auth.uid();
+begin
+  if not private.class_real() then return json_build_object('locked', true, 'ready', (select count(*) >= 4 from private.classmates) and exists (select 1 from private.class_photos)); end if;
+  p := private.class_today(); if p.id is null then return json_build_object('empty', true); end if;
+  return json_build_object('id', p.id, 'day', d, 'title', p.title, 'w', p.w, 'h', p.h, 'account', private.account() is not null,
+    'next', ceil(extract(epoch from ((d + 1)::timestamp at time zone 'Asia/Taipei') - now())),
+    'open', (select coalesce(json_agg(json_build_array(piece, private.class_name(user_id)) order by at), '[]') from private.class_pieces where day = d),
+    'top', (select coalesce(json_agg(json_build_object('name', private.class_name(x.user_id), 'n', x.n, 'me', x.user_id = me) order by x.n desc, x.t), '[]')
+      from (select user_id, count(*) n, max(at) t from private.class_pieces where day = d group by 1 order by 2 desc, 3 limit 5) x),
+    'all', (select coalesce(json_agg(json_build_object('name', private.class_name(x.user_id), 'n', x.n, 'me', x.user_id = me) order by x.n desc, x.t), '[]')
+      from (select user_id, count(*) n, max(at) t from private.class_pieces group by 1 order by 2 desc, 3 limit 5) x),
+    'mine', (select json_build_array(count(*) filter (where day = d), count(*)) from private.class_pieces where user_id = me));
+end $$;
+create or replace function public.class_photo(p_id uuid) returns text        -- 只給今天的照片
+language plpgsql security definer set search_path = '' as $$
+declare p private.class_photos;
+begin
+  if not private.class_real() then raise exception 'CLASS_NAME'; end if;
+  p := private.class_today(); if p.id is distinct from p_id then return null; end if;
+  return replace(encode(p.image, 'base64'), E'\n', '');
+end $$;
+create or replace function public.class_open(p_id uuid, p_piece int) returns json        -- 答對一題，打開一片
+language plpgsql security definer set search_path = '' as $$
+declare d date := (now() at time zone 'Asia/Taipei')::date; p private.class_photos; k int;
+begin
+  if not private.class_real() then raise exception 'CLASS_NAME'; end if;
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if p_piece is null or p_piece not between 0 and 47 then raise exception 'BAD_REQUEST'; end if;
+  p := private.class_today(); if p.id is distinct from p_id then return public.class_memory(); end if;        -- 換日了，直接給新的照片
+  perform pg_advisory_xact_lock(227049);
+  if exists (select 1 from private.class_pieces where user_id = auth.uid() and at > clock_timestamp() - interval '1.5 seconds') then raise exception 'TOO_FAST'; end if;
+  -- 同一片剛好被別人先打開時，改開最接近的另一片，答對的題目不會白費
+  select g into k from generate_series(0, 47) g where not exists (select 1 from private.class_pieces where day = d and piece = g) order by abs(g - p_piece), g limit 1;
+  if k is not null then insert into private.class_pieces (day, piece, user_id) values (d, k, auth.uid()); end if;
+  return (public.class_memory()::jsonb || jsonb_build_object('got', k))::json;
+end $$;
+
+-- 後台：照片的上傳、排序和刪除
+create or replace function public.admin_memory() returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return json_build_object('size', (select coalesce(sum(length(image)), 0) from private.class_photos),
+    'open', (select count(*) from private.class_pieces where day = (now() at time zone 'Asia/Taipei')::date),
+    'list', (select coalesce(json_agg(json_build_object('id', f.id, 'title', f.title, 'soon', f.soon is not null, 'day', x.day, 'today', x.day = (now() at time zone 'Asia/Taipei')::date) order by f.soon nulls last, x.day nulls first, f.at), '[]')
+      from private.class_photos f left join lateral (select max(y.day) as day from private.class_days y where y.photo = f.id) x on true));
+end $$;
+create or replace function public.admin_memory_image(p_id uuid) returns text
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return (select replace(encode(image, 'base64'), E'\n', '') from private.class_photos where id = p_id);
+end $$;
+create or replace function public.admin_memory_add(p_image text, p_title text, p_w int, p_h int) returns void
+language plpgsql security definer set search_path = '' as $$
+declare b bytea;
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  if length(coalesce(p_image, '')) not between 100 and 1400000 then raise exception 'BAD_IMAGE'; end if;
+  begin b := decode(p_image, 'base64'); exception when others then raise exception 'BAD_IMAGE'; end;
+  if substring(b from 1 for 3) <> '\xffd8ff'::bytea or coalesce(p_w, 0) not between 200 and 2400 or coalesce(p_h, 0) not between 200 and 2400 then raise exception 'BAD_IMAGE'; end if;
+  if (select count(*) from private.class_photos) >= 300 then raise exception 'TOO_MANY'; end if;
+  insert into private.class_photos (image, title, w, h) values (b, private.clean_text(p_title, 60), p_w, p_h);
+end $$;
+create or replace function public.admin_memory_do(p_id uuid, p_action text, p_title text default '') returns json
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  if p_action = 'delete' then delete from private.class_photos where id = p_id;
+  elsif p_action = 'soon' then update private.class_photos set soon = null where soon is not null; update private.class_photos set soon = now() where id = p_id;
+  elsif p_action = 'title' then update private.class_photos set title = private.clean_text(p_title, 60) where id = p_id;
+  else raise exception 'BAD_REQUEST'; end if;
+  return public.admin_memory();
+end $$;
+revoke execute on function private.class_real(), private.class_today(), private.class_name(uuid), public.class_memory(), public.class_photo(uuid), public.class_open(uuid, int),
+  public.admin_memory(), public.admin_memory_image(uuid), public.admin_memory_add(text, text, int, int), public.admin_memory_do(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.class_memory(), public.class_photo(uuid) to anon, authenticated;
+grant execute on function public.class_open(uuid, int), public.admin_memory(), public.admin_memory_image(uuid), public.admin_memory_add(text, text, int, int), public.admin_memory_do(uuid, text, text) to authenticated;
 
 -- ---------- 檢查資料庫和這份檔案是否相同：只回傳每個功能內容的指紋，沒有任何玩家資料 ----------
 create or replace function public.db_check() returns json

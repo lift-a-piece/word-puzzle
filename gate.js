@@ -5,7 +5,7 @@ const Gate = (() => {
   const get = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }, set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} };
   const LOGO = '<svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true"><path fill="#6b1a30" d="M3 8h5.2a2.6 2.6 0 1 1 4.6 0H18v5.2a2.6 2.6 0 1 1 0 4.6V22H3z"/></svg>';
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let on = false, tick = 0;
+  let on = false, tick = 0, soft = false;      // soft = 為了看班級回憶自己來驗證，可以離開
   const btn = (t, f, c = '') => el('button', { type: 'button', textContent: t, className: c, onclick: f });
   const msg = () => { const m = el('p', { className: 'err' }); m.setAttribute('role', 'alert'); return m };
   function card(head, ...kids) {
@@ -13,11 +13,11 @@ const Gate = (() => {
     box.replaceChildren(c, el('p', { className: 'gfoot' }, el('a', { href: 'privacy.html', textContent: 'Privacy policy' }))); box.scrollTop = 0; return h;
   }
   const shut = () => { on = true; document.querySelectorAll('dialog[open]').forEach(d => d.close()); box.hidden = false; root.classList.add('gated') };
-  const open = () => { on = false; clearInterval(tick); box.hidden = true; box.replaceChildren(); root.classList.remove('gated'); dispatchEvent(new Event('resize')) };
+  const open = () => { on = soft = false; clearInterval(tick); box.hidden = true; box.replaceChildren(); root.classList.remove('gated'); dispatchEvent(new Event('resize')) };
   const trouble = (m, e) => { m.textContent = 'We cannot reach the class check right now. Please check your connection and try again.' };
 
   function ask() {
-    const h = card('Class 227', el('p', { className: 'gbig' }, 'This site is exclusively for members of Class 227.', el('br'), 'Are you a member of Class 227?'), el('div', { className: 'gcol' }, btn('Yes, I am.', code, 'main'), btn('No, I’m not.', no)), btn('I already have an account', sign, 'glink')); h.focus({ preventScroll: true });
+    const h = card('Class 227', el('p', { className: 'gbig' }, 'This site is exclusively for members of Class 227.', el('br'), 'Are you a member of Class 227?'), el('div', { className: 'gcol' }, btn('Yes, I am.', begin, 'main'), btn('No, I’m not.', no)), btn('I already have an account', sign, 'glink')); h.focus({ preventScroll: true });
   }
   const no = () => card('Sorry!', el('p', { className: 'gbig', textContent: 'Word Puzzle is only for members of Class 227, so we cannot let you in. Thank you for visiting!' }), el('div', { className: 'gcol' }, btn('Go back', ask))).focus({ preventScroll: true });
   function sign() {
@@ -25,16 +25,14 @@ const Gate = (() => {
     card('Welcome back', el('p', { textContent: 'Use this if your account is already verified, or if you made it before the class check began.' }), b, btn('Back', ask, 'glink'));
     authBox(b, async () => { try { const r = await rpc('class_join'); if (r.pass) set(PASS, r.pass); if (r.ok) return welcome() } catch {} location.reload() }, true);
   }
-  function code() {
-    const i = el('input', { id: 'g-c', maxLength: 40, autocomplete: 'off', spellcheck: false }), m = msg(), go = el('button', { type: 'submit', className: 'main', textContent: 'Continue' }); i.setAttribute('autocapitalize', 'none');
-    const f = el('form', { noValidate: true }, el('label', { htmlFor: 'g-c', textContent: 'Class invitation code' }), i, m, go);
-    f.onsubmit = async e => {
-      e.preventDefault(); if (go.disabled) return; m.textContent = ''; if (!i.value.trim()) { m.textContent = 'Please type the code.'; return i.focus() } go.disabled = true;
-      try { const r = await rpc('class_code', { p_code: i.value, p_ticket: get(TRY) || '' }); if (r.off) return location.reload(); if (r.ticket) { set(TRY, r.ticket); return spin() } m.textContent = r.wait ? 'There were too many wrong codes on this network. Please wait a few minutes and try again.' : 'This code is not right. Please check it with a classmate.'; i.select() } catch (x) { trouble(m, x) }
-      go.disabled = false;
-    };
-    card('Your class code', el('p', { textContent: 'Type the invitation code that was shared in our class.' }), f, btn('Back', ask, 'glink')); i.focus();
+  async function begin() {
+    card('One moment…');
+    try { const r = await rpc('class_start', { p_ticket: get(TRY) || '' }); if (r.off) return location.reload(); if (r.wait) return wait(r.wait, false, begin); set(TRY, r.ticket); return spin() }
+    catch (x) { const m = msg(); trouble(m, x); card('Something went wrong', m, el('div', { className: 'gcol' }, btn('Try again', begin, 'main')), ...away()) }
   }
+  const away = () => soft ? [btn('Back to the game', open, 'glink')] : [];
+  /* 從班級回憶來的：不用重新問是不是 227 的人 */
+  function verify() { soft = true; shut(); begin() }
   /* 抽籤轉輪：名單由資料庫抽，轉輪只是把結果演出來 */
   function wheel(names, k) {
     const N = names.length, C = ['#6b1a30', '#ead9c0', '#8f3a50', '#dcc0b8'], p = (a, r) => [200 + r * Math.sin(a), 200 - r * Math.cos(a)].map(v => v.toFixed(1)).join(' '), A = Math.PI * 2 / N, esc = t => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -47,23 +45,23 @@ const Gate = (() => {
   async function spin(note = '') {
     const h = card('Choosing a classmate…'); let r; h.focus({ preventScroll: true });
     try { r = await rpc('class_spin', { p_ticket: get(TRY) || '' }) } catch (x) { const m = msg(); trouble(m, x); return card('Something went wrong', m, el('div', { className: 'gcol' }, btn('Try again', () => spin(note), 'main'))) }
-    if (r.wait) return wait(r.wait); if (r.gone || !r.name) { set(TRY); return code() }
-    const names = [...(r.names || [])], k = Math.random() * (names.length + 1) | 0; names.splice(k, 0, r.name); const [w, done] = wheel(names, k), out = el('div', { className: 'gout' });
+    if (r.wait) return wait(r.wait); if (r.gone || !r.seat) { set(TRY); return begin() }
+    const names = (r.seats || []).map(n => 'No. ' + n), k = Math.random() * (names.length + 1) | 0; names.splice(k, 0, 'No. ' + r.seat); const [w, done] = wheel(names, k), out = el('div', { className: 'gout' });
     const t = card('Choosing a classmate…', ...(note ? [el('p', { className: 'gnote', textContent: note })] : []), w, out); await done; if (!w.isConnected) return;
-    const sel = el('select', { id: 'g-s' }, new Option('Choose a number', ''), ...Array.from({ length: 31 }, (_, i) => new Option(`No. ${i + 1}`, i + 1))), m = msg(), go = el('button', { type: 'submit', className: 'main', textContent: 'Check my answer' });
-    const f = el('form', { noValidate: true }, el('label', { htmlFor: 'g-s', textContent: 'What is this classmate’s seat number?' }), sel, m, go); t.textContent = 'Who is this?'; out.append(el('p', { className: 'gname', textContent: r.name }), f); w.classList.add('small'); sel.focus({ preventScroll: true }); out.scrollIntoView({ block: 'nearest' });
+    const i = el('input', { id: 'g-s', maxLength: 20, autocomplete: 'off', spellcheck: false, lang: 'zh-Hant' }), m = msg(), go = el('button', { type: 'submit', className: 'main', textContent: 'Check my answer' });
+    const f = el('form', { noValidate: true }, el('label', { htmlFor: 'g-s', textContent: 'What is this classmate’s Chinese name?' }), i, m, go); t.textContent = 'Who is this?'; out.append(el('p', { className: 'gname', textContent: 'Seat No. ' + r.seat }), f, ...away()); w.classList.add('small'); i.focus({ preventScroll: true }); out.scrollIntoView({ block: 'nearest' });
     f.onsubmit = async e => {
-      e.preventDefault(); if (go.disabled) return; m.textContent = ''; if (!sel.value) { m.textContent = 'Please choose a seat number.'; return sel.focus() } go.disabled = true;
+      e.preventDefault(); if (go.disabled) return; m.textContent = ''; if (!i.value.trim()) { m.textContent = 'Please type the full name in Chinese.'; return i.focus() } go.disabled = true;
       try {
-        const a = await rpc('class_answer', { p_ticket: get(TRY) || '', p_seat: +sel.value });
-        if (a.pass) { set(PASS, a.pass); set(TRY); return welcome() } if (a.gone) { set(TRY); return code() } if (a.wait) return wait(a.wait, a.wrong);
+        const a = await rpc('class_answer', { p_ticket: get(TRY) || '', p_name: i.value });
+        if (a.pass) { set(PASS, a.pass); set(TRY); return welcome() } if (a.gone) { set(TRY); return begin() } if (a.wait) return wait(a.wait, a.wrong);
         return spin(a.wrong ? `That was not right. Here is another classmate. You have ${a.left} ${a.left === 1 ? 'try' : 'tries'} left.` : '');
       } catch (x) { trouble(m, x) } go.disabled = false;
     };
   }
-  function wait(s, now) {
-    const n = el('b', { className: 'gcount' }), end = Date.now() + s * 1000, h = card('Let’s take a short break', el('p', { textContent: now ? 'That was three wrong answers in a row. You can try again in:' : 'You can try again in:' }), n); h.focus({ preventScroll: true });
-    const step = () => { const l = Math.ceil((end - Date.now()) / 1000); if (l <= 0) { clearInterval(tick); return spin() } n.textContent = `${l} second${l === 1 ? '' : 's'}` }; step(); tick = setInterval(step, 250);
+  function wait(s, now, then = spin) {
+    const n = el('b', { className: 'gcount' }), end = Date.now() + s * 1000, h = card('Let’s take a short break', el('p', { textContent: now ? 'That was three wrong answers in a row. You can try again in:' : 'You can try again in:' }), n, ...away()); h.focus({ preventScroll: true });
+    const step = () => { const l = Math.ceil((end - Date.now()) / 1000); if (l <= 0) { clearInterval(tick); return then() } n.textContent = `${l} second${l === 1 ? '' : 's'}` }; step(); tick = setInterval(step, 250);
   }
   /* 重新載入，讓原本被資料庫擋下的功能重新連線 */
   function welcome() { set(OFF); card('Welcome to Class 227!', el('p', { className: 'gbig', textContent: 'Enjoy the game.' })).focus({ preventScroll: true }); box.firstChild.classList.add('yes'); setTimeout(() => location.reload(), calm ? 1200 : 1900) }
@@ -83,5 +81,5 @@ const Gate = (() => {
   async function member() { const u = Community.name() && get('word-puzzle-uid'); if (!get(PASS) || !u || get(MEM) === u) return; try { if ((await rpc('class_join')).ok) set(MEM, u) } catch {} }
   const lost = () => { if (!on) check() };
   if (root.classList.contains('gated')) { on = true; box.hidden = false; card('One moment…') } check();
-  return { lost, member, on: () => on };
+  return { lost, verify, member, on: () => on };
 })();
