@@ -1499,6 +1499,43 @@ do $$ begin
 exception when others then raise notice '後端檢查沒有接上（%）。後台的班級驗證區會顯示警告。', sqlerrm;
 end $$;
 
+-- ---------- 六隻動物的官方照片：讓大家也能按讚和留言。照片放在網站上，這裡只有編號；不會過期、不會被抽到，也不能被檢舉下架（留言還是可以檢舉） ----------
+insert into private.levels (code, title, image, delete_hash, expires_at) values
+  ('OFFICIALP', 'sea eagle', '', '', 'infinity'), ('OFFICIALT', 'giant tortoise', '', '', 'infinity'), ('OFFICIALC', 'Maine Coon cat', '', '', 'infinity'),
+  ('OFFICIALS', 'serow', '', '', 'infinity'), ('OFFICIALD', 'red panda', '', '', 'infinity'), ('OFFICIALO', 'eagle owl', '', '', 'infinity')
+on conflict (code) do nothing;
+create or replace function public.get_level(p_code text) returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object('code', code, 'title', title, 'author', author, 'image', translate(encode(image, 'base64'), E'\n', ''))
+  from private.levels
+  where code = private.clean_code(p_code) and code !~ '^OFFICIAL' and not hidden and expires_at > now()
+$$;
+create or replace function public.report_level(p_code text, p_reason text, p_device text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare lid uuid;
+begin
+  if p_reason is null or p_reason not in ('consent', 'inappropriate', 'other') then raise exception 'BAD_REQUEST'; end if;
+  select id into lid from private.levels
+    where code = private.clean_code(p_code) and code !~ '^OFFICIAL' and not hidden and expires_at > now() for update;
+  if lid is null then return; end if;
+  insert into private.reports values (lid, private.device_hash(p_device), p_reason) on conflict do nothing;
+  if (select count(*) from private.reports where level_id = lid) >= 3
+    then update private.levels set hidden = true where id = lid; end if;
+end $$;
+create or replace function public.admin_overview() returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return json_build_object(
+    'levels', (select coalesce(json_agg(x order by x.reports desc, x.created_at desc), '[]') from (
+      select l.id, l.code, l.title, l.author, l.public, l.by_name, l.hidden, l.created_at, l.expires_at, coalesce(n.name, '') as real_name,
+        (select count(*) from private.reports r where r.level_id = l.id) as reports,
+        (select string_agg(distinct r.reason, ', ') from private.reports r where r.level_id = l.id) as reasons
+      from private.levels l left join private.real_names n on n.key = private.maker_key(l) where l.expires_at > now() and l.code !~ '^OFFICIAL') x),
+    'likes', (select coalesce(json_agg(json_build_object('id', user_id, 'name', name) order by at desc), '[]')
+      from private.likes where name is not null));
+end $$;
+
 -- ---------- 檢查資料庫和這份檔案是否相同：只回傳每個功能內容的指紋，沒有任何玩家資料 ----------
 create or replace function public.db_check() returns json
 language sql stable security definer set search_path = '' as $$
