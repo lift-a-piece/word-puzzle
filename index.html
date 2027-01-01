@@ -698,7 +698,7 @@ const bank=(inGame,i)=>{const met=inGame?S.met.map(w=>byWord[w]).filter(Boolean)
  $('b-mb').hidden=!inGame||!met.length;$('b-mb').firstChild.style.width=met.length/QUESTIONS.length*100+'%';
  $('words').innerHTML=met.map(q=>`<li><b lang="en">${esc(q.w)}</b><p lang="zh-Hant">${esc(q.m).replace(/^[a-z][a-z./ ]*\./,'<i class="ps" lang="en">$&</i>')}</p><p class="en">${esc(q.e)}</p>${voice?`<button type="button" data-w="${esc(q.w)}" aria-label="Listen to ${esc(q.w)}" title="Listen"><i class="hi" aria-hidden="true"></i></button>`:''}</li>`).join('');
  $('b-go').onclick=()=>{if(inGame)return go('game');chosen=null;Community.begin()};
- const n=inGame?'':known(),g=n&&(saved(n)).g;$('b-h').textContent=n?`Hi, ${n}!`:inGame?'Word Collection':'Learn words, piece by piece';$('b-acc').hidden=!n;$('b-acc').open=false;if(!inGame)base(n,i);$('b-hi').hidden=!n;$('b-row').hidden=!!n;
+ const n=inGame?'':known(),g=n&&(saved(n)).g;$('b-h').textContent=n?`Hi, ${n}!`:inGame?'Word Collection':!other&&Community.name()?`Hi, ${Community.name()}!`:'Learn words, piece by piece';$('b-acc').hidden=!n;$('b-acc').open=false;if(!inGame)base(n,i);$('b-hi').hidden=!n;$('b-row').hidden=!!n;
  if(n){$('b-av').textContent=[...n][0];$('b-an').textContent=n;$('b-as').textContent=Community.name()===n?`Signed in as ${n}`:`Playing as ${n}`;$('b-p').textContent=g.won?'You finished your last map. Do you want to play the next one?':'Do you want to resume your puzzle?'+(g.gone?.length?` ${g.gone.length} of ${g.n} memories restored.`:'')}go('bank')};
 /* 冒險基地：目前世界的場景、進度和 Piko。i = 指定看某一個已經恢復的世界 */
 let WS=null,wi=0;const atHome=()=>view==='bank'&&$('bank').classList.contains('first');

@@ -131,6 +131,7 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
       hint.textContent = create ? 'Password: at least 8 characters. Do not use your email password. We cannot send you a forgotten password, so write it down.' : '';
       pass.autocomplete = create ? 'new-password' : 'current-password';
     };
+    S.box.addEventListener('input', () => { err.textContent = '' });
     see.onchange = () => { pass.type = see.checked ? 'text' : 'password' };
     if (only) swap.hidden = true; else form0.push(name => { user.value = name; pass.value = ''; create = !name; err.textContent = ''; paint() });
     swap.onclick = () => { create = !create; err.textContent = ''; paint() };
