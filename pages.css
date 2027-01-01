@@ -7,7 +7,7 @@ body.pg #foot,body:has(#game:not([hidden])) #foot{background:#071c16b8;border-to
 body.pg .way i{box-shadow:0 7px 0 #061a13}body.pg .way .met i{box-shadow:0 7px 0 #061a13,0 0 20px #f0b84a4d}body.pg .way .met span{background:#071c16d9}body.pg .way .lock i{background-color:#0a241c}body.pg .way .go i{color:#254438}
 
 /* ---------- 共用：紙、按鈕、分頁、欄位 ---------- */
-#letters,#ranks,#bank:not(.first),:is(#lt-pre,#lt-read,#lt-sh,#lt-rep){--s:"Lora","Noto Serif TC",Georgia,serif;--b:var(--s);--ivory:#f5efdf;--text:#40372d;--wine:#254438;--green:#254438;--sage:#dce6d5;--brass:#ad9464;--ok:#2f5a47;--red:#934538;--soft:#6b5f4e;--face0:#f5efdf;--edge:#0000;--leaf:url(ui/paper.webp) 50% 0/1400px;font-family:var(--s)}
+#letters,#ranks,#bank:not(.first),:is(#lt-pre,#lt-read,#lt-sh,#lt-rep){--s:"Lora","Huninn","PingFang TC","Microsoft JhengHei",serif;--b:var(--s);--ivory:#f5efdf;--text:#40372d;--wine:#254438;--green:#254438;--sage:#dce6d5;--brass:#ad9464;--ok:#2f5a47;--red:#934538;--soft:#6b5f4e;--face0:#f5efdf;--edge:#0000;--leaf:url(ui/paper.webp) 50% 0/1400px;font-family:var(--s)}
 #bank:not(.first) .top .in,#letters .pp,#ranks .in,#letters .card,#ranks .card{border:1px solid var(--brass);border-radius:10px;outline:1px solid #ad946466;outline-offset:-8px;background:var(--leaf);color:var(--text);box-shadow:0 10px 26px #06140e66}
 :is(#letters,#ranks,#bank:not(.first)) h1{font-weight:400;font-size:clamp(34px,4.600vw,48px);color:var(--green);margin:0}
 :is(#letters,#ranks,#bank:not(.first)) .ws{margin:3px 0 0!important;font:400 15px/1.4 var(--s)!important;color:var(--soft)!important}

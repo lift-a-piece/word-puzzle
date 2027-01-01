@@ -67,7 +67,7 @@ create or replace function public.public_makers() returns json
 language sql stable security definer set search_path = '' as $$
   select coalesce(json_agg(json_build_object('name', name, 'n', n) order by at desc), '[]')      -- 沒登入就不給名單
   from (select (array_agg(author order by created_at desc))[1] as name, count(*) as n, max(created_at) as at
-        from private.levels where auth.uid() is not null and public and author <> '' and not hidden and expires_at > now()
+        from private.levels where private.seen_name(author) = author and public and author <> '' and not hidden and expires_at > now()
         group by lower(author) order by at desc limit 200) x
 $$;
 
