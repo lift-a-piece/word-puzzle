@@ -4,9 +4,9 @@
 const Bag = (() => {
   const $ = i => document.getElementById(i), el = (t, c, h = '') => { const e = document.createElement(t); if (c) e.className = c; e.innerHTML = h; return e };
   const SET = [['', 'Lex’s own look', 0], ['sport', 'PE uniform', 100], ['bag', 'Green school bag', 150], ['khaki', 'School uniform', 200], ['hoodie', 'Chien Kuo hoodie', 300], ['cap', 'Chien Kuo cap', 250]];
-  const fit = w => w.split(' ').find(x => x && x !== 'cap') || '', hat = w => w.split(' ').includes('cap'), mix = (f, c) => [f, c && 'cap'].filter(Boolean).join(' ');   // 帽子可以和任何一套一起戴
+  const fit = w => w.split(' ').find(x => x && x !== 'cap' && !Shop.EXTRA.includes(x)) || '', bare = w => mix(fit(w || ''), hat(w || '')), extra = w => (w || '').split(' ').filter(x => Shop.EXTRA.includes(x)), hat = w => w.split(' ').includes('cap'), mix = (f, c) => [f, c && 'cap'].filter(Boolean).join(' ');   // 帽子可以和任何一套一起戴
   const COIN = '<i class="coin" aria-hidden="true"></i>', n$ = n => n + (n === 1 ? ' coin' : ' coins');
-  const TABS = ['bag', 'lex', 'help'];
+  const TABS = ['bag', 'lex', 'shop', 'help'];
   let h = {}, tab = 'bag', trial = '', rig = null, timer, busy = null;
   const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches || document.documentElement.classList.contains('still');
 
@@ -28,8 +28,8 @@ const Bag = (() => {
   const soon = (ms = 2500) => { clearTimeout(timer); timer = setTimeout(async () => { await busy; sync() }, ms) };
 
   /* Lex 的衣服：畫面上每一隻 Lex 都換 */
-  const look = () => { const s = h.state?.() || h.guest?.(); return s?.wear || '' };
-  const dress = () => { for (const p of document.querySelectorAll('.piko')) if (!p.closest('#bagd')) p.rig?.dress(look()) };
+  const look = () => { const s = h.state?.() || h.guest?.(); return bare(s?.wear) };
+  const dress = () => { for (const p of document.querySelectorAll('.piko')) if (!p.closest('#bagd')) p.rig?.dress(look()); Shop.apply() };
 
   /* 金幣飛進書包 */
   function drop(n = 5) {
@@ -47,13 +47,13 @@ const Bag = (() => {
       $('bg-gn').textContent = `${fr.length} of 6`;
       const b = h.badges(); $('bg-bn').textContent = `${b.length} of 6`; $('bg-b').innerHTML = b.map(x => `<li>${x}</li>`).join(''); $('bg-b0').hidden = b.length > 0;
       $('bg-w').textContent = s.wu && s.wu === h.uid?.() ? 'Your coins and clothes are saved to your account.' : 'Your coins and clothes are saved on this device. Sign in to keep them on every device.';
-    } else if (tab === 'lex') closet(s, c);
-    else { h.help(); const why = h.why(), b = $('sk-go'); b.innerHTML = `Skip class for ${COIN}${h.cost}`; b.disabled = !!why; $('sk-t').textContent = why; b.onclick = () => { if (h.why()) return draw(); $('bagd').close(); h.skip() } }
+    } else if (tab === 'lex') closet(s, c); else if (tab === 'shop') Shop.fill();
+    else { h.help(); const why = h.why(), b = $('sk-go'); b.innerHTML = `Skip ${h.cost() > 120 ? 'again' : 'class'} for ${COIN}${h.cost()}`; b.disabled = !!why; $('sk-t').textContent = why; b.onclick = () => { if (h.why()) return draw(); $('bagd').close(); h.skip() } }
   }
   function closet(s, c) {
     if (!rig && window.PikoRig) { const p = h.piko(); p.setAttribute('aria-hidden', 'true'); rig = p.rig; $('cl-x').prepend(p) }
     rig?.dress(trial);
-    const own = k => !k || (s.own || []).includes(k), W = s.wear || '';
+    const own = k => !k || (s.own || []).includes(k), W = bare(s.wear);
     const on = k => k === 'cap' ? hat(W) : k === fit(W), sel = k => k === 'cap' ? hat(trial) : k === fit(trial);
     $('cl-l').replaceChildren(...SET.map(([k, name, cost]) => {
       const b = el('button', own(k) ? 'own' : '', `<span><img src="ui/c-${k || 'lex'}.webp" alt="" loading="lazy"></span><b></b><small>${on(k) ? 'Wearing' : own(k) ? 'Yours' : COIN + cost}</small>`);
@@ -63,12 +63,12 @@ const Bag = (() => {
     $('cl-n').textContent = part.filter(x => x[0] || part.length < 2).map(x => x[1]).join(' + ');
     go.disabled = same || c < cost; go.innerHTML = same ? 'Wearing now' : buy.length ? `Buy for ${COIN}${cost}` : 'Wear it';
     $('cl-t').textContent = c < cost ? `You need ${n$(cost - c)} more. Each finished map gives you about 17.` : buy.length ? 'Lex is trying it on. Buy it once and it is yours forever.' : '';
-    go.onclick = () => { if (trial === (s.wear || '') || h.coins() < cost) return; if (cost) { h.spend(cost); s.own = [...new Set([...s.own || [], ...buy.map(x => x[0])])] } s.wear = trial; s.wc = 1; h.save(); dress(); soon(600); draw(); rig?.react(); $('cl-t').textContent = cost ? 'It looks great. Thank you!' : '' };
+    go.onclick = () => { if (trial === bare(s.wear) || h.coins() < cost) return; if (cost) { h.spend(cost); s.own = [...new Set([...s.own || [], ...buy.map(x => x[0])])] } s.wear = [trial, ...extra(s.wear)].filter(Boolean).join(' '); s.wc = 1; h.save(); dress(); soon(600); draw(); rig?.react(); $('cl-t').textContent = cost ? 'It looks great. Thank you!' : '' };
   }
-  function open(t = 'bag') { if (!h.state()) return; tab = t; trial = h.state().wear || ''; draw(); $('bagd').showModal(); $('bagd').scrollTop = 0; $('bt-' + t).focus({ preventScroll: true }); sync() }
+  function open(t = 'bag') { if (!h.state()) return; tab = t; trial = bare(h.state().wear); draw(); $('bagd').showModal(); $('bagd').scrollTop = 0; $('bt-' + t).focus({ preventScroll: true }); sync() }
   function init(x) {
-    h = x; for (const t of TABS) { $('bt-' + t).onclick = () => { tab = t; if (t === 'lex') trial = h.state().wear || ''; draw() }; $('bt-' + t).onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); const o = TABS[(TABS.indexOf(t) + (e.key === 'ArrowRight' ? 1 : 2)) % 3]; $('bt-' + o).click(); $('bt-' + o).focus() } } }
+    h = x; for (const t of TABS) { $('bt-' + t).onclick = () => { tab = t; if (t === 'lex') trial = bare(h.state().wear); draw() }; $('bt-' + t).onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); const o = TABS[(TABS.indexOf(t) + (e.key === 'ArrowRight' ? 1 : 3)) % 4]; $('bt-' + o).click(); $('bt-' + o).focus() } } }
     $('bagd').querySelector('.x').onclick = () => $('bagd').close(); document.addEventListener('visibilitychange', () => { if (document.hidden && h.state()?.cd) sync() });
   }
-  return { init, open, sync, soon, dress, look, drop, still };
+  return { init, open, draw, clothes: () => SET.map(x => x[0]).filter(Boolean), name: k => SET.find(x => x[0] === k)?.[1], sync, soon, dress, look, drop, still };
 })();

@@ -348,7 +348,7 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
         : r.total ? `${people(r.people)} liked your pictures, with ${r.total} ${r.total === 1 ? 'like' : 'likes'} in total.` : 'No likes yet. When someone likes a picture you made, you will see who it was here.';
       const row = x => {
         const li = el('li', { className: x.new ? 'new' : '' }, el('b', { textContent: x.name }), talk ? ` commented on “${x.title}”` : FACE[x.kind] ? ` reacted ${FACE[x.kind][0]} to your picture “${x.title}”` : ` liked your picture “${x.title}”`);
-        if (talk) li.append(el('span', { className: 'qk', textContent: x.body }));
+        if (talk) li.append(el('span', { className: 'qk' }, hooks.stick?.(x.body) || x.body));
         li.append(el('time', { dateTime: x.at, textContent: when(x.at) }));
         if (talk) { const b = el('button', { type: 'button', textContent: 'Delete' }); twice(b, 'Tap again to delete', async () => { try { await rpc('delete_comment', { p_id: x.id }); li.remove(); bell().catch(() => {}); if (now) social(now, title) } catch (e) { $('be-t').textContent = message(e) } }); li.append(b) }
         return li;
@@ -419,7 +419,7 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
     if (!k.own && open_) {
       const say = el('div', { className: 'qk' }); say.setAttribute('role', 'group'); say.setAttribute('aria-label', 'Quick comments');
       if (said.has(code)) { const b = el('button', { type: 'button', textContent: 'See all comments' }); b.onclick = openComments; say.append(el('span', { textContent: 'Comment posted!' }), b) }
-      else { for (const t of QUICK) { const b = el('button', { type: 'button', textContent: t }); b.setAttribute('aria-label', `Post the comment: ${t}`); b.onclick = () => quick(code, t); say.append(b) } const b = el('button', { type: 'button', className: 'own', textContent: 'Write my own…' }); b.onclick = openComments; say.append(b) }
+      else { const plan = hooks.fee?.plan(); if (plan) say.append(el('span', { className: 'plan', textContent: plan })); for (const t of QUICK) { const b = el('button', { type: 'button', textContent: t }); b.setAttribute('aria-label', `Post the comment: ${t}`); b.onclick = () => quick(code, t); say.append(b) } const b = el('button', { type: 'button', className: 'own', textContent: 'Write my own…' }); b.onclick = openComments; say.append(b, ...hooks.fee?.stickers(t => quick(code, t)) || []) }
       parts.push(say);
     }
     const names = k.names || [];
@@ -451,11 +451,12 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
     try { plV++; const k = kind ? await rpc('react_picture', { p_code: code, p_kind: on ? kind : '' }) : await rpc('like_picture', { p_code: code, p_name: userOf(s), p_on: on, ...(open_ ? { p_public: true } : {}) }); plV++; PL[code] = k; if (now === code) paint(on) }
     catch (e) { if (e.message === 'OWN') { PL[code] = { ...PL[code], own: true }; if (now === code) paint() } else { b.disabled = false; err(message(e)) } }
   }
+  let postC;
   async function quick(code, t) {
     const box = $('social'), err = m => { if (now === code) box.querySelector('.err').textContent = m }; let s = null; try { s = await session() } catch {}
     if (!s) { want = () => quick(code, t); $('ps-t').textContent = 'Other players can see your name on your comments.'; $('ps-h').textContent = 'Sign in to comment'; return open('psign') }
-    const all = [...box.querySelectorAll('.qk button')]; if (all.some(b => b.disabled)) return; err(''); all.forEach(b => { b.disabled = true });
-    try { const a = await rpc('add_comment', { p_code: code, p_name: userOf(s), p_body: t }); plV++; said.add(code); if (PL[code]) PL[code].comments = a.length; if (now === code) { paint(); box.querySelector('.qk button')?.focus({ preventScroll: true }) } }
+    const all = [...box.querySelectorAll('.qk button')]; if (all.some(b => b.disabled)) return; err(''); const poor = hooks.fee?.short(t); if (poor) return err(poor); all.forEach(b => { b.disabled = true });
+    try { const a = await rpc('add_comment', { p_code: code, p_name: userOf(s), p_body: t }); hooks.fee?.paid(t); plV++; said.add(code); if (PL[code]) PL[code].comments = a.length; if (now === code) { paint(); box.querySelector('.qk button')?.focus({ preventScroll: true }) } }
     catch (e) { all.forEach(b => { b.disabled = false }); err(message(e)) }
   }
   async function openComments() {
@@ -465,9 +466,9 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
   }
   function showComments(a) {
     const code = $('cms').dataset.code; if (PL[code]) { PL[code].comments = a.length; if (now === code) paint() }
-    $('cm-t').textContent = a.length ? '' : 'No comments yet. Be the first!';
+    $('cm-t').textContent = a.length ? '' : 'No comments yet. Be the first!'; if (hooks.fee) { $('c-plan').textContent = hooks.fee.plan(); $('c-stk').replaceChildren(...hooks.fee.stickers(t => postC(null, t))) }
     $('cm-l').replaceChildren(...a.map(x => {
-      const b = el('button', { type: 'button', textContent: x.can ? 'Delete' : 'Report' }), li = el('li', {}, face(x.name), el('p', {}, el('b', { textContent: x.name }), hooks.badge?.(x.badge) || '', ' ' + x.body), el('time', { dateTime: x.at, textContent: when(x.at) }), b);
+      const b = el('button', { type: 'button', textContent: x.can ? 'Delete' : 'Report' }), li = el('li', {}, face(x.name), el('p', {}, el('b', { textContent: x.name }), hooks.badge?.(x.badge) || '', ' ', hooks.stick?.(x.body) || x.body), el('time', { dateTime: x.at, textContent: when(x.at) }), b);
       twice(b, x.can ? 'Tap again to delete' : 'Tap again to report', async () => {
         try {
           if (x.can) { await rpc('delete_comment', { p_id: x.id }); showComments(await rpc('picture_comments', { p_code: code })) }
@@ -591,15 +592,16 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
     $('gi-s').hidden = !navigator.share; $('gi-s').onclick = () => navigator.share({ text: $('gi-m').value }).catch(() => {});
     plReady(rpc('my_likes')).then(ok => { plOn = ok; bell().catch(() => {}); if (now) social(now, title) });
     authBox($('cm-auth'), async () => { await account(); $('cf').hidden = false; $('cm-sign').hidden = true; refresh().catch(() => {}); $('c-in').focus(); try { showComments(await rpc('picture_comments', { p_code: $('cms').dataset.code })) } catch {} });
-    $('cf').onsubmit = async e => {
-      e.preventDefault(); const t = $('c-in').value.trim(), err = x => { $('c-err').textContent = x }; if (!t) { err(TEXT.NO_COMMENT); return $('c-in').focus() } err('');
-      await busy($('c-go'), 'Posting…', async () => { try { showComments(await rpc('add_comment', { p_code: $('cms').dataset.code, p_name: userOf(await session()), p_body: t })); $('c-in').value = ''; $('cm-l').lastElementChild.scrollIntoView({ block: 'nearest' }) } catch (x) { err(message(x)) } });
+    const post = async (e, st) => {
+      e?.preventDefault(); const t = st || $('c-in').value.trim(), err = x => { $('c-err').textContent = x }; if (!t) { err(TEXT.NO_COMMENT); return $('c-in').focus() } err('');
+      await busy($('c-go'), 'Posting…', async () => { try { const poor = hooks.fee?.short(t); if (poor) return err(poor); const a = await rpc('add_comment', { p_code: $('cms').dataset.code, p_name: userOf(await session()), p_body: t }); hooks.fee?.paid(t); showComments(a); if (t === $('c-in').value.trim()) $('c-in').value = ''; $('cm-l').lastElementChild.scrollIntoView({ block: 'nearest' }) } catch (x) { err(message(x)) } });
     };
+    postC = post; $('cf').onsubmit = e => post(e);
     const look = () => { if (plOn && !document.hidden && !$('bells').open) bell().catch(() => {}) };
     setInterval(look, 60000); document.addEventListener('visibilitychange', look);
 
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { news: t => openNews(t), letter: () => hooks.letter(), bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, seatField, WHY, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: f => rpc('draw_rare', { p_free: f }).catch(() => rpc('draw_rare')), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { news: t => openNews(t), letter: () => hooks.letter(), bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, seatField, WHY, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), made: () => store.get(MINE) || [], pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: f => rpc('draw_rare', { p_free: f }).catch(() => rpc('draw_rare')), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();

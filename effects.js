@@ -2,6 +2,8 @@
 const Effects = (() => {
   const KEY = 'word-puzzle-sound', GOLD = ['#f4e3bd', '#e6c98a', '#d3a955', '#fff6de'], PARTY = ['#a3182f', '#d3a955', '#f4e3bd', '#fbf7f3', '#d9a5a0', '#6b1a30'];
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), R = (a, b) => a + Math.random() * (b - a), any = a => a[Math.random() * a.length | 0];
+  // 商店的外框：碎片改成花瓣、藍色火花、小星星
+  const SKIN = { fsakura: ['#ffb7cf', '#ff8fb3', '#ffe3ec', '#f26d9a'], fstorm: ['#bff0ff', '#6fd0ff', '#ffffff', '#fff3a8'], fstars: ['#ffd970', '#ffffff', '#c9b3ff', '#ffe9a8'] }; let skin = '';
   let cv = null, cx, bits = [], raf = 0, last = 0, sy = 0;
 
   function clear() { cancelAnimationFrame(raf); raf = 0; bits = []; cv?.remove(); cv = null }
@@ -20,6 +22,7 @@ const Effects = (() => {
       if (b.age >= b.life || b.y > innerHeight + 40 && b.vy > 0) return false;
       cx.globalAlpha = Math.min(1, (b.life - b.age) / (b.life * .45)); cx.fillStyle = b.c;
       if (b.to) { const q = b.age / b.life, u = q * q * (3 - 2 * q), v = 1 - u; b.x = v * v * b.x0 + 2 * v * u * b.cx + u * u * b.to[0]; b.y = v * v * b.y0 + 2 * v * u * b.cy + u * u * b.to[1]; cx.globalAlpha = q > .9 ? (1 - q) * 10 : 1; cx.beginPath(); cx.arc(b.x, b.y, b.r * 2.4, 0, 7); cx.globalAlpha *= .25; cx.fill(); cx.globalAlpha *= 4; cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, 7); cx.fill() }
+      else if (b.k) { cx.save(); cx.translate(b.x, b.y); cx.rotate(b.a); cx.beginPath(); const r = b.r; if (b.k === 'fsakura') { cx.scale(1, .45 + .55 * Math.abs(Math.cos(b.a))); cx.ellipse(0, 0, r, r * .6, 0, 0, 7) } else if (b.k === 'fstars') for (let i = 0; i < 10; i++) { const q = i % 2 ? r * .45 : r; cx.lineTo(q * Math.sin(i * .6283), -q * Math.cos(i * .6283)) } else { cx.moveTo(-r * .3, -r * 1.3); cx.lineTo(r * .6, -r * .2); cx.lineTo(0, 0); cx.lineTo(r * .3, r * 1.3); cx.lineTo(-r * .6, r * .2); cx.lineTo(0, 0) } cx.fill(); cx.restore() }
       else if (b.w) { cx.save(); cx.translate(b.x + Math.sin(b.a) * 6, b.y); cx.rotate(b.a * .6); cx.scale(1, Math.cos(b.a * 1.7)); cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore() }
       else { cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, 7); cx.fill() }
       return true;
@@ -30,9 +33,10 @@ const Effects = (() => {
   function dust(path) {
     if (calm.matches || !path?.getScreenCTM) return; const m = path.getScreenCTM(); if (!m) return; run();
     const q = path.getBBox(), p = path.ownerSVGElement.createSVGPoint(), own = path.getAttribute('fill');
-    for (let i = 0, n = 0; i < 700 && n < 260; i++) {
+    for (let i = 0, n = 0; i < 700 && n < (skin ? 110 : 260); i++) {
       p.x = R(q.x, q.x + q.width); p.y = R(q.y, q.y + q.height); if (path.isPointInFill && !path.isPointInFill(p)) continue; n++;
       const o = p.matrixTransform(m), f = (p.x - q.x) / q.width;
+      if (skin) { bits.push({ k: skin, x: o.x, y: o.y, vx: R(-50, 70), vy: R(-120, 10), g: skin === 'fstorm' ? 190 : 75, drag: 1.1, r: R(4, 8.5), c: any(SKIN[skin]), a: R(0, 6), spin: R(-5, 5), age: 0, life: R(.8, 1.5), wait: f * .25 }); continue }
       bits.push({ x: o.x, y: o.y, vx: R(-14, 46), vy: R(-62, 6), g: 58, drag: 1.1, r: R(.7, 2.5), c: Math.random() < .22 ? own : any(GOLD), a: 0, spin: 0, age: 0, life: R(.5, 1.05), wait: f * .28, show: true });
     }
   }
@@ -99,5 +103,5 @@ const Effects = (() => {
   function laugh() { if (!fun) return; try { wake(); if (ac.state === 'running') chuckle(ac, ac.currentTime + .01, turn++) } catch {} }
   function laughs(b) { const draw = () => { b.textContent = 'Laughs: ' + (fun ? 'on' : 'off') }; draw(); b.onclick = () => { fun = !fun; try { localStorage.setItem(LAUGH, fun ? '1' : '0') } catch {} draw(); if (!fun) { ac?.close(); ac = null } else laugh() }; return b }
   addEventListener('resize', clear);
-  return { fly, laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
+  return { skin: k => { skin = SKIN[k] ? k : '' }, fly, laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
 })();

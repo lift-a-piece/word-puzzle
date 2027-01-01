@@ -165,9 +165,9 @@ const Wander = (() => {
   }
   /* 選地方：選了才付錢 */
   function choose() {
-    const d = $('wg'); $('wg-l').replaceChildren(...GO.map(([k, t, s, i]) => { const b = el('button'); b.type = 'button'; b.innerHTML = i; const q = el('span'); q.append(el('b', '', t), el('small', '', s)); b.append(q); b.onclick = () => { if (h.why()) return d.close(); d.close(); start(k) }; return b })); $('wg-c').innerHTML = `<i class="coin" aria-hidden="true"></i>${h.cost}`; d.showModal(); d.scrollTop = 0;
+    const d = $('wg'); $('wg-l').replaceChildren(...GO.map(([k, t, s, i]) => { const b = el('button'); b.type = 'button'; b.innerHTML = i; const q = el('span'); q.append(el('b', '', t), el('small', '', s)); b.append(q); b.onclick = () => { if (h.why()) return d.close(); d.close(); start(k) }; return b })); $('wg-c').innerHTML = `<i class="coin" aria-hidden="true"></i>${h.cost()}`; d.showModal(); d.scrollTop = 0;
   }
-  function start(k) { const run = h.pay(); if (!run) return; const s = h.state(); a = s.sa = { d: h.today(), k, ok: 0, ...make(k) }; save(); after = run; show() }
+  function start(k) { const run = h.pay(); if (!run) return; const s = h.state(); a = s.sa = { d: h.today(), k, ok: 0, ...make(k) }; save(); after = () => Sneak.play([3], run, h.still()); Sneak.play([1, 2], show, h.still()) }
   const mine = () => { const x = h.state()?.sa; return x && x.d === h.today() ? x : null };
   function again() { a = mine(); if (a) show() }
   /* 書包 Help 頁：今天去的地方，和秘籍裡的片語 */
