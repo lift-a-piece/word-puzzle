@@ -510,7 +510,7 @@ function finale(g){if(!Magic.motion()||S.g!==g||!g.won||view!=='game'||document.
  $('fin-w').innerHTML=W.length?`<h3>Words in this memory</h3><p>${W.map(w=>`<span title="${esc(byWord[w]?.e||'')}">${esc(w)}</span>`).join('')}</p>`:'';
  const R=[],li=(x,k)=>{const e=document.createElement('li');e.textContent=x;if(k)e.className=k;$('fin-r').append(e)};$('fin-r').replaceChildren();
  if(g.pic==='x')R.push('New guest picture');else if(!g.re&&MAP[g.pic])R.push(`New picture: ${the(g.pic)}`);if(g.wd!=null)R.push(`${World.names[g.wd]} fully restored`);R.forEach(x=>li(x));
- li(`+${g.ok+5} coins`,'xp');if(g.x0!=null)Guess.total().then(n=>{if(n>g.x0&&S.g===g)li(`+${n-g.x0} XP`,'xp')});
+ li(`+${g.ok+5} coins`,'xp');$('fin-r').lastChild.insertAdjacentHTML('afterbegin',COIN+' ');if(g.x0!=null)Guess.total().then(n=>{if(n>g.x0&&S.g===g)li(`+${n-g.x0} XP`,'xp')});
  const main=$('ib').querySelector('.main'),end=f=>()=>{d.close();f?.()};$('fin-b').replaceChildren(...[main&&btn(main.textContent,end(()=>main.click()),1),btn('Review words',end(()=>review($('g-rev')))),btn('Back to the picture',end())].filter(Boolean));
  d.showModal();d.scrollTop=0;$('fin-b').firstChild.focus({preventScroll:true});if(!Magic.live())return;const r=$('fin-f').getBoundingClientRect();$('fin-f').animate([{transform:`translate(${from.left+from.width/2-r.left-r.width/2}px,${from.top+from.height/2-r.top-r.height/2}px) scale(${from.width/r.width})`},{transform:'none'}],{duration:850,easing:'cubic-bezier(.2,.9,.25,1)'})}
 const quiet=()=>view==='game'&&!TOUR&&!S.g?.open&&!document.querySelector('dialog[open]');
