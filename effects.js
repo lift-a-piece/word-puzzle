@@ -70,6 +70,26 @@ const Effects = (() => {
     const draw = () => { b.textContent = 'Sound: ' + (on ? 'on' : 'off') }; draw();
     b.onclick = () => { on = !on; try { localStorage.setItem(KEY, on ? '1' : '0') } catch {} draw(); if (on) ding(); else { ac?.close(); ac = null } };
   }
+  /* 信裡的笑聲：用程式合成的「哈哈哈」，每次換一種聲音。和鈴聲分開開關，預設開啟 */
+  const LAUGH = 'word-puzzle-laugh'; let fun = true, turn = Math.random() * 3 | 0; try { fun = localStorage.getItem(LAUGH) !== '0' } catch {}
+  function ha(x, out, t, f0, len, vol, size) {      // 一聲「哈」：氣音，再加上嘴型共鳴的聲帶音
+    const g = x.createGain(), o = x.createOscillator(), n = x.createBufferSource(), ng = x.createGain(), b = x.createBuffer(1, x.sampleRate * .09 | 0, x.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(f0 * 1.18, t); o.frequency.exponentialRampToValueAtTime(f0 * .82, t + len);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .025); g.gain.setValueAtTime(vol, t + len * .45); g.gain.exponentialRampToValueAtTime(.0005, t + len);
+    n.buffer = b; ng.gain.setValueAtTime(vol * .5, t - .04); ng.gain.linearRampToValueAtTime(.0001, t + .05);
+    for (const [f, q, v] of [[820, 5, 1], [1250, 7, .7], [2700, 9, .28]]) { const p = x.createBiquadFilter(), pg = x.createGain(); p.type = 'bandpass'; p.frequency.value = f * size; p.Q.value = q; pg.gain.value = v * 2.4; g.connect(p); ng.connect(p); p.connect(pg).connect(out) }
+    o.connect(g); n.connect(ng); o.start(t); o.stop(t + len + .02); n.start(t - .04);
+  }
+  function chuckle(x, at, kind) {
+    const out = x.createGain(), c = x.createDynamicsCompressor(); out.gain.value = .5; out.connect(c).connect(x.destination);
+    const o = x.createOscillator(), g = x.createGain(); o.frequency.setValueAtTime(180, at); o.frequency.exponentialRampToValueAtTime(900, at + .13); g.gain.setValueAtTime(.22, at); g.gain.exponentialRampToValueAtTime(.0005, at + .16); o.connect(g).connect(out); o.start(at); o.stop(at + .18);      // 「啵」一聲跳出來
+    const who = [[[210, 1, .15, 7, 0], [330, 1.16, .135, 8, .1], [150, .9, .17, 6, .16]], [[520, 1.35, .1, 11, 0], [610, 1.45, .095, 10, .22]], [[118, .82, .21, 5, 0], [290, 1.1, .14, 7, .3]]][kind % 3];
+    for (const [f, size, gap, n, late] of who) for (let i = 0; i < n; i++) ha(x, out, at + .15 + late + i * gap * R(.95, 1.05), f * (1 + .16 * Math.sin(Math.min(i, 3) * .8)) * (1 - i * .035) * R(.97, 1.03), gap * .8, .5 * (1 - i / n * .55) / who.length ** .5, size);
+  }
+  function wake() { if (!fun) return; try { ac ??= new (self.AudioContext || self.webkitAudioContext)(); if (ac.state !== 'running') ac.resume() } catch {} }
+  function laugh() { if (!fun) return; try { wake(); if (ac.state === 'running') chuckle(ac, ac.currentTime + .01, turn++) } catch {} }
+  function laughs(b) { const draw = () => { b.textContent = 'Laughs: ' + (fun ? 'on' : 'off') }; draw(); b.onclick = () => { fun = !fun; try { localStorage.setItem(LAUGH, fun ? '1' : '0') } catch {} draw(); if (!fun) { ac?.close(); ac = null } else laugh() }; return b }
   addEventListener('resize', clear);
-  return { piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
+  return { laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
 })();

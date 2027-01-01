@@ -30,7 +30,9 @@
 /* 很窄的手機放不下 7 個分頁，改成兩行 */
 @media(max-width:365px){#site .s2>div{flex-wrap:wrap;justify-content:center;gap:0 14px;padding:4px 10px}#site .s2 button{min-height:44px;font-size:15px}}
 
-/* 螢光筆 */
-.ltp mark{color:inherit;background:#ffe252;padding:.06em .16em;margin:0 -.1em;border-radius:5px 3px 6px 3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+/* 玩家自己填的字 */
+.ltp mark{color:#b8102a;background:none;font-weight:700}
 /* 剛拼完的信一句句浮現 */
 .say{opacity:0}.say.on{opacity:1;transition:opacity 1s ease-out}.saying>:not(.ltp,.lt-skip){display:none!important}.lt-skip{position:sticky;bottom:0;z-index:2;display:flex;justify-content:center;padding:14px 0 6px}.lt-skip button{font-size:17px;min-height:44px;padding:6px 20px;--face0:#fff;--edge:#cbb1a8;color:var(--wine)}@media(prefers-reduced-motion:reduce){.say.on{transition:none}}
+.ltp .wait{opacity:1;color:#0000;background:linear-gradient(#b8102a,#b8102a) 0 92%/100% 2px no-repeat;animation:lt-wait .42s ease-in-out infinite alternate}@keyframes lt-wait{to{background-size:35% 2px}}
+.ltp mark.say.on{display:inline-block;max-width:100%;transition:none;animation:lt-pop .6s cubic-bezier(.2,1.6,.4,1)}@keyframes lt-pop{0%{transform:scale(.2) rotate(-14deg)}45%{transform:scale(1.55) rotate(7deg)}70%{transform:scale(.94) rotate(-3deg)}to{transform:none}}.lt-skip{flex-wrap:wrap;gap:10px}@media(prefers-reduced-motion:reduce){.ltp .wait,.ltp mark.say.on{animation:none}}

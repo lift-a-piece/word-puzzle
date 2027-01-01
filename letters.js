@@ -12,7 +12,7 @@ const Letters = (() => {
   };
   const say = e => TEXT[e.message] || 'We cannot reach the letter service right now. Please check your connection and try again.';
   const get = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }, set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} };
-  /* 螢光筆：兩個看不見的記號中間就是玩家自己填的字 */
+  /* 紅字粗體：兩個看不見的記號中間就是玩家自己填的字 */
   const MK = SURPRISE.MARK, bare = t => t.replaceAll(MK, '');
   const glow = t => t.split(MK).map((v, i) => i % 2 && v ? el('mark', { textContent: v }) : v).filter(Boolean);
   const pull = b => { const r = []; let t = ''; b.split(MK).forEach((v, i) => { if (i % 2) r.push([t.length, t.length + v.length]); t += v }); return { t, r } };
@@ -33,23 +33,25 @@ const Letters = (() => {
 
   /* ---------- 信紙 ---------- */
   const SCRIPT = '"Great Vibes","LXGW WenKai TC","Noto Serif TC",cursive', SERIF = '"EB Garamond","Noto Serif TC",Georgia,serif', BLANK = '______';
-  const fonts = t => Promise.race([Promise.all([document.fonts.load(`60px ${SCRIPT}`, t), document.fonts.load(`34px ${SERIF}`, t)]).catch(() => {}), new Promise(r => setTimeout(r, 3500))]);
+  const fonts = t => Promise.race([Promise.all([document.fonts.load(`60px ${SCRIPT}`, t), document.fonts.load(`34px ${SERIF}`, t), document.fonts.load(`bold 34px ${SERIF}`, "Aa")]).catch(() => {}), new Promise(r => setTimeout(r, 3500))]);
   const rand = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 2654435769 | 0, (s >>> 0) / 4294967296);
   function wrap(x, text, w) {                 // 分行。太長的字（或中文）逐字切開
     const out = [];
     for (const p of text.split('\n')) {
       let line = ''; if (!p.trim()) { out.push(''); continue }
-      for (const v of p.split(/\s+/)) {
-        const t = line ? line + ' ' + v : v; if (x.measureText(bare(t)).width <= w) { line = t; continue }
+      for (const v of even(p.split(/\s+/))) {
+        const t = line ? line + ' ' + v : v; if (wide(x, t) <= w) { line = t; continue }
         if (line) out.push(line); line = '';
-        for (const c of v) if (x.measureText(bare(line + c)).width > w) { out.push(line); line = c } else line += c;
+        for (const c of v) if (wide(x, line + c) > w) { out.push(line); line = c } else line += c;
       }
       out.push(line);
     }
     return even(out);
   }
-  function ink(x, r, a, b, s) {               // 寫一行字，玩家填的字先畫螢光筆
-    r.split(MK).forEach((v, i) => { if (!v) return; const w = x.measureText(v).width; if (i % 2) { const c = x.fillStyle; x.fillStyle = '#ffe252'; x.fillRect(a - 4, b - s * .8, w + 8, s * 1.1); x.fillStyle = c } x.fillText(v, a, b); a += w });
+  function each(x, t, f) { const o = x.font; t.split(MK).forEach((v, i) => { if (!v) return; if (i % 2) x.font = 'bold ' + o; f(v, x.measureText(v).width, i % 2); x.font = o }) }
+  const wide = (x, t) => { let n = 0; each(x, t, (v, w) => n += w); return n };
+  function ink(x, r, a, b) {               // 寫一行字，玩家填的字用紅色粗體
+    each(x, r, (v, w, on) => { const c = x.fillStyle; if (on) x.fillStyle = '#b8102a'; x.fillText(v, a, b); x.fillStyle = c; a += w });
   }
   function paper(x, W, H, edge) {             // 米黃色信紙：纖維、邊緣變深、細框線
     const r = rand(77), g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#f8efda'); g.addColorStop(.5, '#f4e8cb'); g.addColorStop(1, '#eedcb6'); x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -83,7 +85,7 @@ const Letters = (() => {
       const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H; const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#571a2c'); g.addColorStop(1, '#280a13'); x.fillStyle = g; x.fillRect(0, 0, W, H);
       x.fillStyle = '#ead9c0'; x.textAlign = 'center'; x.font = `600 62px "Cormorant Garamond",${SERIF}`; x.fillText('A Letter for You', W / 2, 138); x.font = `34px ${SERIF}`; x.fillText(`Word Puzzle${pages.length > 1 ? `  ·  ${i + 1} of ${pages.length}` : ''}`, W / 2, H - 92); x.textAlign = 'left';
       x.save(); x.translate(A, B); x.shadowColor = '#0009'; x.shadowBlur = 50; x.shadowOffsetY = 18; x.fillStyle = '#f4e8cb'; x.fillRect(0, 0, pw, ph); x.shadowColor = 'transparent'; x.beginPath(); x.rect(0, 0, pw, ph); x.clip(); paper(x, pw, ph, 24); x.fillStyle = '#3a1d16';
-      let y = i ? 90 : 205; if (!i) line(x, `Dear ${T},`, PAD, 165, 88, w); x.font = `${s}px ${SERIF}`; for (const r of a) { y += r ? s * 1.42 : s * .7; if (r) ink(x, r, PAD, y, s) }
+      let y = i ? 90 : 205; if (!i) line(x, `Dear ${T},`, PAD, 165, 88, w); x.font = `${s}px ${SERIF}`; for (const r of a) { y += r ? s * 1.42 : s * .7; if (r) ink(x, r, PAD, y) }
       if (i === pages.length - 1) { line(x, 'Sincerely,', pw - PAD, ph - 168, 66, w, true); line(x, Fm, pw - PAD, ph - 84, 78, w * .6, true); seal(x, PAD + 66, ph - 122, 60) }
       x.restore(); return c;
     });
@@ -195,7 +197,7 @@ const Letters = (() => {
     if (F.edit) { const o = pull(F.body), t = el('textarea', { id: 'lt-t', maxLength: MAX, value: o.t }); t.setAttribute('aria-label', 'Your letter'); t.oninput = () => { retype(o, bare(t.value)); F.body = push(o); t.style.height = 'auto'; t.style.height = t.scrollHeight + 4 + 'px' }; setTimeout(t.oninput); row.replaceChildren(btn('Done editing', () => { if (words(F.body) < low) return void (err.textContent = 'Your letter is too short.'); F.body = F.body.trim(); F.edit = false; paint() }, 'main')); return page(sheet(l, t), err, row) }
     if (F.own) row.append(btn('Keep writing', () => { F = null; paint() }));
     else row.append(btn('Try another version', () => { const n = SURPRISE.THEMES[F.theme].text.length; F.n = (F.n + 1 + (Math.random() * (n - 1) | 0)) % n; F.body = SURPRISE.write(F.theme, F.n, F.a); paint(); scrollTo(0, 0) }), btn('Edit the words', () => { F.edit = true; paint() }), btn('Change my answers', () => { delete F.body; F.i = 0; paint() }), btn('Start again', () => { F = null; paint() }));
-    page(el('p', { className: 'lt-note', textContent: F.own ? 'This is how your letter will look. You cannot change it after you send it.' : 'Here is your surprise letter! Read it before you send it. You cannot change it after that. Your own words are highlighted, and your friend will see them highlighted too.' }), sheet(l), err, row);
+    page(el('p', { className: 'lt-note', textContent: F.own ? 'This is how your letter will look. You cannot change it after you send it.' : 'Here is your surprise letter! Read it before you send it. You cannot change it after that. Your own words are in red, and your friend will see them in red too.' }), sheet(l), err, row);
   }
   const sentPage = () => page(el('div', { className: 'card lt-done' }, el('h2', { textContent: 'Your letter is on its way!' }), el('p', { textContent: `${F.sent} will see a bell notification, and will have to solve a puzzle to read it. Only the two of you can open this letter.` }), el('div', { className: 'row' }, btn('Write another letter', () => { F = null; to = ''; paint() }, 'main'), btn('See my sent letters', () => { F = null; to = ''; tab = 'out'; paint() }))));
 
@@ -220,16 +222,18 @@ const Letters = (() => {
   /* 剛拼完：先只有 Dear，再一句句浮現。看完之前先收起下面的按鈕和回覆 */
   function reveal(l) {
     const d = $('lt-read'), box = $('lr-b'), art = box.querySelector('.ltp'), ps = [...art.querySelectorAll('p')].slice(1, -1), end = art.lastElementChild, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, all = [];
-    l.body.split('\n').filter(t => t.trim()).forEach((t, i) => ps[i].replaceChildren(...lines(t).map(v => { const n = el('span', { className: 'say' }, ...glow(v)); all.push([n, words(v)]); return n })));
-    end.classList.add('say'); all.push([end, 4]); let i = 0, timer;
+    l.body.split('\n').filter(t => t.trim()).forEach((t, i) => ps[i].replaceChildren(...lines(t).flatMap(v => v.split(MK).map((u, k) => { if (!u) return ''; const n = el(k % 2 ? 'mark' : 'span', { className: 'say', textContent: u }); all.push([n, words(u), k % 2]); return n })).filter(Boolean)));
+    end.classList.add('say'); all.push([end, 4, 0]); let i = 0, timer;
     const stop = () => { clearTimeout(timer); d.removeEventListener('close', stop) }, here = () => d.open && L === l && art.isConnected;
-    const finish = () => { stop(); half = null; all.forEach(([n]) => n.classList.add('on')); bar.remove(); box.classList.remove('saying') };
-    const bar = el('div', { className: 'lt-skip' }, btn('Show the whole letter', () => { finish(); $('lr-h').tabIndex = -1; $('lr-h').focus({ preventScroll: true }) })); art.after(bar); box.classList.add('saying');
+    const finish = () => { stop(); half = null; all.forEach(([n]) => { n.classList.remove('wait'); n.classList.add('on') }); bar.remove(); box.classList.remove('saying') };
+    const bar = el('div', { className: 'lt-skip' }, btn('Show the whole letter', () => { finish(); $('lr-h').tabIndex = -1; $('lr-h').focus({ preventScroll: true }) }), Effects.laughs(el('button', { type: 'button' }))); art.after(bar); box.classList.add('saying');
     const inView = n => { const a = n.getBoundingClientRect(), b = d.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom };
     const next = () => {
-      if (!here()) return stop(); if (i === all.length) return finish(); const [n, w] = all[i], follow = !i || inView(all[i - 1][0]); n.classList.add('on'); i++;
+      if (!here()) return stop(); if (i === all.length) return finish(); const [n, w, mine] = all[i], follow = !i || inView(all[i - 1][0]);
       const low = n.getBoundingClientRect().bottom - (d.getBoundingClientRect().bottom - 110); if (follow && low > 0) d.scrollBy({ top: low + 90, behavior: calm ? 'auto' : 'smooth' });
-      timer = setTimeout(next, Math.min(5000, 1100 + w * 150));
+      if (mine && !n.classList.contains('wait')) { n.classList.add('wait'); timer = setTimeout(next, 1300); return }      // 吊一下胃口
+      n.classList.remove('wait'); n.classList.add('on'); i++; if (mine) Effects.laugh();
+      timer = setTimeout(next, mine ? 1150 : Math.min(4500, (all[i]?.[2] ? 350 : 800) + w * 150));
     };
     d.addEventListener('close', stop); timer = setTimeout(next, 1400);
   }
@@ -268,6 +272,7 @@ const Letters = (() => {
   }
 
   function init(hooks) {
+    addEventListener('click', () => { if ($('game').classList.contains('lt') || $('lt-read').open) Effects.wake() }, true);      // 手機要在點擊時先準備好聲音
     h = hooks; if (!Community.on) return;
     Community.authBox($('lt-auth'), async () => { await Community.signedIn(); if (h.view() === 'letters') show() });
     $('lt-tabs').onclick = e => { const t = e.target.closest('button')?.dataset.t; if (t) { tab = t; if (t === 'write' && F?.sent) { F = null; to = '' } paint() } };
