@@ -193,7 +193,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 drop function if exists public.take_name(text);
-create or replace function public.take_name(p_name text, p_seat int default null) returns json      -- 新帳號取名，或改名
+create or replace function public.take_name(p_name text, p_seat int default null, p_no text default null) returns json      -- 新帳號取名，或改名
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid(); t text := private.tidy_name(p_name); k text; old text := private.account(); own uuid; need boolean := private.class_list() and not private.is_admin();
   day date := (now() at time zone 'Asia/Taipei')::date; r private.names;
@@ -202,7 +202,7 @@ begin
   if need then                                    -- 有班級名單時，名字和座號要和名單一樣（新帳號和改名都要）
     if p_seat is null then raise exception 'NOT_MATCH'; end if;
     if private.class_busy('seat', 60) then raise exception 'SLOW'; end if;
-    t := private.class_match(p_seat, p_name);
+    t := private.class_match(p_seat, p_name, p_no);
     if t is null then insert into private.class_fails (ip, kind) values (private.class_ip(), 'seat'); return json_build_object('bad', true); end if;
   end if;
   k := lower(t);
@@ -233,9 +233,9 @@ begin
   return json_build_object('name', t);
 end $$;
 revoke execute on function private.tidy_name(text), private.account(), private.shown_name(text), private.name_owner(text),
-  public.find_account(text), public.player_name(), public.take_name(text, int) from public, anon, authenticated;
+  public.find_account(text), public.player_name(), public.take_name(text, int, text) from public, anon, authenticated;
 grant execute on function public.find_account(text) to anon, authenticated;
-grant execute on function public.player_name(), public.take_name(text, int) to authenticated;
+grant execute on function public.player_name(), public.take_name(text, int, text) to authenticated;
 
 -- ---------- 稀有動物：公開照片夠多（20 張）後自動開始，少於 10 張時暫停 ----------
 -- 登入的玩家由資料庫抽，平均約 10 張遇到 1 次，連續 15 張沒有，下一張一定有；先給還沒找到的
@@ -1362,7 +1362,7 @@ language sql stable security definer set search_path = '' as $$
 $$;
 create or replace function public.class_gate(p_ticket text default '') returns json         -- 網站打開時先問：要不要驗證、驗證到哪裡
 language sql stable security definer set search_path = '' as $$
-  select json_build_object('on', private.class_on(), 'list', private.class_list(), 'ok', private.class_pass() or private.class_known(),
+  select json_build_object('on', private.class_on(), 'list', private.class_list(), 'no', (select code <> '' from private.class_gate), 'ok', private.class_pass() or private.class_known(),
     'ask', exists (select 1 from private.class_tries where hash = private.class_hash(p_ticket) and at > now() - interval '1 day'))
 $$;
 drop function if exists public.class_code(text, text);
@@ -1373,30 +1373,31 @@ drop function if exists public.class_spin(text);
 drop function if exists private.class_wait(private.class_tries);
 drop function if exists private.class_draw(int);
 drop function if exists public.admin_class_reset();
-update private.class_gate set is_on = false where is_on;            -- 不再擋在門口，改成建立帳號時核對座號和名字
+update private.class_gate set is_on = false, code = case when code ~ '^[0-9]{3}$' then code else '' end where true;            -- 不再擋在門口，改成建立帳號時核對座號和名字
 create or replace function private.class_list() returns boolean      -- 名單填好了沒；還沒填以前，不核對
 language sql stable security definer set search_path = '' as $$ select count(*) >= 4 from private.classmates $$;
-create or replace function private.class_match(p_seat int, p_name text) returns text       -- 座號和名字符合時，回傳名單上的寫法
+create or replace function private.class_match(p_seat int, p_name text, p_no text) returns text       -- 座號、名字和學號後三碼都符合時，回傳名單上的寫法。1 號的後三碼由管理員填（存在 code），其他人依序加一
 language sql stable security definer set search_path = '' as $$
   select nick from private.classmates where seat = p_seat and lower(regexp_replace(nick, '\s', '', 'g')) = lower(regexp_replace(left(coalesce(p_name, ''), 40), '\s', '', 'g'))
+    and (select g.code = '' or lpad((g.code::int + p_seat - 1)::text, 3, '0') = btrim(coalesce(p_no, '')) from private.class_gate g)
 $$;
 create or replace function private.class_used(p_seat int) returns boolean      -- 這個座號已經有別的帳號
 language sql stable security definer set search_path = '' as $$
   select exists (select 1 from private.class_members where seat = p_seat and user_id is distinct from auth.uid())
 $$;
-create or replace function public.class_check(p_seat int, p_name text) returns json          -- 表單一填完就先核對；只回答對或不對，不會給出名單
+create or replace function public.class_check(p_seat int, p_name text, p_no text default null) returns json          -- 表單一填完就先核對；只回答對或不對，不會給出名單
 language plpgsql security definer set search_path = '' as $$
 begin
   if not private.class_list() then return json_build_object('off', true); end if;
   if private.class_busy('seat', 60) then return json_build_object('wait', true); end if;
-  if private.class_match(p_seat, p_name) is null then
+  if private.class_match(p_seat, p_name, p_no) is null then
     insert into private.class_fails (ip, kind) values (private.class_ip(), 'seat'); return json_build_object('ok', false);
   end if;
   return json_build_object('ok', true, 'used', private.class_used(p_seat));
 end $$;
-create or replace function public.class_verify(p_seat int, p_name text) returns json         -- 以前的帳號：核對一次，就能看班級照片。帳號的名字不變
+create or replace function public.class_verify(p_seat int, p_name text, p_no text default null) returns json         -- 以前的帳號：核對一次，就能看班級照片。帳號的名字不變
 language plpgsql security definer set search_path = '' as $$
-declare r json := public.class_check(p_seat, p_name);
+declare r json := public.class_check(p_seat, p_name, p_no);
 begin
   if private.account() is null then raise exception 'SIGN_IN'; end if;
   if (r ->> 'ok')::boolean and not (r ->> 'used')::boolean then
@@ -1442,6 +1443,8 @@ begin
   if exists (select 1 from pg_temp.class_new where seat not between 1 and 31 or seat is null) then raise exception 'C_SEAT'; end if;
   if n <> (select count(distinct seat) from pg_temp.class_new) or n <> (select count(distinct lower(nick)) from pg_temp.class_new) then raise exception 'C_SAME'; end if;
   if n between 1 and 3 then raise exception 'C_FEW'; end if;
+  if btrim(coalesce(p_code, '')) !~ '^([0-9]{3})?$' then raise exception 'C_CODE'; end if;
+  update private.class_gate set code = btrim(coalesce(p_code, '')) where true;
   delete from private.classmates where true; insert into private.classmates select seat, nick from pg_temp.class_new;
   return public.admin_class();
 end $$;
@@ -1501,10 +1504,10 @@ language sql security definer set search_path = '' as $$
 $$;
 revoke all on private.class_gate, private.classmates, private.class_tries, private.class_passes, private.class_members, private.class_fails, private.app_moves from public, anon, authenticated;
 revoke execute on function private.class_header(text), private.class_hash(text), private.class_token(), private.class_pass(), private.class_known(), private.class_on(), private.class_ip(), private.class_busy(text, int),
-  private.class_list(), private.class_match(int, text), private.class_used(int), private.class_guarded(), private.purge(),
-  public.class_guard(), public.class_gate(text), public.class_check(int, text), public.class_verify(int, text), public.class_join(), public.admin_class(), public.admin_class_save(text, json, boolean), public.admin_accounts(), public.admin_account_delete(uuid),
+  private.class_list(), private.class_match(int, text, text), private.class_used(int), private.class_guarded(), private.purge(),
+  public.class_guard(), public.class_gate(text), public.class_check(int, text, text), public.class_verify(int, text, text), public.class_join(), public.admin_class(), public.admin_class_save(text, json, boolean), public.admin_accounts(), public.admin_account_delete(uuid),
   public.app_save(text), public.app_take(boolean) from public, anon, authenticated;
-grant execute on function public.class_guard(), public.class_gate(text), public.class_check(int, text), public.class_verify(int, text), public.class_join() to anon, authenticated;
+grant execute on function public.class_guard(), public.class_gate(text), public.class_check(int, text, text), public.class_verify(int, text, text), public.class_join() to anon, authenticated;
 grant execute on function public.admin_class(), public.admin_class_save(text, json, boolean), public.admin_accounts(), public.admin_account_delete(uuid), public.app_save(text), public.app_take(boolean) to authenticated;
 -- 讓 Supabase 在每個請求之前執行 class_guard
 do $$ begin

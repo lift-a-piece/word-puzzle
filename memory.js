@@ -36,13 +36,13 @@ const Memory = (() => {
   }
   /* 還不能看：沒登入就先登入；以前的帳號核對一次座號和名字 */
   function locked() {
-    if ($('mem-k')) return; const a = el('div', { id: 'mem-k' }); card('Only for Class 227', D.account ? 'Tell us your real Chinese name and seat number once, and you can see the class photos. Your player name stays the same.' : 'Sign in or create an account to see the class photos.', a);
+    if ($('mem-k')) return; const a = el('div', { id: 'mem-k' }); card('Only for Class 227', D.account ? 'Tell us who you are once, and you can see the class photos. Your player name stays the same.' : 'Sign in or create an account to see the class photos.', a);
     if (!D.account) return Community.authBox(a, () => { try { sessionStorage.setItem('word-puzzle-mem', '1') } catch {} location.reload() });
     const n = el('input', { maxLength: 20, autocomplete: 'off', spellcheck: false }), l = el('label', {}, el('span', { textContent: 'Name' }), n), err = el('p', { className: 'err' }), go = el('button', { type: 'submit', className: 'main', textContent: 'Check my name' }), f = el('form', { noValidate: true, className: 'auth' }, l, err, go); err.setAttribute('role', 'alert'); a.append(f);
-    Community.ghost(n); const S = Community.seatField(l, n, () => false); l.after(S.box); S.box.hidden = false;
+    Community.ghost(n); const S = Community.seatField(l, n, () => true); S.show();
     f.onsubmit = async e => {
-      e.preventDefault(); if (go.disabled) return; err.textContent = ''; if (!n.value.trim() || !/^\d{1,2}$/.test(S.seat.value.trim())) { err.textContent = 'Please type your name and seat number.'; return } go.disabled = true;
-      try { const r = await rpc('class_verify', { p_seat: +S.seat.value, p_name: n.value }); if (r.ok && !r.used) { D = null; await load(); return } err.textContent = Community.WHY[r.wait ? 'SLOW' : r.used ? 'SEAT_USED' : 'NOT_MATCH'] } catch { err.textContent = 'We cannot reach the server. Please try again later.' } go.disabled = false;
+      e.preventDefault(); if (go.disabled) return; err.textContent = ''; const w = n.value.trim() ? S.bad() : 'Please type your name.'; if (w) { err.textContent = w; return } go.disabled = true;
+      try { const r = await rpc('class_verify', { p_seat: +S.seat.value, p_name: n.value, p_no: S.no.value || null }); if (r.ok && !r.used) { D = null; await load(); return } err.textContent = Community.WHY[r.wait ? 'SLOW' : r.used ? 'SEAT_USED' : 'NOT_MATCH'] } catch { err.textContent = 'We cannot reach the server. Please try again later.' } go.disabled = false;
     };
   }
   const free = () => { const s = new Set(D.open.map(x => x[0])); return [...Array(N).keys()].filter(i => !s.has(i)) };
