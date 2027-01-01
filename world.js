@@ -43,11 +43,11 @@ const World = (() => {
     return { set, world, burst };
   }
 
-  const WORLDS = [['Whispering Forest', 50, 16, '#8ee08a'], ['Crystal Ocean', 82, 29, '#5fd4e8'], ['Sakura Valley', 86, 62, '#ffb3d1'], ['Golden Desert', 65, 88, '#ffc35e'], ['Frozen Kingdom', 33, 88, '#bfe8ff'], ['Galaxy of Dreams', 14, 62, '#c08bff'], ['Sky Island', 18, 29, '#fff0b8']];
+  const WORLDS = [['Whispering Forest', 50, 16, '#8ee08a'], ['Crystal Ocean', 82, 27, '#5fd4e8'], ['Sakura Valley', 87, 59, '#ffb3d1'], ['Golden Desert', 66, 95, '#ffc35e'], ['Frozen Kingdom', 34, 95, '#bfe8ff'], ['Galaxy of Dreams', 13, 59, '#c08bff'], ['Sky Island', 18, 27, '#fff0b8']];
 
-  /* 開場動畫：約 14 秒，隨時可以跳過。結束或跳過後呼叫 done */
-  function intro(done = () => {}) {
-    const box = el('div', 'intro'), cap = el('p', 'cap'), skip = el('button', 'skip', 'Skip'), end = el('div', 'end', '<b>Word Puzzle</b><span>The Lost Memories</span>'), go = el('button', 'w-go', 'Begin Your Journey'), back = document.activeElement; let T = [];
+  /* 開場動畫：約 14 秒，隨時可以跳過。結束或跳過後呼叫 done；最後一幕可以點一個世界，地圖放大停格後呼叫 done(第幾個世界)。note(i) 回傳 [說明, 能不能進去] */
+  function intro(done = () => {}, note = () => ['', true]) {
+    const box = el('div', 'intro'), cap = el('p', 'cap'), skip = el('button', 'skip', 'Skip'), end = el('div', 'end', '<b>Word Puzzle</b><span>The Lost Memories</span><small>Tap a world to look inside</small>'), go = el('button', 'w-go', 'Begin Your Journey'), back = document.activeElement; let T = [];
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'The story of Word Puzzle'); cap.setAttribute('aria-live', 'polite'); skip.type = go.type = 'button'; end.append(go); end.hidden = true; box.style.setProperty('--img', `url("${A.forest}")`);
     const S = [1, 2, 3, 4, 5].map(n => el('div', `sc s${n}`)), pic = u => { const d = el('div', 'pic', '<i></i>'); d.style.setProperty('--u', `url("${u}")`); return d }, R = Math.random;
     const bits = el('div', 'bits', piece.replace(/<defs>.*<\/defs>/, '').repeat(22)); for (const s of bits.children) { const l = 8 + R() * 84, t = 6 + R() * 24; s.style.cssText = `--l:${l}%;--t:${t}%;--w:${14 + R() * 26}px;--d:${R() * .7}s;--x:${(l - 50) * 1.6}vw;--y:${-20 + R() * 95}vh;--a:${R() * 720 - 360}deg` }
@@ -58,16 +58,50 @@ const World = (() => {
     S[2].insertAdjacentHTML('beforeend', gem('wa', `<text x="25" y="23.200">${[...'memory'].map((c, n) => `<tspan style="--n:${n}">${c}</tspan>`).join('')}</text>`));
     const pk = el('div', 'pk'), P = piko(); pk.append(P, el('div', 'pz', gem('wb'))); S[3].append(el('div', 'bg'), pk);
     const dn = el('div', 'dn'), w7 = el('div', 'w7'); dn.style.setProperty('--u', `url("${A.dawn}")`);
-    WORLDS.forEach(([n, l, t, g], i) => { const u = A.worlds[i], o = el('div', 'o', `<i></i>${n}`); o.style.cssText = `left:${l}%;top:${t}%;--l2:${7 + i * 14.3}%;--t2:${[58, 44, 36, 33, 36, 44, 58][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = `url("${u}") 50% 50%/cover`; w7.append(o) }); S[4].append(dn, w7);
+    WORLDS.forEach(([n, l, t, g], i) => { const u = A.worlds[i], o = el('button', 'o', `<i></i><span>${n}</span>`); o.type = 'button'; o.onclick = () => look(i, o); o.style.cssText = `left:${l}%;top:${t}%;--l2:${7 + i * 14.3}%;--t2:${[58, 44, 36, 33, 36, 44, 58][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = `url("${u}") 50% 50%/cover`; w7.append(o) }); S[4].append(dn, w7);
     const TXT = ['Once, every precious memory was kept safe.', 'Until one day, everything shattered.', 'Every piece was sealed by a word.', 'But every word can bring a memory back.', 'Your journey begins here.'];
-    const show = n => { S.forEach((s, i) => s.classList.toggle('on', i === n || n === 1 && i === 0)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); if (n === 3) { P.classList.add('come'); T.push(setTimeout(() => { P.classList.remove('come'); cheer(P) }, 1450)) } };
+    const show = n => { if (n === 4 && !navigator.connection?.saveData) for (const u of ALL) new Image().src = u; S.forEach((s, i) => s.classList.toggle('on', i === n || n === 1 && i === 0)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); if (n === 3) { P.classList.add('come'); T.push(setTimeout(() => { P.classList.remove('come'); cheer(P) }, 1450)) } };
     const last = () => { cap.hidden = true; skip.hidden = true; end.hidden = false; go.focus({ preventScroll: true }) };
-    const close = () => { T.forEach(clearTimeout); document.removeEventListener('keydown', key); box.classList.add('bye'); setTimeout(() => { P.rig?.destroy(); box.remove(); back?.focus?.({ preventScroll: true }) }, still ? 0 : 600); done() };
-    const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'Tab') { e.preventDefault(); (end.hidden ? skip : go).focus() } };
-    skip.onclick = go.onclick = close; document.addEventListener('keydown', key); box.append(...S, cap, skip, end); document.body.append(box); skip.focus({ preventScroll: true });
+    const gone = () => { T.forEach(clearTimeout); document.removeEventListener('keydown', key); P.rig?.destroy(); box.remove() };
+    const close = () => { T.forEach(clearTimeout); document.removeEventListener('keydown', key); box.classList.add('bye'); setTimeout(() => { gone(); back?.focus?.({ preventScroll: true }) }, still ? 0 : 600); done() };
+    let busy = false; const look = async (i, o) => {
+      if (busy || !S[4].classList.contains('on')) return; busy = true; T.forEach(clearTimeout); const [text, ok] = note(i), leave = await visit(i, o.firstChild, text);
+      if (ok) { gone(); await Promise.race([Promise.resolve(done(i)).catch(() => {}), new Promise(f => setTimeout(f, 8000))]); leave() } else { leave(); last(); o.focus({ preventScroll: true }); busy = false }
+    };
+    const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'Tab') { e.preventDefault(); const a = [...(S[4].classList.contains('on') ? w7.children : []), end.hidden ? skip : go], n = a.indexOf(document.activeElement); a[(n + (e.shiftKey ? -1 : 1) + a.length) % a.length].focus() } };
+    skip.onclick = go.onclick = () => close(); document.addEventListener('keydown', key); box.append(...S, cap, skip, end); document.body.append(box); skip.focus({ preventScroll: true });
     /* 前兩幕的圖先載好再開始，網路慢的話最多等 4 秒 */
     const begin = () => { if (begin.on || !box.isConnected || box.classList.contains('bye')) return; begin.on = 1; show(0);[2700, 5300, 8200, 11100].forEach((t, i) => T.push(setTimeout(show, t, i + 1))); T.push(setTimeout(last, 14000)); for (const u of [A.night, A.forest, A.dawn, ...A.worlds]) new Image().src = u };
     Promise.all([A.sky, A.storm].map(u => { const i = new Image(); i.src = u; return i.decode() })).then(begin, begin); T.push(setTimeout(begin, 4000));
   }
-  return { scene, intro, piko, cheer, names: WORLDS.map(w => w[0]), scenes: [...FULL, A.sky] };
+  /* 進入世界：從點的地方放大到整張地圖，停格幾秒讓玩家欣賞，再進遊戲。點一下可以提早進去。
+     回傳 leave()，呼叫後地圖淡出 */
+  const ALL = [...FULL, A.sky];
+  /* 轉動的齒輪：載入和轉場共用 */
+  const gears = () => el('div', 'v-load', `<svg viewBox="0 0 128 112" aria-hidden="true"><g transform="translate(48 52)"><circle r="34"/><path class="a" d="M34.3 -6.8L43.7 -4.9L43.7 4.9L34.3 6.8L33.1 11.3L40.3 17.6L35.4 26.1L26.3 23.1L23.1 26.3L26.1 35.4L17.6 40.3L11.3 33.1L6.8 34.3L4.9 43.7L-4.9 43.7L-6.8 34.3L-11.3 33.1L-17.6 40.3L-26.1 35.4L-23.1 26.3L-26.3 23.1L-35.4 26.1L-40.3 17.6L-33.1 11.3L-34.3 6.8L-43.7 4.9L-43.7 -4.9L-34.3 -6.8L-33.1 -11.3L-40.3 -17.6L-35.4 -26.1L-26.3 -23.1L-23.1 -26.3L-26.1 -35.4L-17.6 -40.3L-11.3 -33.1L-6.8 -34.3L-4.9 -43.7L4.9 -43.7L6.8 -34.3L11.3 -33.1L17.6 -40.3L26.1 -35.4L23.1 -26.3L26.3 -23.1L35.4 -26.1L40.3 -17.6L33.1 -11.3ZM23 0A23 23 0 1 0 -23 0A23 23 0 1 0 23 0Z"/><g transform="scale(.82) translate(-27 -27)"><path class="p" d="${PZ}"/></g></g><g transform="translate(99 84)"><path class="b" d="M15.8 -4.8L22.7 -3.8L22.7 3.8L15.8 4.8L14.6 7.8L18.7 13.3L13.3 18.7L7.8 14.6L4.8 15.8L3.8 22.7L-3.8 22.7L-4.8 15.8L-7.8 14.6L-13.3 18.7L-18.7 13.3L-14.6 7.8L-15.8 4.8L-22.7 3.8L-22.7 -3.8L-15.8 -4.8L-14.6 -7.8L-18.7 -13.3L-13.3 -18.7L-7.8 -14.6L-4.8 -15.8L-3.8 -22.7L3.8 -22.7L4.8 -15.8L7.8 -14.6L13.3 -18.7L18.7 -13.3L14.6 -7.8ZM7 0A7 7 0 1 0 -7 0A7 7 0 1 0 7 0Z"/></g></svg><span>Loading<i>.</i><i>.</i><i>.</i></span>`);
+  /* 換頁的轉場：地圖淡入蓋住畫面，在後面換頁，再淡出。swap() 換頁並等到換好 */
+  let passing = false; async function pass(i, swap) {
+    if (passing) return; passing = true; const calm = still || document.documentElement.classList.contains('still'), box = el('div', 'visit pass on'), pic = el('div', 'pic', '<i></i>'), nap = ms => new Promise(f => setTimeout(f, ms)), no = e => { e.stopPropagation(); e.preventDefault() };
+    pic.style.setProperty('--u', `url("${ALL[i]}"),url("${A.worlds[i]}")`); box.append(pic, gears()); box.setAttribute('role', 'status'); document.body.append(box); document.addEventListener('keydown', no, true);
+    try {
+      box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); if (!calm) pic.animate([{ transform: 'scale(1.14)' }, { transform: 'none' }], { duration: 1500, easing: 'cubic-bezier(.2,.7,.3,1)' });
+      await nap(330); await Promise.all([swap(), nap(850)]);
+    } finally { document.removeEventListener('keydown', no, true); passing = false; box.style.pointerEvents = 'none'; box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-in', fill: 'forwards' }).onfinish = () => box.remove(); setTimeout(() => box.remove(), 900) }
+  }
+  async function visit(i, from, sub = '') {
+    const HOLD = 3000, calm = still || document.documentElement.classList.contains('still'), box = el('div', 'visit'), pic = el('div', 'pic', '<i></i>'), cap = el('p', 'v-cap', `<b>${WORLDS[i][0]}</b><span></span>`), back = document.activeElement, r = from.getBoundingClientRect(), W = innerWidth, H = innerHeight, im = new Image(); im.src = ALL[i];
+    pic.style.setProperty('--u', `url("${ALL[i]}"),url("${A.worlds[i]}")`); cap.lastChild.textContent = sub; cap.setAttribute('role', 'status'); box.tabIndex = -1; box.append(pic, gears(), cap, el('small', '', 'Tap to continue'));
+    let skip, done = false; const tap = new Promise(f => { skip = f }), wait = ms => Promise.race([tap, new Promise(f => setTimeout(f, ms))]), key = e => { e.stopPropagation(); if (e.key === 'Tab') e.preventDefault(); else if (['Enter', ' ', 'Escape'].includes(e.key) && !e.repeat) { e.preventDefault(); skip() } };
+    const full = im.decode().catch(() => {}); await Promise.race([full, new Promise(f => setTimeout(f, 700))]);   /* 網路慢時先用小圖放大，大圖到了再開始停格 */
+    document.body.append(box); box.focus({ preventScroll: true }); document.addEventListener('keydown', key, true); box.onclick = skip;
+    if (calm) box.animate([{ opacity: 0 }, { opacity: 1 }], 300);
+    else {
+      const o = { duration: 1300, easing: 'cubic-bezier(.6,.02,.2,1)' }, k = Math.max(r.width / W, r.height / H) * 1.15, x = r.left + r.width / 2 - W / 2, y = r.top + r.height / 2 - H / 2, c = getComputedStyle(from).borderTopLeftRadius;
+      box.animate([{ clipPath: `inset(${Math.max(0, r.top)}px ${Math.max(0, W - r.right)}px ${Math.max(0, H - r.bottom)}px ${Math.max(0, r.left)}px round ${c})` }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], o);
+      pic.animate([{ transform: `translate(${x}px,${y}px) scale(${k})` }, { transform: 'none' }], o); await wait(1300);
+    }
+    box.classList.add('on'); await Promise.race([full, wait(2500)]); await wait(HOLD);
+    return () => { if (done) return; done = true; document.removeEventListener('keydown', key, true); box.onclick = null; if (document.activeElement === box) back?.isConnected && back.focus({ preventScroll: true }); box.style.pointerEvents = 'none'; const a = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 200 : 600, fill: 'forwards' }); a.onfinish = () => box.remove(); setTimeout(() => box.remove(), 1000) };
+  }
+  return { visit, pass, scene, intro, piko, cheer, names: WORLDS.map(w => w[0]), scenes: [...FULL, A.sky] };
 })();
