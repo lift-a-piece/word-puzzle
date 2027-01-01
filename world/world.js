@@ -47,7 +47,7 @@ const World = A => {
     S[2].insertAdjacentHTML('beforeend', piece.replace('</svg>', `<text x="28.5" y="27.300">${[...'memory'].map((c, n) => `<tspan style="--n:${n}">${c}</tspan>`).join('')}</text></svg>`));
     const pk = el('div', 'pk'), P = piko(); pk.append(P, el('div', 'pz', piece)); S[3].append(el('div', 'bg'), pk);
     const dn = el('div', 'dn'), w7 = el('div', 'w7'); dn.style.setProperty('--u', `url("${A.dawn}")`);
-    WORLDS.forEach(([n, l, t, g], i) => { const u = i ? A.worlds[i - 1] : A.forest, o = el('div', 'o', `<i></i>${n}`); o.style.cssText = `left:${l}%;top:${t}%;--l2:${7 + i * 14.3}%;--t2:${[58, 44, 36, 33, 36, 44, 58][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = `url("${u}") ${i ? '50% 50%/cover' : '60% 12%/170%'}`; w7.append(o) }); S[4].append(dn, w7);
+    WORLDS.forEach(([n, l, t, g], i) => { const u = A.worlds[i], o = el('div', 'o', `<i></i>${n}`); o.style.cssText = `left:${l}%;top:${t}%;--l2:${7 + i * 14.3}%;--t2:${[58, 44, 36, 33, 36, 44, 58][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = `url("${u}") 50% 50%/cover`; w7.append(o) }); S[4].append(dn, w7);
     const TXT = ['Once, every precious memory was kept safe.', 'Until one day, everything shattered.', 'Every piece was sealed by a word.', 'But every word can bring a memory back.', 'Your journey begins here.'];
     const show = n => { S.forEach((s, i) => s.classList.toggle('on', i === n || n === 1 && i === 0)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); if (n === 3) { P.classList.add('in'); T.push(setTimeout(() => { P.classList.remove('in'); cheer(P) }, 1000)) } };
     const last = () => { cap.hidden = true; skip.hidden = true; end.hidden = false; go.focus({ preventScroll: true }) };
