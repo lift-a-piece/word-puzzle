@@ -48,11 +48,26 @@ begin
 end $$;
 
 -- 名單：只列出有公開照片的玩家
+-- 沒登入的人看不到任何玩家的名字
+create or replace function private.seen_name(t text) returns text
+language sql stable set search_path = '' as $$ select case when t is null or t = '' or auth.uid() is not null then t else 'A classmate' end $$;
+revoke execute on function private.seen_name(text) from public, anon, authenticated;
+
+create or replace function public.likes_summary() returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object(
+    'count', (select count(*) from private.likes),
+    'anonymous', (select count(*) from private.likes where name is null),
+    'names', (select coalesce(json_agg(private.seen_name(name) order by at desc), '[]')
+              from (select name, at from private.likes where name is not null order by at desc limit 200) x),
+    'mine', exists (select 1 from private.likes where user_id = auth.uid()))
+$$;
+
 create or replace function public.public_makers() returns json
 language sql stable security definer set search_path = '' as $$
-  select coalesce(json_agg(json_build_object('name', name, 'n', n) order by at desc), '[]')
+  select coalesce(json_agg(json_build_object('name', name, 'n', n) order by at desc), '[]')      -- 沒登入就不給名單
   from (select (array_agg(author order by created_at desc))[1] as name, count(*) as n, max(created_at) as at
-        from private.levels where public and author <> '' and not hidden and expires_at > now()
+        from private.levels where auth.uid() is not null and public and author <> '' and not hidden and expires_at > now()
         group by lower(author) order by at desc limit 200) x
 $$;
 
@@ -278,7 +293,7 @@ language plpgsql security definer set search_path = '' as $$
 declare o boolean := private.rare_is_on();
 begin
   return json_build_object('on', o,
-    'week', case when o then (select coalesce(json_agg(json_build_object('name', x.name, 'animal', x.animal) order by x.at desc), '[]') from (
+    'week', case when o then (select coalesce(json_agg(json_build_object('name', private.seen_name(x.name), 'animal', x.animal) order by x.at desc), '[]') from (
         select f.at, f.animal, coalesce(n.name, left(split_part(u.email, '@', 1), 20)) as name
         from private.finds f join auth.users u on u.id = f.user_id left join private.names n on n.user_id = f.user_id
         where f.at >= private.this_week()::timestamp at time zone 'Asia/Taipei'
@@ -567,7 +582,7 @@ language sql stable security definer set search_path = '' as $$
     'kind', (select kind from private.level_likes k where k.level_id = l.id and k.user_id = auth.uid()),
     'kinds', (select coalesce(json_object_agg(kind, n), '{}') from (select kind, count(*) as n from private.level_likes k where k.level_id = l.id group by kind) x),
     'perk', private.can_react(auth.uid()),
-    'names', (select coalesce(json_agg(name order by at desc), '[]') from
+    'names', (select coalesce(json_agg(private.seen_name(name) order by at desc), '[]') from
       (select name, at from private.level_likes k where k.level_id = l.id and k.shown order by at desc limit 3) x),
     'comments', (select count(*) from private.comments c where c.level_id = l.id and not c.hidden))
   from private.levels l where l.code = private.clean_code(p_code) and not l.hidden and l.expires_at > now()
@@ -592,7 +607,7 @@ end $$;
 
 create or replace function public.picture_comments(p_code text) returns json
 language sql stable security definer set search_path = '' as $$
-  select coalesce(json_agg(json_build_object('id', c.id, 'name', c.name, 'badge', private.badge(c.user_id), 'body', c.body, 'at', c.at, 'mine', coalesce(c.user_id = auth.uid(), false),
+  select coalesce(json_agg(json_build_object('id', c.id, 'name', private.seen_name(c.name), 'badge', private.badge(c.user_id), 'body', c.body, 'at', c.at, 'mine', coalesce(c.user_id = auth.uid(), false),
       'can', coalesce(c.user_id = auth.uid(), false) or coalesce(lower(l.author) = private.account(), false) or private.is_admin()) order by c.at), '[]')
   from private.levels l join private.comments c on c.level_id = l.id
   where l.code = private.clean_code(p_code) and not l.hidden and l.expires_at > now() and not c.hidden
@@ -759,7 +774,7 @@ language sql stable security definer set search_path = '' as $$
     'n', (select count(*) from private.reviews where not hidden),
     'avg', (select round(avg(stars), 1) from private.reviews where not hidden),
     'mine', (select json_build_object('id', id, 'stars', stars, 'body', body, 'hidden', hidden) from private.reviews where user_id = auth.uid()),
-    'items', (select coalesce(json_agg(json_build_object('id', id, 'name', name, 'badge', private.badge(user_id), 'stars', stars, 'body', body, 'at', at,
+    'items', (select coalesce(json_agg(json_build_object('id', id, 'name', private.seen_name(name), 'badge', private.badge(user_id), 'stars', stars, 'body', body, 'at', at,
         'mine', coalesce(user_id = auth.uid(), false)) order by at desc), '[]')
       from (select * from private.reviews where not hidden order by at desc limit 50) x))
 $$;
@@ -1523,7 +1538,7 @@ insert into private.levels (code, title, image, delete_hash, expires_at) values
 on conflict (code) do nothing;
 create or replace function public.get_level(p_code text) returns json
 language sql stable security definer set search_path = '' as $$
-  select json_build_object('code', code, 'title', title, 'author', author, 'image', translate(encode(image, 'base64'), E'\n', ''))
+  select json_build_object('code', code, 'title', title, 'author', private.seen_name(author), 'image', translate(encode(image, 'base64'), E'\n', ''))
   from private.levels
   where code = private.clean_code(p_code) and code !~ '^OFFICIAL' and not hidden and expires_at > now()
 $$;
@@ -1893,14 +1908,15 @@ create or replace function private.class_real() returns boolean      -- 核對�
 language sql stable security definer set search_path = '' as $$
   select auth.uid() is not null and (private.is_admin() or exists (select 1 from private.class_members where user_id = auth.uid() and named))
 $$;
-create or replace function private.class_today() returns private.class_photos      -- 今天的照片（台灣時間）。還沒有就選一張：先用指定的，再用最久沒出現的
+create or replace function private.class_today() returns private.class_photos      -- 今天的照片（台灣時間）。還沒有就隨機抽一張：先用指定的，再抽沒出現過的，最後才抽出現過的（最近出現的先跳過）
 language plpgsql security definer set search_path = '' as $$
 declare d date := (now() at time zone 'Asia/Taipei')::date; p private.class_photos;
 begin
   select f.* into p from private.class_days y join private.class_photos f on f.id = y.photo where y.day = d; if p.id is not null then return p; end if;
   perform pg_advisory_xact_lock(227048);
   select f.* into p from private.class_days y join private.class_photos f on f.id = y.photo where y.day = d; if p.id is not null then return p; end if;
-  select f.* into p from private.class_photos f order by f.soon nulls last, (select max(y.day) from private.class_days y where y.photo = f.id) nulls first, f.at limit 1;
+  select f.* into p from private.class_photos f left join lateral (select max(y.day) as last from private.class_days y where y.photo = f.id) x on true
+    order by f.soon nulls last, x.last is not null, x.last >= d - (select count(*) / 2 from private.class_photos)::int, random() limit 1;
   if p.id is null then return p; end if;
   delete from private.class_pieces where day = d;                     -- 今天的照片被刪掉時，換一張重新開始
   insert into private.class_days (day, photo) values (d, p.id) on conflict (day) do update set photo = excluded.photo;

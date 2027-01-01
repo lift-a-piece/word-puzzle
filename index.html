@@ -784,7 +784,7 @@ async function byMaker(f,seen,pub){let q=await Community.maker(f,pub)||[],l;cons
 async function askNext(){if(!Community.on||S.q?.length||S.lq?.length)return next();const d=$('fr'),say=t=>{$('fr-t').textContent=t};
  $('f-err').textContent='';$('f-name').value='';$('fr-l').replaceChildren();$('fr-d').open=false;say('Finding players…');if(!d.open)d.showModal();
  let a=[];try{a=await Community.makers()}catch{}if(!d.open)return;
- say(a.length?'Choose a player, and your next maps will be the pictures they made.':'No other player has shared pictures with everyone yet. You can type a friend’s name.');$('fr-d').open=!a.length;
+ say(a.length?'Choose a player, and your next maps will be the pictures they made.':!Community.name()?'Sign in to see who made pictures. You can also type a friend’s name.':'No other player has shared pictures with everyone yet. You can type a friend’s name.');$('fr-d').open=!a.length;
  $('fr-l').replaceChildren(...a.map(m=>{const l=document.createElement('li'),b=btn('',()=>friend(m.name,b,true)),x=document.createElement('b'),y=document.createElement('span');x.textContent=m.name;y.textContent=m.n+(m.n===1?' picture':' pictures');b.append(x,y);l.append(b);return l}))}
 $('f-no').onclick=()=>{$('fr').close();next()};
 let seeking=false;
