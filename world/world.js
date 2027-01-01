@@ -35,9 +35,7 @@ const World = A => {
     return { set };
   }
 
-  /* 還沒有圖的世界，先用霧中的剪影 */
-  const ICON = ['', '<path d="M22 74V50a7 7 0 0 1 14 0V40a14 14 0 0 1 28 0v10a7 7 0 0 1 14 0v24zM48 16h4v12h-4zM12 78c8-5 13-5 19 0s12 5 19 0 12-5 19 0 12 5 19 0v8H12z"/>', '<path d="M47 82c2-14 1-20-9-27l3-3 8 5V42h4v13l9-7 3 3c-10 8-11 17-9 31z"/><circle cx="34" cy="44" r="14"/><circle cx="50" cy="33" r="17"/><circle cx="67" cy="44" r="14"/><path d="M14 82h72v4H14z"/>', '<path d="M50 26 82 44H18zM22 48h9v26h-9zM38 48h9v26h-9zM54 48h9v26h-9zM70 48h9v26h-9zM16 76h68v8H16z"/>', '<path d="M20 82V52l8-18 8 18v8h6V42l8-26 8 26v18h6v-8l8-18 8 18v30z"/>', '<path d="M24 82V56h52v26zM26 52a24 24 0 0 1 48 0zM58 34l20-16 5 6-19 16z"/><circle cx="28" cy="26" r="2.500"/><circle cx="44" cy="17" r="2"/>', ''];
-  const WORLDS = [['Whispering Forest', 50, 16, '#8ee08a', ''], ['Crystal Ocean', 82, 29, '#5fd4e8', 'radial-gradient(circle at 35% 30%,#d6fbff,#35b7cf 45%,#0c4f7d)'], ['Sakura Valley', 86, 62, '#ffb3d1', 'radial-gradient(circle at 35% 30%,#fff0f7,#f59cc2 45%,#9a74c4)'], ['Golden Desert', 65, 88, '#ffc35e', 'radial-gradient(circle at 35% 30%,#fff1c4,#eca53c 45%,#9c4a24)'], ['Frozen Kingdom', 33, 88, '#bfe8ff', 'radial-gradient(circle at 35% 30%,#fff,#a8dcf6 45%,#7a86cf)'], ['Galaxy of Dreams', 14, 62, '#c08bff', 'radial-gradient(circle at 35% 30%,#ffc1ec,#7b45c9 45%,#1f1560)'], ['Sky Island', 18, 29, '#fff0b8', 'radial-gradient(circle at 35% 30%,#fff,#9dcbf5 45%,#4b7cc9)']];
+  const WORLDS = [['Whispering Forest', 50, 16, '#8ee08a'], ['Crystal Ocean', 82, 29, '#5fd4e8'], ['Sakura Valley', 86, 62, '#ffb3d1'], ['Golden Desert', 65, 88, '#ffc35e'], ['Frozen Kingdom', 33, 88, '#bfe8ff'], ['Galaxy of Dreams', 14, 62, '#c08bff'], ['Sky Island', 18, 29, '#fff0b8']];
 
   /* 開場動畫：約 14 秒，隨時可以跳過。結束或跳過後呼叫 done */
   function intro(done = () => {}) {
@@ -49,7 +47,7 @@ const World = A => {
     S[2].insertAdjacentHTML('beforeend', piece.replace('</svg>', `<text x="28.5" y="27.300">${[...'memory'].map((c, n) => `<tspan style="--n:${n}">${c}</tspan>`).join('')}</text></svg>`));
     const pk = el('div', 'pk'), P = piko(); pk.append(P, el('div', 'pz', piece)); S[3].append(el('div', 'bg'), pk);
     const dn = el('div', 'dn'), w7 = el('div', 'w7'); dn.style.setProperty('--u', `url("${A.dawn}")`);
-    WORLDS.forEach(([n, l, t, g, bg], i) => { const u = i === 0 ? A.forest : i === 6 ? A.red : '', o = el('div', u ? 'o' : 'o fog', `<i>${u ? '' : `<svg viewBox="0 0 100 100" aria-hidden="true">${ICON[i]}</svg>`}</i>${n}`); o.style.cssText = `left:${l}%;top:${t}%;--l2:${7 + i * 14.3}%;--t2:${[58, 44, 36, 33, 36, 44, 58][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = u ? `url("${u}") ${i ? '50% 50%/cover' : '60% 12%/170%'}` : bg; w7.append(o) }); S[4].append(dn, w7);
+    WORLDS.forEach(([n, l, t, g], i) => { const u = i ? A.worlds[i - 1] : A.forest, o = el('div', 'o', `<i></i>${n}`); o.style.cssText = `left:${l}%;top:${t}%;--l2:${7 + i * 14.3}%;--t2:${[58, 44, 36, 33, 36, 44, 58][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = `url("${u}") ${i ? '50% 50%/cover' : '60% 12%/170%'}`; w7.append(o) }); S[4].append(dn, w7);
     const TXT = ['Once, every precious memory was kept safe.', 'Until one day, everything shattered.', 'Every piece was sealed by a word.', 'But every word can bring a memory back.', 'Your journey begins here.'];
     const show = n => { S.forEach((s, i) => s.classList.toggle('on', i === n || n === 1 && i === 0)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); if (n === 3) { P.classList.add('in'); T.push(setTimeout(() => { P.classList.remove('in'); cheer(P) }, 1000)) } };
     const last = () => { cap.hidden = true; skip.hidden = true; end.hidden = false; go.focus({ preventScroll: true }) };
