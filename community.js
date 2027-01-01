@@ -135,7 +135,7 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
     see.onchange = () => { pass.type = see.checked ? 'text' : 'password' };
     if (only) swap.hidden = true; else form0.push(name => { user.value = name; pass.value = ''; create = !name; err.textContent = ''; paint() });
     swap.onclick = () => { create = !create; err.textContent = ''; paint() };
-    const form = el('form', { noValidate: true, className: 'auth' }, nameL, S.box, tip, el('label', {}, el('span', { textContent: 'Password' }), pass),
+    const form = el('form', { noValidate: true, className: 'auth' }, nameL, tip, el('label', {}, el('span', { textContent: 'Password' }), pass),
       el('label', { className: 'check' }, see, el('span', { textContent: 'Show password' })), hint, err, go, swap);
     form.onsubmit = async e => {
       e.preventDefault(); if (go.disabled) return; const n = user.value.trim(), id = create && list, say = t => { err.textContent = t };
@@ -149,7 +149,7 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
       });
       if (ok) { pass.value = ''; S.clear(); see.checked = false; pass.type = 'password'; create = false; paint(); done() }
     };
-    paint(); box.replaceChildren(form); needSeat().then(y => { if (y) { list = true; paint() } });
+    paint(); box.replaceChildren(form); needSeat().then(y => { if (y) { list = true; nameL.after(S.box); paint() } });
   }
   const signOut = async () => { if (typeof Push !== 'undefined') await Push.drop(); await (await auth()).auth.signOut({ scope: 'local' }) };
   const device = () => {
