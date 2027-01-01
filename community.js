@@ -20,7 +20,7 @@ const Community = (() => {
     NO_COMMENT: 'Please type a comment first.',
     NO_LINKS: 'Links are not allowed here.',
     NO_STARS: 'Please choose 1 to 5 stars first.',
-    LOCKED: 'Invite one friend to unlock this reaction.',
+    LOCKED: 'Invite one classmate to unlock this reaction.',
     SLOW: 'You have posted many comments. Please wait a few minutes.',
     FULL: 'This picture cannot take more comments.',
     GONE: 'This picture is no longer shared.',
@@ -50,10 +50,10 @@ const Community = (() => {
     try {
       const r = await fetch(`${COMMUNITY.url}/rest/v1/rpc/${name}`, {
         method: 'POST', signal: stop.signal, body: JSON.stringify(args),
-        headers: { 'Content-Type': 'application/json', apikey: COMMUNITY.key, ...(s ? { Authorization: `Bearer ${s.access_token}` } : {}) },
+        headers: { 'Content-Type': 'application/json', apikey: COMMUNITY.key, ...(store.get('word-puzzle-pass') ? { 'x-class-pass': store.get('word-puzzle-pass') } : {}), ...(s ? { Authorization: `Bearer ${s.access_token}` } : {}) },
       });
       const text = await r.text(), body = text ? JSON.parse(text) : null;
-      if (!r.ok) throw new Error(body?.message || 'SERVER');
+      if (!r.ok) { if (body?.message === 'CLASS_ONLY' && typeof Gate !== 'undefined') Gate.lost(); throw new Error(body?.message || 'SERVER') }
       return body;
     } finally { clearTimeout(t) }
   }
@@ -68,6 +68,7 @@ const Community = (() => {
   const WHY = {
     TAKEN: 'This name is taken. If it is yours, sign in. If not, add something to it, such as your class number.',
     BAD_NAME: 'Please choose another name, with 2 to 20 characters.',
+    CLASS_ONLY: 'This account is not verified for Class 227 yet. Please go back, choose “Yes, I am.” and use the class code.',
     NOT_FOUND: 'We cannot find this name. Check the spelling, or create a new account.',
     WAIT: 'You can change your name once a day. Please try again tomorrow.',
     invalid_credentials: 'The name or password is not right.',
@@ -94,8 +95,8 @@ const Community = (() => {
   // 登入／建立帳號的表單，放在三個地方共用
   const TIP = 'We suggest your real name. When you comment on a friend’s picture, they will know it is you! Every player can see this name.', form0 = [];
   const goodName = n => [...n].length >= 2 && [...n].length <= 20 && /[\p{L}\p{N}]/u.test(n);
-  function authBox(box, done) {
-    let create = !store.get(USER);
+  function authBox(box, done, only) {             // only = 只能登入，不能建立帳號
+    let create = !only && !store.get(USER);
     const user = el('input', { maxLength: 20, autocomplete: 'username', spellcheck: false }), pass = el('input', { type: 'password', maxLength: 72 });
     const see = el('input', { type: 'checkbox' }), err = el('p', { className: 'err' }), hint = el('p', { className: 'hint' }), go = el('button', { className: 'main', type: 'submit' }), swap = el('button', { type: 'button', className: 'swap' });
     err.setAttribute('role', 'alert'); user.value = store.get(USER) || '';
@@ -106,7 +107,7 @@ const Community = (() => {
       pass.autocomplete = create ? 'new-password' : 'current-password';
     };
     see.onchange = () => { pass.type = see.checked ? 'text' : 'password' };
-    form0.push(name => { user.value = name; pass.value = ''; create = !name; err.textContent = ''; paint() });
+    if (only) swap.hidden = true; else form0.push(name => { user.value = name; pass.value = ''; create = !name; err.textContent = ''; paint() });
     swap.onclick = () => { create = !create; err.textContent = ''; paint() };
     const form = el('form', { noValidate: true, className: 'auth' }, el('label', {}, el('span', { textContent: 'Name' }), user), tip, el('label', {}, el('span', { textContent: 'Password' }), pass),
       el('label', { className: 'check' }, see, el('span', { textContent: 'Show password' })), hint, err, go, swap);
@@ -344,10 +345,10 @@ const Community = (() => {
   let stay = false;                           // 邀請畫面開著時，只有右上角的 × 能關
   function showGift(done) {                   // done = 剛解鎖；否則是邀請畫面
     const inn = !!G; $('gi-h').textContent = done ? 'New reactions unlocked!' : 'A free gift for you';
-    $('gi-t').textContent = done ? (G.friends ? 'Your friend joined and finished a puzzle.' : 'Your gift is ready.') + ' You can now use these under every picture.'
-      : `Send your link to one friend. When they create an account with it and finish one puzzle, you both unlock these reactions.${G?.friends ? ` ${G.friends} ${G.friends === 1 ? 'friend has' : 'friends have'} joined so far.` : ''}`;
+    $('gi-t').textContent = done ? (G.friends ? 'Your classmate joined and finished a puzzle.' : 'Your gift is ready.') + ' You can now use these under every picture.'
+      : `Send your link to one classmate from Class 227. When they create an account with it and finish one puzzle, you both unlock these reactions. They will need the class code, so please share it in private.${G?.friends ? ` ${G.friends} ${G.friends === 1 ? 'classmate has' : 'classmates have'} joined so far.` : ''}`;
     $('gi-in').hidden = done || !inn; $('gi-sign').hidden = done || inn; $('gi-ok').hidden = !done; $('gi-ok').textContent = 'Great!'; stay = !done; $('gi-say').textContent = '';
-    if (inn && !done) $('gi-m').value = `背單字的拼圖遊戲(Word Puzzle):\n\n答對一題就拿掉一塊，最後會看到底下藏的照片。\n用以下我的連結建立帳號並玩完一張拼圖，我們都會解鎖新表情 👍😂😮😢🙏\n${location.origin}${location.pathname}?i=${G.code}`;
+    if (inn && !done) $('gi-m').value = `背單字的拼圖遊戲(Word Puzzle):\n\n答對一題就拿掉一塊，最後會看到底下藏的照片。\n用以下我的連結建立帳號並玩完一張拼圖，我們都會解鎖新表情 👍😂😮😢🙏\n（227 班專用，第一次打開時需要班級邀請碼）\n${location.origin}${location.pathname}?i=${G.code}`;
     if (!$('gift').open) open('gift'); $('gift').scrollTop = 0;
   }
   async function invite(auto) {               // auto = 遊戲中自動跳出；已經解鎖的人不打擾
