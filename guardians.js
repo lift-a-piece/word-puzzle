@@ -21,7 +21,7 @@ const Guards = (() => {
   /* 更新名單。第一次執行時，已經收集過的直接算救出來，不播放畫面 */
   function update(s) {
     const old = new Set([...(s.path || []), ...Object.values(s.tr || {}).flatMap(t => t.path || [])].map(x => x.k)), first = !s.fr; s.fr ||= [];
-    for (let i = 0; i < 6; i++) if (!s.fr.includes(i) && (restored(s, i) || s.rare?.[L[i].k] || first && old.has(L[i].k))) { s.fr.push(i); if (!first) (s.fq ??= []).push(i) }
+    for (let i = 0; i < 6; i++) if (!s.fr.includes(i) && (restored(s, i) || first && (s.rare?.[L[i].k] || old.has(L[i].k)))) { s.fr.push(i); if (!first) (s.fq ??= []).push(i) }
     return s.fr;
   }
   const cap = t => t[0].toUpperCase() + t.slice(1);
@@ -33,7 +33,7 @@ const Guards = (() => {
       b.onclick = () => pick(i); li.append(b); return li;
     })); return fr;
   }
-  const count = s => `${update(s).length} of 6 guardians are free. ` + (s.fr.length < 6 ? 'Restore a world to free the guardian sealed inside it. A golden portrait, hidden in about 1 of every 10 maps, also breaks the seal.' : 'The badge is complete!');
+  const count = s => `${update(s).length} of 6 guardians are free. ` + (s.fr.length < 6 ? 'Restore a world to free the guardian sealed inside it. After that, you may find a golden portrait of them while you play.' : 'The badge is complete!');
   /* 守護者的卡片：台詞、重玩畫像 */
   function card(i, s) {
     const d = $('gc'); d.style.setProperty('--g', L[i].c); $('gc-i').src = url(i, true); $('gc-i').alt = full(i); $('gc-h').textContent = full(i); $('gc-w').textContent = h.names[i]; $('gc-q').textContent = `“${L[i].line}”`;

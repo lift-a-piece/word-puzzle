@@ -500,17 +500,20 @@ begin
         order by f.at desc limit 5) x) else '[]'::json end,
     'mine', (select coalesce(json_object_agg(animal, n), '{}') from (select animal, count(*) as n from private.finds where user_id = auth.uid() group by animal) m));
 end $$;
-create or replace function public.draw_rare() returns text          -- 完成一張後抽下一張；沒抽到是 null
+drop function if exists public.draw_rare();
+create or replace function public.draw_rare(p_free text[] default null) returns text   -- 完成一張後抽下一張；沒抽到是 null。p_free = 已經救出來的守護者，只會抽到這些
 language plpgsql security definer set search_path = '' as $$
 declare r private.rare_draws; k text;
 begin
   if private.account() is null then raise exception 'SIGN_IN'; end if;
   insert into private.rare_draws (user_id) values (auth.uid()) on conflict do nothing;
   select * into r from private.rare_draws where user_id = auth.uid() for update;
-  if r.pending is not null then return r.pending; end if;
+  if r.pending is not null and (p_free is null or r.pending = any (p_free)) then return r.pending; end if;
+  if cardinality(p_free) = 0 then return null; end if;
   if not private.rare_is_on() or r.drawn_at > now() - interval '30 seconds' then return null; end if;   -- 太快就不算，避免一直重抽
   if random() < 0.07 or r.since >= 15 then
     select a into k from unnest(array['p', 't', 'c', 's', 'd', 'o']) a
+      where p_free is null or a = any (p_free)
       order by exists (select 1 from private.finds f where f.user_id = auth.uid() and f.animal = a), random() limit 1;
   end if;
   update private.rare_draws set pending = k, since = case when k is null then r.since + 1 else 0 end, drawn_at = now() where user_id = auth.uid();
@@ -525,9 +528,9 @@ begin
   insert into private.finds (user_id, animal) values (auth.uid(), p_animal);
   return true;
 end $$;
-revoke execute on function private.badge(uuid), private.rare_is_on(), public.lucky(), public.draw_rare(), public.claim_rare(text) from public, anon, authenticated;
+revoke execute on function private.badge(uuid), private.rare_is_on(), public.lucky(), public.draw_rare(text[]), public.claim_rare(text) from public, anon, authenticated;
 grant execute on function public.lucky() to anon, authenticated;
-grant execute on function public.draw_rare(), public.claim_rare(text) to authenticated;
+grant execute on function public.draw_rare(text[]), public.claim_rare(text) to authenticated;
 
 -- ---------- 單字排行榜 ----------
 create table if not exists private.scores (        -- 總榜：登入的玩家都會加入，每個級數一列
