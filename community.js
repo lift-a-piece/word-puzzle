@@ -261,7 +261,7 @@ const Community = (() => {
     const no = ++bellT, show = n => { if (no === bellT) document.querySelectorAll('.bell').forEach(b => { b.hidden = !s || !plOn; b.classList.toggle('lit', n > 0); b.querySelector('b').textContent = n > 99 ? '99+' : n || ''; b.setAttribute('aria-label', n ? `Menu: ${n} new` : 'Menu') }) };
     if (!s) { got = null; toggle(null) }
     if (!s || !plOn) { show(0); return null }
-    const r = await rpc('my_likes'); r.people ??= new Set(r.items.map(x => x.name.toLowerCase())).size; r.total ??= r.items.length; show(r.unread + (r.c_unread || 0)); if (no === bellT) { got = r; fill() } return r;
+    const r = await rpc('my_likes'); r.people ??= new Set(r.items.map(x => x.name.toLowerCase())).size; r.total ??= r.items.length; const lt = await (hooks.letters?.() ?? 0).catch?.(() => hooks.news?.()?.n || 0) || 0; show(r.unread + (r.c_unread || 0) + lt); if (no === bellT) { got = r; fill() } return r;
   }
   // 選單：從鈴鐺旁邊滑出來。got = 最近一次讀到的讚
   let got = null, at = null;
@@ -270,6 +270,9 @@ const Community = (() => {
     const m = hooks.menu(); $('mn-nn').textContent = store.get(USER) || ''; $('mn-wn').textContent = m.missed || ''; $('mn-r').hidden = !m.rank;
     $('mn-ln').textContent = got ? people(got.people) : ''; $('mn-new').hidden = !got?.unread; $('mn-new').textContent = got?.unread ? `${got.unread} new` : '';
     $('mn-i').hidden = !gOn; $('mn-in').textContent = G?.friends ? `${G.friends} joined` : '';
+    { const n = hooks.news?.(), E = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12.5H3z"/><path d="M3.3 6.400 12 13l8.700-6.600" fill="none"/></svg>';
+      $('mn-m').hidden = !n; $('mn-mnew').hidden = !n?.n; $('mn-mnew').textContent = n?.n ? `${n.n} new` : '';
+      $('mn-lt').replaceChildren(...(n?.list || []).slice(0, 3).map(x => { const b = el('button', { type: 'button', className: 'mn-let', innerHTML: E }); b.append(el('span', { textContent: `${x.name} sent you a letter!` })); b.onclick = () => { const a = at; toggle(null); a?.focus({ preventScroll: true }); hooks.letter(x) }; return b })) }
     $('mn-c').hidden = got?.c_total == null; $('mn-cn').textContent = got?.c_total || ''; $('mn-cnew').hidden = !got?.c_unread; $('mn-cnew').textContent = got?.c_unread ? `${got.c_unread} new` : '';
   }
   function toggle(b) {                        // b = 按下的鈴鐺；null = 關閉
@@ -509,7 +512,7 @@ const Community = (() => {
     const item = (id, f) => { $(id).onclick = () => { const b = at; toggle(null); f(b) } };
     item('mn-n', b => { b.focus({ preventScroll: true }); openRename() }); $('rn-f').onsubmit = e => { e.preventDefault(); rename() };
     twice($('pf-out'), 'Tap again to sign out', async () => { try { await signOut() } catch {} $('ren').close(); await account(); refresh().catch(() => {}) });
-    item('mn-w', b => hooks.review(b)); item('mn-r', b => hooks.ranks(b)); item('mn-l', b => { b.focus({ preventScroll: true }); openNews(false) }); item('mn-c', b => { b.focus({ preventScroll: true }); openNews(true) });
+    item('mn-m', () => hooks.letter()); item('mn-w', b => hooks.review(b)); item('mn-r', b => hooks.ranks(b)); item('mn-l', b => { b.focus({ preventScroll: true }); openNews(false) }); item('mn-c', b => { b.focus({ preventScroll: true }); openNews(true) });
     document.addEventListener('click', e => { if (at && !$('menu').contains(e.target) && !at.contains(e.target)) toggle(null) });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && at) { const b = at; toggle(null); b.focus() } });
     { const c = code8(new URLSearchParams(location.search).get('i')); if (c.length === 8) store.set(INV, c) }
@@ -534,5 +537,5 @@ const Community = (() => {
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();

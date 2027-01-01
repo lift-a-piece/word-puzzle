@@ -1,4 +1,4 @@
--- 更新：雙人對戰 Word Conquest、評價、後台關係圖與邀請樹、邀請朋友與更多表情、稀有動物、用名字登入與改名、照片的留言與公開按讚、標註上傳者實際名字、單字排行榜、玩家名單。不會刪除照片或帳號，可以重複執行。
+-- 更新：私人英文信 A Letter for You、雙人對戰 Word Conquest、評價、後台關係圖與邀請樹、邀請朋友與更多表情、稀有動物、用名字登入與改名、照片的留言與公開按讚、標註上傳者實際名字、單字排行榜、玩家名單。不會刪除照片或帳號，可以重複執行。
 
 -- 用製作者名字找照片。by_name = 上傳的人知道輸入名字就能玩；以前只給代碼的照片維持 false
 alter table private.levels add column if not exists by_name boolean not null default false;
@@ -1034,6 +1034,260 @@ revoke execute on function private.duel_name(uuid), private.duel_pic(text), priv
   public.duel_ready(uuid, boolean), public.duel_take(uuid, int, int), public.duel_leave(uuid) from public, anon, authenticated;
 grant execute on function public.duel_mine(), public.duel_make(int), public.duel_join(text), public.duel_state(uuid),
   public.duel_ready(uuid, boolean), public.duel_take(uuid, int, int), public.duel_leave(uuid) to authenticated;
+
+-- ---------- A Letter for You：玩家之間的私人英文信。只有寄件者和收件者讀得到；被檢舉的那一封，管理員也讀得到 ----------
+create table if not exists private.letters (
+  id        uuid primary key default gen_random_uuid(),
+  from_id   uuid not null references auth.users on delete cascade,
+  to_id     uuid not null references auth.users on delete cascade,
+  mode      text not null check (mode in ('own', 'fun')),
+  theme     text not null default '',
+  body      text not null,
+  at        timestamptz not null default now(),
+  solved_at timestamptz,                           -- 收件者拼完的時間
+  saved     boolean not null default false,        -- 收件者收藏：不會過期
+  liked_at  timestamptz,
+  from_seen timestamptz not null default now(),    -- 兩邊各自看到哪裡，用來算鈴鐺的新通知
+  to_seen   timestamptz not null default '-infinity',
+  from_gone boolean not null default false,        -- 從自己的信箱刪除；兩邊都刪除就真的刪掉
+  to_gone   boolean not null default false,
+  report    text, report_by uuid, report_at timestamptz
+);
+create index if not exists letters_from on private.letters (from_id, at);
+create index if not exists letters_to on private.letters (to_id, at);
+create table if not exists private.letter_notes (
+  id uuid primary key default gen_random_uuid(),
+  letter_id uuid not null references private.letters on delete cascade,
+  user_id uuid not null references auth.users on delete cascade,
+  body text not null, at timestamptz not null default now()
+);
+create index if not exists letter_notes_l on private.letter_notes (letter_id, at);
+create table if not exists private.letter_sent (   -- 只用來計算每日上限，刪掉信也算數
+  from_id uuid not null references auth.users on delete cascade, to_id uuid not null, at timestamptz not null default now()
+);
+create table if not exists private.letter_blocks (
+  user_id uuid not null references auth.users on delete cascade, other uuid not null references auth.users on delete cascade, primary key (user_id, other)
+);
+create table if not exists private.letter_off (user_id uuid primary key references auth.users on delete cascade);    -- 不收信
+create table if not exists private.letter_bans (user_id uuid primary key references auth.users on delete cascade);   -- 管理員停用寄信
+alter table private.letters enable row level security;
+alter table private.letter_notes enable row level security;
+alter table private.letter_sent enable row level security;
+alter table private.letter_blocks enable row level security;
+alter table private.letter_off enable row level security;
+alter table private.letter_bans enable row level security;
+
+create or replace function private.letter_words(t text) returns int       -- 英文單字數，和網頁的算法相同
+language sql immutable set search_path = '' as $$
+  select count(*)::int from regexp_matches(t, '[A-Za-z]+(?:[''’-][A-Za-z]+)*', 'g')
+$$;
+create or replace function private.letter_text(t text) returns text       -- 保留換行，去掉看不見的字元
+language sql immutable set search_path = '' as $$
+  select btrim(regexp_replace(regexp_replace(regexp_replace(replace(coalesce(t, ''), E'\r', ''), '[\u0001-\u0009\u000b-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]', ' ', 'g'), ' *\n *', E'\n', 'g'), '\n{3,}', E'\n\n', 'g'), E' \n')
+$$;
+create or replace function private.letter_shut(a uuid, b uuid) returns boolean      -- 兩個人之間有任何一方封鎖
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.letter_blocks where (user_id = a and other = b) or (user_id = b and other = a))
+$$;
+create or replace function private.letter_mine(p_id uuid) returns private.letters   -- 我寄的或寄給我的、沒刪除、沒過期；否則是空的
+language sql stable security definer set search_path = '' as $$
+  select l.* from private.letters l where l.id = p_id and ((l.to_id = auth.uid() and not l.to_gone) or (l.from_id = auth.uid() and not l.from_gone))
+    and (l.saved or l.at > now() - interval '90 days')
+$$;
+
+create or replace function public.letter_people() returns json            -- 收件者名單：登入的玩家都看得到名字
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  return (select coalesce(json_agg(x.name order by lower(x.name)), '[]') from (
+    select private.duel_name(u.id) as name from auth.users u left join private.names n on n.user_id = u.id
+    where u.email like '%@lift-a-piece.github.io' and (n.user_id is not null or u.email not like 'p-%') and u.id <> auth.uid()
+      and not exists (select 1 from private.letter_off o where o.user_id = u.id) and not private.letter_shut(u.id, auth.uid())
+    limit 5000) x where x.name <> '');
+end $$;
+
+create or replace function public.letters_mine() returns json              -- 信箱。沒拼完的信不會送出內容
+language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  return (with l as (
+      select l.*, l.to_id = me as inn, (select max(n.at) from private.letter_notes n where n.letter_id = l.id and n.user_id <> me) as n_at,
+        (select count(*) from private.letter_notes n where n.letter_id = l.id) as notes
+      from private.letters l where ((l.to_id = me and not l.to_gone) or (l.from_id = me and not l.from_gone)) and (l.saved or l.at > now() - interval '90 days')),
+    x as (select l.id, l.inn, private.duel_name(case when l.inn then l.from_id else l.to_id end) as name, l.at, l.solved_at is not null as solved, l.liked_at is not null as liked,
+        l.inn and l.saved as saved, l.notes, case when l.saved and l.inn then null else l.at + interval '90 days' end as until,
+        case when l.inn then greatest(l.at, l.n_at) > l.to_seen else coalesce(greatest(l.liked_at, l.n_at) > l.from_seen, false) end as new
+      from l order by l.at desc limit 400)
+    select json_build_object('unread', (select count(*) from x where x.new), 'letters', (select coalesce(json_agg(x order by x.at desc), '[]') from x),
+      'off', exists (select 1 from private.letter_off where user_id = me), 'banned', exists (select 1 from private.letter_bans where user_id = me),
+      'blocked', (select coalesce(json_agg(private.duel_name(b.other)), '[]') from private.letter_blocks b where b.user_id = me)));
+end $$;
+
+create or replace function public.letter_open(p_id uuid) returns json      -- 一封信的內容，只有雙方拿得到
+language plpgsql stable security definer set search_path = '' as $$
+declare me uuid := auth.uid(); l private.letters := private.letter_mine(p_id);
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if l.id is null then raise exception 'NO_LETTER'; end if;
+  return json_build_object('id', l.id, 'inn', l.to_id = me, 'from', private.duel_name(l.from_id), 'to', private.duel_name(l.to_id), 'body', l.body, 'mode', l.mode, 'theme', l.theme, 'at', l.at,
+    'solved', l.solved_at is not null, 'liked', l.liked_at is not null, 'saved', l.to_id = me and l.saved, 'shut', private.letter_shut(l.from_id, l.to_id),
+    'notes', (select coalesce(json_agg(json_build_object('id', n.id, 'name', private.duel_name(n.user_id), 'body', n.body, 'at', n.at, 'mine', n.user_id = me) order by n.at), '[]') from private.letter_notes n where n.letter_id = l.id));
+end $$;
+
+create or replace function public.letter_send(p_to text, p_mode text, p_theme text, p_body text) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); t text := private.letter_text(p_body); o uuid; n int; r uuid;
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if exists (select 1 from private.letter_bans where user_id = me) then raise exception 'L_BANNED'; end if;
+  o := private.name_owner(lower(private.tidy_name(p_to)));
+  if o is null then raise exception 'NO_PLAYER'; end if;
+  if o = me then raise exception 'L_SELF'; end if;
+  if exists (select 1 from private.letter_off where user_id = o) or private.letter_shut(me, o) then raise exception 'L_CLOSED'; end if;
+  if p_mode not in ('own', 'fun') or p_mode is null or (p_mode = 'fun' and coalesce(p_theme, '') !~ '^[a-z]{2,20}$') then raise exception 'L_BAD'; end if;
+  n := private.letter_words(t);
+  if n < (case p_mode when 'own' then 150 else 20 end) then raise exception 'L_SHORT'; end if;
+  if char_length(t) > 4000 then raise exception 'L_LONG'; end if;
+  if t ~* '(https?:|www\.)' then raise exception 'NO_LINKS'; end if;
+  perform pg_advisory_xact_lock(4204, hashtext(me::text));
+  delete from private.letter_sent where at < now() - interval '2 days';
+  if (select count(*) from private.letter_sent where from_id = me and at > now() - interval '1 day') >= 10 then raise exception 'L_DAY'; end if;
+  if (select count(*) from private.letter_sent where from_id = me and to_id = o and at > now() - interval '1 day') >= 3 then raise exception 'L_SAME'; end if;
+  insert into private.letter_sent values (me, o);
+  insert into private.letters (from_id, to_id, mode, theme, body) values (me, o, p_mode, case when p_mode = 'fun' then p_theme else '' end, t) returning id into r;
+  return r;
+end $$;
+
+create or replace function public.letter_seen(p_ids uuid[]) returns void   -- 看過通知
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  update private.letters set to_seen = now() where to_id = auth.uid() and id = any(p_ids);
+  update private.letters set from_seen = now() where from_id = auth.uid() and id = any(p_ids);
+end $$;
+
+create or replace function public.letter_mark(p_id uuid, p_what text, p_on boolean) returns json      -- 收件者：拼完、按讚、收藏
+language plpgsql security definer set search_path = '' as $$
+declare l private.letters := private.letter_mine(p_id);
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if l.id is null or l.to_id <> auth.uid() then raise exception 'NO_LETTER'; end if;
+  if p_what = 'done' then update private.letters set solved_at = coalesce(solved_at, now()) where id = l.id;
+  elsif l.solved_at is null then raise exception 'L_FIRST';
+  elsif p_what = 'like' then update private.letters set liked_at = case when p_on then coalesce(liked_at, now()) end where id = l.id;
+  elsif p_what = 'save' then
+    if p_on is not true and l.at < now() - interval '90 days' then raise exception 'L_OLD'; end if;
+    update private.letters set saved = coalesce(p_on, false) where id = l.id;
+  else raise exception 'L_BAD'; end if;
+  return public.letter_open(l.id);
+end $$;
+
+create or replace function public.letter_note(p_id uuid, p_body text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); l private.letters := private.letter_mine(p_id); t text := private.clean_text(p_body, 500);
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if l.id is null then raise exception 'NO_LETTER'; end if;
+  if l.solved_at is null then raise exception 'L_FIRST'; end if;
+  if exists (select 1 from private.letter_bans where user_id = me) then raise exception 'L_BANNED'; end if;
+  if private.letter_shut(l.from_id, l.to_id) then raise exception 'L_CLOSED'; end if;
+  if t = '' then raise exception 'NO_COMMENT'; end if;
+  if t ~* '(https?:|www\.)' then raise exception 'NO_LINKS'; end if;
+  perform pg_advisory_xact_lock(4204, hashtext(me::text));
+  if (select count(*) from private.letter_notes where user_id = me and at > now() - interval '10 minutes') >= 10 then raise exception 'SLOW'; end if;
+  if (select count(*) from private.letter_notes where letter_id = l.id) >= 200 then raise exception 'FULL'; end if;
+  insert into private.letter_notes (letter_id, user_id, body) values (l.id, me, t);
+  return public.letter_open(l.id);
+end $$;
+
+create or replace function public.letter_note_delete(p_id uuid) returns void        -- 只能刪自己寫的回覆
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  delete from private.letter_notes n using private.letters l where n.id = p_id and n.user_id = auth.uid() and l.id = n.letter_id and l.report_at is null;
+end $$;
+
+create or replace function public.letter_delete(p_id uuid) returns void    -- 從自己的信箱刪除。被檢舉的信等管理員處理完
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  update private.letters set to_gone = true, saved = false where id = p_id and to_id = auth.uid();
+  update private.letters set from_gone = true where id = p_id and from_id = auth.uid();
+  delete from private.letters where id = p_id and to_gone and from_gone and report_at is null;
+end $$;
+
+create or replace function public.letter_report(p_id uuid, p_reason text) returns void       -- 檢舉後，這封信從檢舉人的信箱拿掉，管理員看得到內容
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); l private.letters := private.letter_mine(p_id);
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if l.id is null then raise exception 'NO_LETTER'; end if;
+  if p_reason is null or p_reason not in ('bully', 'unsafe', 'other') then raise exception 'L_BAD'; end if;
+  update private.letters set report = coalesce(report, p_reason), report_by = coalesce(report_by, me), report_at = coalesce(report_at, now()),
+    to_gone = to_gone or to_id = me, from_gone = from_gone or from_id = me where id = l.id;
+end $$;
+
+create or replace function public.letter_block(p_name text, p_on boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+declare o uuid := private.name_owner(lower(private.tidy_name(p_name)));
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if o is null then raise exception 'NO_PLAYER'; end if;
+  if o = auth.uid() then raise exception 'L_SELF'; end if;
+  if p_on then insert into private.letter_blocks values (auth.uid(), o) on conflict do nothing;
+  else delete from private.letter_blocks where user_id = auth.uid() and other = o; end if;
+end $$;
+
+create or replace function public.letter_accept(p_on boolean) returns void          -- 要不要收信
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if coalesce(p_on, true) then delete from private.letter_off where user_id = auth.uid();
+  else insert into private.letter_off values (auth.uid()) on conflict do nothing; end if;
+end $$;
+
+create or replace function public.admin_letters() returns json             -- 管理員只拿得到被檢舉的信
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return json_build_object(
+    'reports', (select coalesce(json_agg(json_build_object('id', l.id, 'from', private.duel_name(l.from_id), 'to', private.duel_name(l.to_id), 'by', private.duel_name(l.report_by), 'why', l.report, 'body', l.body, 'at', l.at,
+        'banned', exists (select 1 from private.letter_bans b where b.user_id = l.from_id),
+        'notes', (select coalesce(json_agg(json_build_object('name', private.duel_name(n.user_id), 'body', n.body) order by n.at), '[]') from private.letter_notes n where n.letter_id = l.id)) order by l.report_at desc), '[]')
+      from private.letters l where l.report_at is not null),
+    'bans', (select coalesce(json_agg(json_build_object('id', b.user_id, 'name', private.duel_name(b.user_id))), '[]') from private.letter_bans b));
+end $$;
+create or replace function public.admin_letter(p_id uuid, p_action text) returns void        -- p_id = 信；unban 時是帳號
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  if p_action = 'delete' then delete from private.letters where id = p_id and report_at is not null;
+  elsif p_action = 'clear' then
+    update private.letters set report = null, report_by = null, report_at = null where id = p_id;
+    delete from private.letters where id = p_id and to_gone and from_gone;
+  elsif p_action = 'ban' then
+    insert into private.letter_bans select case when l.report_by = l.from_id then l.to_id else l.from_id end from private.letters l where l.id = p_id and l.report_at is not null on conflict do nothing;
+  elsif p_action = 'unban' then delete from private.letter_bans where user_id = p_id;
+  else raise exception 'L_BAD'; end if;
+end $$;
+
+create or replace function private.purge() returns void
+language sql security definer set search_path = '' as $$
+  delete from private.levels where expires_at < now();
+  delete from private.uploads where at < now() - interval '2 days';
+  delete from private.real_names n where not exists (select 1 from private.levels l where private.maker_key(l) = n.key);
+  delete from private.duels where greatest(blue_seen, red_seen, created_at) < now() - interval '1 day';
+  delete from private.letters where at < now() - interval '90 days' and not saved;
+  delete from private.letter_sent where at < now() - interval '2 days';
+$$;
+revoke execute on function private.purge(), private.letter_words(text), private.letter_text(text), private.letter_shut(uuid, uuid), private.letter_mine(uuid),
+  public.letter_people(), public.letters_mine(), public.letter_open(uuid), public.letter_send(text, text, text, text), public.letter_seen(uuid[]), public.letter_mark(uuid, text, boolean),
+  public.letter_note(uuid, text), public.letter_note_delete(uuid), public.letter_delete(uuid), public.letter_report(uuid, text), public.letter_block(text, boolean), public.letter_accept(boolean),
+  public.admin_letters(), public.admin_letter(uuid, text) from public, anon, authenticated;
+grant execute on function public.letter_people(), public.letters_mine(), public.letter_open(uuid), public.letter_send(text, text, text, text), public.letter_seen(uuid[]), public.letter_mark(uuid, text, boolean),
+  public.letter_note(uuid, text), public.letter_note_delete(uuid), public.letter_delete(uuid), public.letter_report(uuid, text), public.letter_block(text, boolean), public.letter_accept(boolean),
+  public.admin_letters(), public.admin_letter(uuid, text) to authenticated;
 
 -- ---------- 檢查資料庫和這份檔案是否相同：只回傳每個功能內容的指紋，沒有任何玩家資料 ----------
 create or replace function public.db_check() returns json
