@@ -54,7 +54,7 @@ const Bag = (() => {
     const own = k => !k || (s.own || []).includes(k), W = s.wear || '';
     const on = k => k === 'cap' ? hat(W) : k === fit(W), sel = k => k === 'cap' ? hat(trial) : k === fit(trial);
     $('cl-l').replaceChildren(...SET.map(([k, name, cost]) => {
-      const b = el('button', (own(k) ? 'own' : '') + (k === 'cap' ? ' hat' : ''), `<span><img src="${k === 'cap' ? 'ui/cap.webp' : k ? `piko/w-${k}.webp` : 'piko/body.webp'}" alt="" loading="lazy"></span><b></b><small>${on(k) ? 'Wearing' : own(k) ? 'Yours' : COIN + cost}</small>`);
+      const b = el('button', own(k) ? 'own' : '', `<span><img src="ui/c-${k || 'lex'}.webp" alt="" loading="lazy"></span><b></b><small>${on(k) ? 'Wearing' : own(k) ? 'Yours' : COIN + cost}</small>`);
       b.type = 'button'; b.querySelector('b').textContent = name; b.setAttribute('aria-pressed', sel(k)); b.setAttribute('aria-label', `${name}, ${on(k) ? 'wearing now' : own(k) ? 'yours' : n$(cost)}`); b.dataset.k = k;
       b.onclick = () => { trial = k === 'cap' ? mix(fit(trial), !hat(trial)) : mix(k, hat(trial)); draw(); rig?.react(); $('cl-l').querySelector(`[data-k="${k}"]`).focus({ preventScroll: true }) }; return b }));
     const part = SET.filter(([k]) => sel(k)), buy = part.filter(([k]) => !own(k)), cost = buy.reduce((a, x) => a + x[2], 0), go = $('cl-go'), same = trial === W;
