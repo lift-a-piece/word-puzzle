@@ -109,7 +109,7 @@ const Conquest = (() => {
     }
   }
   const SVG = 'http://www.w3.org/2000/svg', svg = (t, a) => { const e = document.createElementNS(SVG, t); for (const k in a) e.setAttribute(k, a[k]); return e };
-  async function picture() {                 // 兩邊用同一張。照片剛好被刪除或讀不到時，兩邊都換成同一張老鷹
+  async function picture() {                 // 兩邊用同一張。照片剛好被刪除或讀不到時，兩邊都換成同一張世界的圖
     const p = D.pic, key = D.id + D.round; if (pic?.key === key) return; pic = { key }; $('cq-pic').replaceChildren(); $('cq-by').textContent = '';
     let src = h.animal(p), by = '', title = '';
     if (!src) for (let i = 0; i < 3 && !src; i++) { try { const l = await Community.getLevel(p); if (!l) break; src = l.src; by = l.author; title = l.title } catch { await new Promise(r => setTimeout(r, 1200)) } }
