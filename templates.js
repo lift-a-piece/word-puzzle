@@ -168,12 +168,14 @@ Police followed the smell and found {a:animal} working together with {a:job}. In
     return { v: k === 'food' && loose(t) ? t : single(t) };
   }
   const KNOWN = new Set('taipei taiwan kaohsiung taichung tainan hualien taitung keelung hsinchu chiayi yilan tokyo osaka kyoto japan korea seoul china beijing shanghai hong kong singapore thailand bangkok vietnam india london england paris france italy rome germany berlin spain canada australia sydney america new york africa europe asia egypt mars venus jupiter saturn disneyland antarctica iceland hawaii hogwarts costco mcdonald\'s'.split(' ').concat(['hong kong', 'new york', 'new zealand', 'los angeles', 'taipei 101']));
+  /* 玩家填的字前後各有一個看不見的記號，跟著信一起寄出，letters.js 用它畫螢光筆 */
+  const MARK = '\u2063', hi = v => MARK + v + MARK, tag = (r, v) => r.endsWith(v) ? r.slice(0, r.length - v.length) + hi(v) : hi(r);
   function fill(text, a) {
     return text.replace(/\{(\^?)(?:([asn]):)?(\w+)\}/g, (_, cap, how, k) => {
-      const v = a[k], r = how === 'a' ? withA(v) : how === 's' ? (loose(v) || many(v) ? v : plural(v)) : how === 'n' ? a.num + ' ' + (loose(v) ? 'plates of ' + v : many(v) ? 'plates of ' + v : plural(v)) : v;
+      const v = a[k], r = how === 'a' ? tag(withA(v), v) : how === 's' ? hi(loose(v) || many(v) ? v : plural(v)) : how === 'n' ? hi(a.num) + ' ' + (loose(v) || many(v) ? 'plates of ' + hi(v) : hi(plural(v))) : hi(v);
       return cap ? up(r) : r;
-    }).replace(/(^|[.!?]["”]?\s+|\n)([a-z])/g, (_, p, c) => p + c.toUpperCase());
+    }).replace(/(^\u2063?|[.!?]\u2063?["”]?\s+\u2063?|\n\u2063?)([a-z])/g, (_, p, c) => p + c.toUpperCase());
   }
   const write = (theme, n, a) => fill(THEMES[theme].text[n], a);
-  return { ASK, THEMES, clean, write, fill, an, plural, single };
+  return { MARK, ASK, THEMES, clean, write, fill, an, plural, single };
 })();

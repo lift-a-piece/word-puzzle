@@ -12,7 +12,19 @@ const Letters = (() => {
   };
   const say = e => TEXT[e.message] || 'We cannot reach the letter service right now. Please check your connection and try again.';
   const get = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }, set = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)) } catch {} };
-  const words = t => (t.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || []).length;          // 和資料庫的算法相同
+  /* 螢光筆：兩個看不見的記號中間就是玩家自己填的字 */
+  const MK = SURPRISE.MARK, bare = t => t.replaceAll(MK, '');
+  const glow = t => t.split(MK).map((v, i) => i % 2 && v ? el('mark', { textContent: v }) : v).filter(Boolean);
+  const pull = b => { const r = []; let t = ''; b.split(MK).forEach((v, i) => { if (i % 2) r.push([t.length, t.length + v.length]); t += v }); return { t, r } };
+  const push = ({ t, r }) => { let o = '', at = 0; for (const [a, b] of r) { if (b <= a || a < at) continue; o += t.slice(at, a) + t.slice(a, b).split('\n').map(v => v && MK + v + MK).join('\n'); at = b } return o + t.slice(at) };
+  const even = a => { let on = false; return a.map(r => { const n = r.split(MK).length - 1, t = (on ? MK : '') + r; if (n % 2) on = !on; return on ? t + MK : t }) };   // 切開以後，每一段的記號都成對
+  const lines = p => even(p.replace(/(\S*[.!?…]\u2063?["”’')]*)(\s+)(?=\S)/g, (_, a, b) => a + b + (/^[“"(]*(mr|mrs|ms|dr|st)\.$/i.test(a) ? '' : '\0')).split('\0'));   // 一句一句切開
+  function retype(o, v) {                     // 修改文字時，讓記號跟著原本的字移動
+    const t = o.t; let p = 0, q = 0; while (p < t.length && p < v.length && t[p] === v[p]) p++; while (q < t.length - p && q < v.length - p && t[t.length - 1 - q] === v[v.length - 1 - q]) q++;
+    const e = t.length - q, add = v.slice(p, v.length - q), d = add.length - (e - p), more = e === p && /^[\w'’-]+$/.test(add);
+    o.r = o.r.map(([a, b]) => b === p && more ? [a, b + d] : b <= p ? [a, b] : a >= e ? [a + d, b + d] : a >= p && b <= e && (a > p || b < e) ? null : [a <= p ? a : p + add.length, b >= e ? b + d : p]).filter(Boolean); o.t = v;
+  }
+  const words = t => (bare(t).match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || []).length;          // 和資料庫的算法相同
   const when = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
   const face = n => { const e = el('span', { className: 'av ' + 'abcd'[[...n.toLowerCase()].reduce((t, x) => t + x.charCodeAt(0), 0) % 4], textContent: n[0] }); e.setAttribute('aria-hidden', true); return e };
   const btn = (t, f, c = '') => { const b = el('button', { type: 'button', textContent: t, className: c }); if (f) b.onclick = () => f(b); return b };
@@ -28,13 +40,16 @@ const Letters = (() => {
     for (const p of text.split('\n')) {
       let line = ''; if (!p.trim()) { out.push(''); continue }
       for (const v of p.split(/\s+/)) {
-        const t = line ? line + ' ' + v : v; if (x.measureText(t).width <= w) { line = t; continue }
+        const t = line ? line + ' ' + v : v; if (x.measureText(bare(t)).width <= w) { line = t; continue }
         if (line) out.push(line); line = '';
-        for (const c of v) if (x.measureText(line + c).width > w) { out.push(line); line = c } else line += c;
+        for (const c of v) if (x.measureText(bare(line + c)).width > w) { out.push(line); line = c } else line += c;
       }
       out.push(line);
     }
-    return out;
+    return even(out);
+  }
+  function ink(x, r, a, b, s) {               // 寫一行字，玩家填的字先畫螢光筆
+    r.split(MK).forEach((v, i) => { if (!v) return; const w = x.measureText(v).width; if (i % 2) { const c = x.fillStyle; x.fillStyle = '#ffe252'; x.fillRect(a - 4, b - s * .8, w + 8, s * 1.1); x.fillStyle = c } x.fillText(v, a, b); a += w });
   }
   function paper(x, W, H, edge) {             // 米黃色信紙：纖維、邊緣變深、細框線
     const r = rand(77), g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#f8efda'); g.addColorStop(.5, '#f4e8cb'); g.addColorStop(1, '#eedcb6'); x.fillStyle = g; x.fillRect(0, 0, W, H);
@@ -49,21 +64,17 @@ const Letters = (() => {
     x.strokeStyle = '#ffffff38'; x.lineWidth = r * .05; x.beginPath(); x.arc(0, 0, r * .74, 0, 7); x.stroke(); x.scale(r / 19, r / 19); x.translate(-10.5, -12.5); x.fillStyle = '#f0c9c4'; x.fill(new Path2D('M3 8h5.2a2.6 2.6 0 1 1 4.6 0H18v5.2a2.6 2.6 0 1 1 0 4.6V22H3z')); x.restore();
   }
   const line = (x, t, a, b, size, w, right) => { do x.font = `${size}px ${SCRIPT}`; while (x.measureText(t).width > w && (size -= 2) > 20); x.textAlign = right ? 'right' : 'left'; x.fillText(t, a, b); x.textAlign = 'left' };
-  /* 拼圖用的信：寬 960，長信就加長，手機上字才不會太小 */
+  /* 拼圖用的信：只寫 Dear，內文等拼完才一句句出現 */
   async function render(l) {
-    const dear = `Dear ${l.to},`, W = 960, PAD = 92, w = W - PAD * 2, K = 1.6; await fonts(dear + l.from + 'Sincerely' + l.body.slice(0, 200));
-    const c = document.createElement('canvas'), x = c.getContext('2d'); let s = 35, rows, H;
-    for (; ; s--) { x.font = `${s}px ${SERIF}`; rows = wrap(x, l.body, w); H = 250 + rows.reduce((t, r) => t + (r ? s * 1.42 : s * .7), 0) + 290; if (H <= 2600 || s <= 29) break }
-    H = Math.max(1200, Math.ceil(H)); const gap = Math.min(1.3, (H - 540) / Math.max(1, rows.reduce((t, r) => t + (r ? s * 1.42 : s * .7), 0)));
-    c.width = W * K; c.height = H * K; x.scale(K, K); paper(x, W, H, 26); x.fillStyle = '#3a1d16'; x.textBaseline = 'alphabetic'; line(x, dear, PAD, 170, 76, w);
-    x.font = `${s}px ${SERIF}`; let y = 240; for (const r of rows) { y += (r ? s * 1.42 : s * .7) * gap; if (r) x.fillText(r, PAD, y) }
-    line(x, 'Sincerely,', W - PAD, H - 190, 60, w, true); line(x, l.from, W - PAD, H - 108, 72, w * .62, true); seal(x, PAD + 62, H - 142, 56);
+    const dear = `Dear ${l.to},`, W = 960, H = 1200, PAD = 92, K = 1.6; await fonts(dear);
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W * K; c.height = H * K; x.scale(K, K); paper(x, W, H, 26); x.fillStyle = '#3a1d16'; x.textBaseline = 'alphabetic';
+    line(x, dear, PAD, 190, 88, W - PAD * 2); seal(x, W / 2, H - 190, 74);
     return { src: c.toDataURL('image/jpeg', .88), h: H };
   }
   /* 9:16 分享圖片。太長就分成幾張 */
   async function story(l, hideTo, hideFrom) {
     const T = hideTo ? BLANK : l.to, Fm = hideFrom ? BLANK : l.from; let body = l.body;
-    for (const [n, hide] of [[l.to, hideTo], [l.from, hideFrom]]) if (hide && n) body = body.replace(new RegExp((/^\w/.test(n) ? '\\b' : '') + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (/\w$/.test(n) ? '\\b' : ''), 'gi'), BLANK);
+    for (const [n, hide] of [[l.to, hideTo], [l.from, hideFrom]]) if (hide && n) body = body.replace(new RegExp((/^\w/.test(n) ? '\\b' : '') + [...n].map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join(MK + '*') + (/\w$/.test(n) ? '\\b' : ''), 'gi'), m => BLANK + (m.split(MK).length % 2 ? '' : MK));
     await fonts(`Dear ${T},${Fm}Sincerely` + body.slice(0, 200)); const W = 1080, H = 1920, A = 70, B = 210, pw = W - A * 2, ph = H - B - 190, PAD = 84, w = pw - PAD * 2, top = 250, end = 270;
     const probe = document.createElement('canvas').getContext('2d'); let s = 42, rows; const hgt = a => a.reduce((t, r) => t + (r ? s * 1.42 : s * .7), 0);
     for (; ; s--) { probe.font = `${s}px ${SERIF}`; rows = wrap(probe, body, w); if (hgt(rows) <= ph - top - end || s <= 32) break }
@@ -72,13 +83,13 @@ const Letters = (() => {
       const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H; const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#571a2c'); g.addColorStop(1, '#280a13'); x.fillStyle = g; x.fillRect(0, 0, W, H);
       x.fillStyle = '#ead9c0'; x.textAlign = 'center'; x.font = `600 62px "Cormorant Garamond",${SERIF}`; x.fillText('A Letter for You', W / 2, 138); x.font = `34px ${SERIF}`; x.fillText(`Word Puzzle${pages.length > 1 ? `  ·  ${i + 1} of ${pages.length}` : ''}`, W / 2, H - 92); x.textAlign = 'left';
       x.save(); x.translate(A, B); x.shadowColor = '#0009'; x.shadowBlur = 50; x.shadowOffsetY = 18; x.fillStyle = '#f4e8cb'; x.fillRect(0, 0, pw, ph); x.shadowColor = 'transparent'; x.beginPath(); x.rect(0, 0, pw, ph); x.clip(); paper(x, pw, ph, 24); x.fillStyle = '#3a1d16';
-      let y = i ? 90 : 205; if (!i) line(x, `Dear ${T},`, PAD, 165, 88, w); x.font = `${s}px ${SERIF}`; for (const r of a) { y += r ? s * 1.42 : s * .7; if (r) x.fillText(r, PAD, y) }
+      let y = i ? 90 : 205; if (!i) line(x, `Dear ${T},`, PAD, 165, 88, w); x.font = `${s}px ${SERIF}`; for (const r of a) { y += r ? s * 1.42 : s * .7; if (r) ink(x, r, PAD, y, s) }
       if (i === pages.length - 1) { line(x, 'Sincerely,', pw - PAD, ph - 168, 66, w, true); line(x, Fm, pw - PAD, ph - 84, 78, w * .6, true); seal(x, PAD + 66, ph - 122, 60) }
       x.restore(); return c;
     });
   }
   /* 網頁上的信紙，字大小跟著裝置，適合閱讀 */
-  const sheet = (l, mid) => el('article', { className: 'ltp' }, el('p', { className: 'hand', textContent: `Dear ${l.to || '…'},` }), ...(mid ? [mid] : l.body.split('\n').filter(t => t.trim()).map(t => el('p', { textContent: t }))), el('p', { className: 'hand end' }, 'Sincerely,', el('br'), l.from));
+  const sheet = (l, mid) => el('article', { className: 'ltp' }, el('p', { className: 'hand', textContent: `Dear ${l.to || '…'},` }), ...(mid ? [mid] : l.body.split('\n').filter(t => t.trim()).map(t => el('p', {}, ...glow(t)))), el('p', { className: 'hand end' }, 'Sincerely,', el('br'), l.from));
 
   /* ---------- 信箱資料 ---------- */
   async function refresh() {                  // 由鈴鐺呼叫，回傳新通知的數量
@@ -154,7 +165,7 @@ const Letters = (() => {
     const count = () => { const c = words(t.value); n.innerHTML = ''; n.append(el('b', { textContent: c }), c >= MIN ? ` words. Ready to send!` : ` of ${MIN} words`); n.classList.toggle('y', c >= MIN); go.disabled = c < MIN; t.style.height = 'auto'; t.style.height = Math.max(300, t.scrollHeight + 4) + 'px' };
     const top = () => { const p = paperBox.querySelector('.hand'); if (p) p.textContent = `Dear ${to || '…'},` }; inp.addEventListener('lt', top);
     t.oninput = () => { count(); set(DRAFT, t.value ? { u: me(), t: t.value } : null) }; paperBox.append(sheet({ to, from: me(), body: '' }, t)); setTimeout(count);
-    go.onclick = () => { err.textContent = ''; if (!needTo(inp, err)) return; if (/https?:|www\./i.test(t.value)) return void (err.textContent = TEXT.NO_LINKS); F = { own: true, body: t.value.trim() }; paint(); scrollTo(0, 0) };
+    go.onclick = () => { err.textContent = ''; if (!needTo(inp, err)) return; if (/https?:|www\./i.test(t.value)) return void (err.textContent = TEXT.NO_LINKS); F = { own: true, body: bare(t.value).trim() }; paint(); scrollTo(0, 0) };
     return [paperBox, el('div', { className: 'lt-bar' }, n, go), err];
   }
   const ICON = {
@@ -181,10 +192,10 @@ const Letters = (() => {
       try { await rpc('letter_send', { p_to: to, p_mode: F.own ? 'own' : 'fun', p_theme: F.theme || '', p_body: F.body }); if (F.own) set(DRAFT); F = { sent: to }; M = null; Community.bell(); if (h.view() === 'letters' && tab === 'write') { paint(); scrollTo(0, 0) } }
       catch (e) { b.disabled = false; b.textContent = `Send to ${to}`; err.textContent = say(e); if (/L_CLOSED|NO_PLAYER/.test(e.message)) { P = null; row.append(btn('Choose another friend', () => { const keep = F; F = null; to = ''; if (!keep.own) { F = null; mode = 'fun' } paint() })) } }
     }, 'main'), row = el('div', { className: 'row' }, send);
-    if (F.edit) { const t = el('textarea', { id: 'lt-t', maxLength: MAX, value: F.body }); t.setAttribute('aria-label', 'Your letter'); t.oninput = () => { F.body = t.value; t.style.height = 'auto'; t.style.height = t.scrollHeight + 4 + 'px' }; setTimeout(t.oninput); row.replaceChildren(btn('Done editing', () => { if (words(F.body) < low) return void (err.textContent = 'Your letter is too short.'); F.body = F.body.trim(); F.edit = false; paint() }, 'main')); return page(sheet(l, t), err, row) }
+    if (F.edit) { const o = pull(F.body), t = el('textarea', { id: 'lt-t', maxLength: MAX, value: o.t }); t.setAttribute('aria-label', 'Your letter'); t.oninput = () => { retype(o, bare(t.value)); F.body = push(o); t.style.height = 'auto'; t.style.height = t.scrollHeight + 4 + 'px' }; setTimeout(t.oninput); row.replaceChildren(btn('Done editing', () => { if (words(F.body) < low) return void (err.textContent = 'Your letter is too short.'); F.body = F.body.trim(); F.edit = false; paint() }, 'main')); return page(sheet(l, t), err, row) }
     if (F.own) row.append(btn('Keep writing', () => { F = null; paint() }));
     else row.append(btn('Try another version', () => { const n = SURPRISE.THEMES[F.theme].text.length; F.n = (F.n + 1 + (Math.random() * (n - 1) | 0)) % n; F.body = SURPRISE.write(F.theme, F.n, F.a); paint(); scrollTo(0, 0) }), btn('Edit the words', () => { F.edit = true; paint() }), btn('Change my answers', () => { delete F.body; F.i = 0; paint() }), btn('Start again', () => { F = null; paint() }));
-    page(el('p', { className: 'lt-note', textContent: F.own ? 'This is how your letter will look. You cannot change it after you send it.' : 'Here is your surprise letter! Read it before you send it. You cannot change it after that.' }), sheet(l), err, row);
+    page(el('p', { className: 'lt-note', textContent: F.own ? 'This is how your letter will look. You cannot change it after you send it.' : 'Here is your surprise letter! Read it before you send it. You cannot change it after that. Your own words are highlighted, and your friend will see them highlighted too.' }), sheet(l), err, row);
   }
   const sentPage = () => page(el('div', { className: 'card lt-done' }, el('h2', { textContent: 'Your letter is on its way!' }), el('p', { textContent: `${F.sent} will see a bell notification, and will have to solve a puzzle to read it. Only the two of you can open this letter.` }), el('div', { className: 'row' }, btn('Write another letter', () => { F = null; to = ''; paint() }, 'main'), btn('See my sent letters', () => { F = null; to = ''; tab = 'out'; paint() }))));
 
@@ -198,12 +209,29 @@ const Letters = (() => {
     if (!d.open) d.showModal(); d.scrollTop = 0;
   }
   /* 拼完了 */
-  async function done(l) { set(PEND, [...new Set([...(get(PEND) || []), l.id])]); try { const r = await rpc('letter_mark', { p_id: l.id, p_what: 'done', p_on: true }); set(PEND, (get(PEND) || []).filter(x => x !== l.id)); Community.bell(); return r } catch { return l } }
+  let half = null;                            // 剛拼完、還沒一句句看完的信
+  async function done(l) { half = l.id; set(PEND, [...new Set([...(get(PEND) || []), l.id])]); try { const r = await rpc('letter_mark', { p_id: l.id, p_what: 'done', p_on: true }); set(PEND, (get(PEND) || []).filter(x => x !== l.id)); Community.bell(); return r } catch { return l } }
 
   /* ---------- 完整閱讀 ---------- */
   async function read(id, have) {
     const d = $('lt-read'); $('lr-b').replaceChildren(el('p', { textContent: 'Opening…' })); $('lr-h').textContent = 'A letter'; if (!d.open) d.showModal(); d.scrollTop = 0; L = null;
-    try { const l = have || await open(id); if (!d.open) return; L = l; letter(); seen((M?.letters || []).filter(y => y.id === id)) } catch (e) { $('lr-b').replaceChildren(el('p', { className: 'err', textContent: say(e) })) }
+    try { const l = have || await open(id); if (!d.open) return; L = l; letter(); if (half === id && l.inn && l.solved) reveal(l); seen((M?.letters || []).filter(y => y.id === id)) } catch (e) { $('lr-b').replaceChildren(el('p', { className: 'err', textContent: say(e) })) }
+  }
+  /* 剛拼完：先只有 Dear，再一句句浮現。看完之前先收起下面的按鈕和回覆 */
+  function reveal(l) {
+    const d = $('lt-read'), box = $('lr-b'), art = box.querySelector('.ltp'), ps = [...art.querySelectorAll('p')].slice(1, -1), end = art.lastElementChild, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, all = [];
+    l.body.split('\n').filter(t => t.trim()).forEach((t, i) => ps[i].replaceChildren(...lines(t).map(v => { const n = el('span', { className: 'say' }, ...glow(v)); all.push([n, words(v)]); return n })));
+    end.classList.add('say'); all.push([end, 4]); let i = 0, timer;
+    const stop = () => { clearTimeout(timer); d.removeEventListener('close', stop) }, here = () => d.open && L === l && art.isConnected;
+    const finish = () => { stop(); half = null; all.forEach(([n]) => n.classList.add('on')); bar.remove(); box.classList.remove('saying') };
+    const bar = el('div', { className: 'lt-skip' }, btn('Show the whole letter', () => { finish(); $('lr-h').tabIndex = -1; $('lr-h').focus({ preventScroll: true }) })); art.after(bar); box.classList.add('saying');
+    const inView = n => { const a = n.getBoundingClientRect(), b = d.getBoundingClientRect(); return a.bottom > b.top && a.top < b.bottom };
+    const next = () => {
+      if (!here()) return stop(); if (i === all.length) return finish(); const [n, w] = all[i], follow = !i || inView(all[i - 1][0]); n.classList.add('on'); i++;
+      const low = n.getBoundingClientRect().bottom - (d.getBoundingClientRect().bottom - 110); if (follow && low > 0) d.scrollBy({ top: low + 90, behavior: calm ? 'auto' : 'smooth' });
+      timer = setTimeout(next, Math.min(5000, 1100 + w * 150));
+    };
+    d.addEventListener('close', stop); timer = setTimeout(next, 1400);
   }
   function letter() {
     const l = L, other = l.inn ? l.from : l.to, err = el('p', { className: 'err' }); err.setAttribute('role', 'alert'); $('lr-h').textContent = l.inn ? `A letter from ${l.from}` : `Your letter to ${l.to}`;
