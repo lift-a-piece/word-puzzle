@@ -312,7 +312,7 @@ const Community = (() => {
         : r.total ? `${people(r.people)} liked your pictures, with ${r.total} ${r.total === 1 ? 'like' : 'likes'} in total.` : 'No likes yet. When someone likes a picture you made, you will see who it was here.';
       const row = x => {
         const li = el('li', { className: x.new ? 'new' : '' }, el('b', { textContent: x.name }), talk ? ` commented on “${x.title}”` : FACE[x.kind] ? ` reacted ${FACE[x.kind][0]} to your picture “${x.title}”` : ` liked your picture “${x.title}”`);
-        if (talk) li.append(el('span', { className: 'say', textContent: x.body }));
+        if (talk) li.append(el('span', { className: 'qk', textContent: x.body }));
         li.append(el('time', { dateTime: x.at, textContent: when(x.at) }));
         if (talk) { const b = el('button', { type: 'button', textContent: 'Delete' }); twice(b, 'Tap again to delete', async () => { try { await rpc('delete_comment', { p_id: x.id }); li.remove(); bell().catch(() => {}); if (now) social(now, title) } catch (e) { $('be-t').textContent = message(e) } }); li.append(b) }
         return li;
@@ -364,7 +364,7 @@ const Community = (() => {
     maker = by || '';
     const box = $('social');
     if (!code || !plOn) { now = null; box.hidden = true; box.replaceChildren(); if (code) { now = code; title = name } return }
-    const again = now === code; now = code; title = name; if (!again) { box.classList.add('hi'); setTimeout(() => box.classList.remove('hi'), 5000) }   // 愛心跳兩下，提醒可以按讚 if (!again || box.hidden) paint();
+    const again = now === code; now = code; title = name; if (!again) { box.classList.add('nudge'); setTimeout(() => box.classList.remove('nudge'), 5000) }   // 愛心跳兩下，提醒可以按讚 if (!again || box.hidden) paint();
     const v = ++plV; rpc('picture_likes', { p_code: code }).then(k => { if (v !== plV) return; PL[code] = k; if (now === code) paint() }).catch(() => {});
   }
   function paint(pop) {
@@ -380,7 +380,7 @@ const Community = (() => {
     // 拼完先問感想，還有三句現成的留言，點一下就送出
     if (!k.own) parts.unshift(el('p', { className: 'ask', textContent: maker ? `${maker} made this. Tell them what you think!` : 'What do you think of this picture?' }));
     if (!k.own && open_) {
-      const say = el('div', { className: 'say' }); say.setAttribute('role', 'group'); say.setAttribute('aria-label', 'Quick comments');
+      const say = el('div', { className: 'qk' }); say.setAttribute('role', 'group'); say.setAttribute('aria-label', 'Quick comments');
       if (said.has(code)) { const b = el('button', { type: 'button', textContent: 'See all comments' }); b.onclick = openComments; say.append(el('span', { textContent: 'Comment posted!' }), b) }
       else { for (const t of QUICK) { const b = el('button', { type: 'button', textContent: t }); b.setAttribute('aria-label', `Post the comment: ${t}`); b.onclick = () => quick(code, t); say.append(b) } const b = el('button', { type: 'button', className: 'own', textContent: 'Write my own…' }); b.onclick = openComments; say.append(b) }
       parts.push(say);
@@ -417,8 +417,8 @@ const Community = (() => {
   async function quick(code, t) {
     const box = $('social'), err = m => { if (now === code) box.querySelector('.err').textContent = m }; let s = null; try { s = await session() } catch {}
     if (!s) { want = () => quick(code, t); $('ps-t').textContent = 'Other players can see your name on your comments.'; $('ps-h').textContent = 'Sign in to comment'; return open('psign') }
-    const all = [...box.querySelectorAll('.say button')]; if (all.some(b => b.disabled)) return; err(''); all.forEach(b => { b.disabled = true });
-    try { const a = await rpc('add_comment', { p_code: code, p_name: userOf(s), p_body: t }); plV++; said.add(code); if (PL[code]) PL[code].comments = a.length; if (now === code) { paint(); box.querySelector('.say button')?.focus({ preventScroll: true }) } }
+    const all = [...box.querySelectorAll('.qk button')]; if (all.some(b => b.disabled)) return; err(''); all.forEach(b => { b.disabled = true });
+    try { const a = await rpc('add_comment', { p_code: code, p_name: userOf(s), p_body: t }); plV++; said.add(code); if (PL[code]) PL[code].comments = a.length; if (now === code) { paint(); box.querySelector('.qk button')?.focus({ preventScroll: true }) } }
     catch (e) { all.forEach(b => { b.disabled = false }); err(message(e)) }
   }
   async function openComments() {
