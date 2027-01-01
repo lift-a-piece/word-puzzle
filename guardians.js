@@ -53,8 +53,8 @@ const Guards = (() => {
   /* 救援：封印的畫像裂開，守護者醒來 */
   async function rescue(i, n) {
     const im = new Image(); im.src = url(i, true); await Promise.race([im.decode().catch(() => {}), new Promise(f => setTimeout(f, 5000))]);
-    return stage(`${full(i)} is free`, 'Welcome back!', (box, b, T) => {
-      box.style.setProperty('--g', L[i].c); const fr = el('div', 'gx-f', `<svg class="ck" viewBox="0 0 80 100" aria-hidden="true"><path d="M40 52L30 34L34 20L22 0M40 52L58 40L62 22L80 12M40 52L62 62L80 60M40 52L46 74L38 100M40 52L20 60L0 52M20 60L12 82L0 90M58 40L80 42M46 74L66 88L70 100M30 34L0 24"/></svg><i class="fl"></i>`), t = el('div', 'gx-t', `<small>${h.names[i]} is fully restored</small><h2>${full(i)}</h2><p>“${L[i].line}”</p><span>${badge(h.fr(), n === 6)}<b>${n} of 6 guardians free</b></span>`);
+    const gold = h.pay?.(i) || 0; return stage(`${full(i)} is free`, 'Welcome back!', (box, b, T) => {
+      box.style.setProperty('--g', L[i].c); const fr = el('div', 'gx-f', `<svg class="ck" viewBox="0 0 80 100" aria-hidden="true"><path d="M40 52L30 34L34 20L22 0M40 52L58 40L62 22L80 12M40 52L62 62L80 60M40 52L46 74L38 100M40 52L20 60L0 52M20 60L12 82L0 90M58 40L80 42M46 74L66 88L70 100M30 34L0 24"/></svg><i class="fl"></i>`), t = el('div', 'gx-t', `<small>${h.names[i]} is fully restored</small><h2>${full(i)}</h2><p>“${L[i].line}”</p><span>${badge(h.fr(), n === 6)}<b>${n} of 6 guardians free</b></span>${gold ? `<em class="gx-c"><img src="ui/pile.webp" alt="">+${gold} coins</em>` : ''}`);
       im.alt = ''; fr.prepend(im); t.append(b); t.setAttribute('role', 'status'); b.hidden = true; box.append(el('div', 'gx-g'), fr, t); let up = false;
       const free = () => { if (up) return; up = true; T.forEach(clearTimeout); box.classList.add('free'); b.hidden = false; setTimeout(() => b.focus({ preventScroll: true }), 60) };
       T.push(setTimeout(() => box.classList.add('crack'), 500), setTimeout(free, calm() ? 400 : 2300)); return free;
