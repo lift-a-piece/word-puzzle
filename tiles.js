@@ -9,11 +9,10 @@ const Tiles = (() => {
 <linearGradient id="tl-au" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3c0"/><stop offset=".35" stop-color="#e9bc62"/><stop offset=".62" stop-color="#9a6420"/><stop offset="1" stop-color="#f3d080"/></linearGradient></defs></svg>`);
   // 一片的內容。第一個 path 一定是面，碎片特效和測試都靠它
   function face(p, no, i) {
-    const t = set(i), k = `tl${++n}`, dx = no * 137 % 380 - 190, dy = no * 211 % 640 - 320, big = Math.min(p.w, p.h) < 170 ? 46 : 74;
+    const t = set(i), k = `tl${++n}`, dx = no * 137 % 380 - 190, dy = no * 211 % 640 - 320;
     return `<clipPath id="${k}"><path d="${p.d}"/></clipPath><pattern id="${k}p" patternUnits="userSpaceOnUse" x="${p.x - 480 + dx}" y="${p.y - 600 + dy}" width="960" height="1200"><image href="${IMG(T[i] ? i : 0)}" width="960" height="1200"/></pattern><path class="fc" d="${p.d}" fill="${t[0]}"/><g clip-path="url(#${k})" class="bv">`
       + `<path class="cr" d="${p.d}" style="fill:url(#${k}p)"/><path class="gl" d="${p.d}"/>`
-      + `<path class="lo" d="${p.d}" transform="translate(-4 -6)" stroke="${t[1]}"/><path class="hi" d="${p.d}" transform="translate(4 6)"/><path class="au" d="${p.d}"/><path class="er" d="${p.d}"/></g>`
-      + `<text x="${p.x}" y="${p.y}" style="font-size:${big}px;stroke:${t[2]}">${no}</text>`;
+      + `<path class="lo" d="${p.d}" transform="translate(-4 -6)" stroke="${t[1]}"/><path class="hi" d="${p.d}" transform="translate(4 6)"/><path class="au" d="${p.d}"/><path class="er" d="${p.d}"/></g>`;
   }
   // 放在所有拼圖片底下的厚度和影子
   const base = (p, id, i) => `<g id="${id}"><path d="${p.d}" transform="translate(5 26)" fill="#020b08" opacity=".4"/><path d="${p.d}" transform="translate(0 13)" fill="${set(i)[1]}"/><path d="${p.d}" transform="translate(0 4)" fill="#8a5a1c"/></g>`;
