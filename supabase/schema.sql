@@ -1723,6 +1723,168 @@ begin
       from private.likes where name is not null));
 end $$;
 
+-- ---------- 照片猜字和經驗值 ----------
+-- 上傳者寫「Use a word to describe ＿＿」和一個秘密單字；玩家拼完之前可以猜一次，越早猜對 XP 越多
+create table if not exists private.quizzes (
+  level_id uuid primary key references private.levels on delete cascade,
+  topic    text not null,
+  word     text not null,
+  cleared  boolean not null default false          -- 管理員看過並恢復：之後要 3 人檢舉才會再隱藏
+);
+create table if not exists private.guesses (
+  level_id uuid not null references private.quizzes on delete cascade,
+  user_id  uuid not null references auth.users on delete cascade,
+  word     text,                                   -- null = 沒有猜就拼完了
+  worth    int not null default 0,                 -- 猜對可以得到的 XP
+  done     boolean not null default false,         -- 拼完了，可以看答案
+  at       timestamptz not null default now(),
+  primary key (level_id, user_id)
+);
+create table if not exists private.xp_log (        -- 照片過期刪除後，得到的 XP 仍然保留
+  user_id uuid not null references auth.users on delete cascade,
+  key     text not null,
+  xp      int not null,
+  at      timestamptz not null default now(),
+  primary key (user_id, key)
+);
+alter table private.quizzes enable row level security;
+alter table private.guesses enable row level security;
+alter table private.xp_log enable row level security;
+revoke all on private.quizzes, private.guesses, private.xp_log from public, anon, authenticated;
+
+create or replace function private.one_word(t text) returns text       -- 一個英文單字，轉小寫
+language sql immutable set search_path = '' as $$
+  select case when w ~ '^[a-z]+([''-][a-z]+)?$' and char_length(w) between 2 and 20 then w end
+  from (select lower(replace(btrim(normalize(coalesce(t, ''), NFKC)), '’', '''')) as w) x
+$$;
+create or replace function private.xp(p uuid) returns int              -- 每學會一個不同的單字 10 XP，加上拼完照片和猜對的 XP
+language sql stable security definer set search_path = '' as $$
+  select (10 * (select count(distinct w) from private.scores s, unnest(s.words) w where s.user_id = p)
+    + coalesce((select sum(xp) from private.xp_log where user_id = p), 0))::int
+$$;
+create or replace function private.xp_level(n int) returns int         -- 第 2 級 100 XP、第 3 級 300、第 4 級 600……
+language sql immutable set search_path = '' as $$ select floor((1 + sqrt(1 + n / 12.5)) / 2)::int $$;
+
+create or replace function public.xp_mine() returns json
+language plpgsql stable security definer set search_path = '' as $$
+declare n int; l int;
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  n := private.xp(auth.uid()); l := private.xp_level(n);
+  return json_build_object('xp', n, 'level', l, 'from', 50 * l * (l - 1), 'next', 50 * l * (l + 1));
+end $$;
+create or replace function public.xp_names(p_names text[]) returns json    -- 名字旁邊的等級
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  return (select coalesce(json_object_agg(k, private.xp_level(private.xp(private.name_owner(k)))), '{}')
+    from (select distinct lower(n) as k from unnest(p_names[1:100]) n) x where private.name_owner(k) is not null);
+end $$;
+create or replace function public.xp_map(p_key text) returns json      -- 第一次拼完一張照片 40 XP，一天最多 15 張
+language plpgsql security definer set search_path = '' as $$
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if p_key is null or p_key !~ '^[456]:([a-z]|[A-Z0-9]{8})$' then raise exception 'BAD_REQUEST'; end if;
+  perform pg_advisory_xact_lock(4227, hashtext(auth.uid()::text));
+  if (select count(*) from private.xp_log where user_id = auth.uid() and key like 'map:%' and at > now() - interval '1 day') < 15
+    then insert into private.xp_log (user_id, key, xp) values (auth.uid(), 'map:' || p_key, 40) on conflict do nothing; end if;
+  return public.xp_mine();
+end $$;
+
+create or replace function public.create_quiz(p_title text, p_image text, p_author text, p_public boolean, p_topic text, p_word text, p_agree boolean) returns json
+language plpgsql security definer set search_path = '' as $$
+declare t text := regexp_replace(private.clean_text(p_topic, 60), '[ .?!]+$', ''); w text := private.one_word(p_word); r json;
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if char_length(t) < 2 then raise exception 'Q_TOPIC'; end if;
+  if t ~* '(https?:|www\.)' then raise exception 'NO_LINKS'; end if;
+  if w is null then raise exception 'Q_WORD'; end if;
+  if p_agree is not true then raise exception 'Q_AGREE'; end if;
+  r := public.create_level(p_title, p_image, p_author, p_public, true);
+  insert into private.quizzes (level_id, topic, word) select id, t, w from private.levels where code = r->>'code';
+  return r;
+end $$;
+-- 秘密單字只給上傳者，和已經拼完的玩家
+create or replace function public.quiz_info(p_code text) returns json
+language plpgsql stable security definer set search_path = '' as $$
+declare l private.levels := private.open_level(p_code); q private.quizzes; g private.guesses; own boolean;
+begin
+  select * into q from private.quizzes where level_id = l.id; if q.level_id is null then return null; end if;
+  select * into g from private.guesses where level_id = l.id and user_id = auth.uid();
+  own := coalesce(l.author <> '' and lower(l.author) = private.account(), false);
+  return json_build_object('topic', q.topic, 'letters', char_length(q.word), 'first', left(q.word, 1), 'own', own, 'guess', g.word, 'worth', g.worth, 'done', coalesce(g.done, false),
+    'word', case when own or g.done then q.word end, 'right', case when g.done then coalesce(replace(g.word, '-', '') = replace(q.word, '-', ''), false) end,
+    'n', case when own or g.done then (select count(*) from private.guesses where level_id = l.id and word is not null and done) end,
+    'hits', case when own or g.done then (select count(*) from private.guesses where level_id = l.id and done and replace(word, '-', '') = replace(q.word, '-', '')) end);
+end $$;
+create or replace function public.quiz_guess(p_code text, p_word text, p_gone int, p_total int) returns json
+language plpgsql security definer set search_path = '' as $$
+declare l private.levels := private.open_level(p_code); w text := private.one_word(p_word);
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if not exists (select 1 from private.quizzes where level_id = l.id) then raise exception 'GONE'; end if;
+  if lower(l.author) = private.account() then raise exception 'OWN'; end if;
+  if w is null then raise exception 'Q_WORD'; end if;
+  if p_total is null or p_gone is null or p_total not between 4 and 60 or p_gone < 0 or p_gone >= p_total then raise exception 'BAD_REQUEST'; end if;
+  insert into private.guesses (level_id, user_id, word, worth) values (l.id, auth.uid(), w, 30 + round(120.0 * (p_total - p_gone) / p_total)) on conflict do nothing;
+  return public.quiz_info(p_code);
+end $$;
+create or replace function public.quiz_end(p_code text) returns json      -- 拼完：公布答案，猜對就加 XP。沒猜的人之後不能再猜
+language plpgsql security definer set search_path = '' as $$
+declare l private.levels := private.open_level(p_code); r json;
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if not exists (select 1 from private.quizzes where level_id = l.id) then return null; end if;
+  if lower(l.author) <> private.account() then
+    insert into private.guesses (level_id, user_id, done) values (l.id, auth.uid(), true) on conflict (level_id, user_id) do update set done = true;
+    insert into private.xp_log (user_id, key, xp) select g.user_id, 'guess:' || l.code, g.worth from private.guesses g join private.quizzes q using (level_id)
+      where g.level_id = l.id and g.user_id = auth.uid() and replace(g.word, '-', '') = replace(q.word, '-', '') on conflict do nothing;
+  end if;
+  return public.quiz_info(p_code);
+end $$;
+create or replace function public.report_level(p_code text, p_reason text, p_device text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare lid uuid;
+begin
+  if p_reason is null or p_reason not in ('consent', 'inappropriate', 'other') then raise exception 'BAD_REQUEST'; end if;
+  select id into lid from private.levels
+    where code = private.clean_code(p_code) and code !~ '^OFFICIAL' and not hidden and expires_at > now() for update;
+  if lid is null then return; end if;
+  insert into private.reports values (lid, private.device_hash(p_device), p_reason) on conflict do nothing;
+  if (select count(*) from private.reports where level_id = lid) >= 3
+    or p_reason = 'consent' and exists (select 1 from private.quizzes q where q.level_id = lid and not q.cleared)      -- 照片裡的人沒有同意：先隱藏，等管理員決定
+    then update private.levels set hidden = true where id = lid; end if;
+end $$;
+create or replace function public.admin_level(p_id uuid, p_action text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  if p_action = 'delete' then delete from private.levels where id = p_id;
+  elsif p_action = 'hide' then update private.levels set hidden = true where id = p_id;
+  elsif p_action = 'restore' then
+    delete from private.reports where level_id = p_id;
+    update private.levels set hidden = false where id = p_id;
+    update private.quizzes set cleared = true where level_id = p_id;
+  else raise exception 'BAD_REQUEST'; end if;
+end $$;
+create or replace function public.admin_overview() returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return json_build_object(
+    'levels', (select coalesce(json_agg(x order by x.reports desc, x.created_at desc), '[]') from (
+      select l.id, l.code, l.title, l.author, l.public, l.by_name, l.hidden, l.created_at, l.expires_at, coalesce(n.name, '') as real_name,
+        (select q.topic from private.quizzes q where q.level_id = l.id) as topic, (select q.word from private.quizzes q where q.level_id = l.id) as word,
+        (select count(*) from private.reports r where r.level_id = l.id) as reports,
+        (select string_agg(distinct r.reason, ', ') from private.reports r where r.level_id = l.id) as reasons
+      from private.levels l left join private.real_names n on n.key = private.maker_key(l) where l.expires_at > now() and l.code !~ '^OFFICIAL') x),
+    'likes', (select coalesce(json_agg(json_build_object('id', user_id, 'name', name) order by at desc), '[]')
+      from private.likes where name is not null));
+end $$;
+revoke execute on function private.one_word(text), private.xp(uuid), private.xp_level(int), public.xp_mine(), public.xp_names(text[]), public.xp_map(text),
+  public.create_quiz(text, text, text, boolean, text, text, boolean), public.quiz_info(text), public.quiz_guess(text, text, int, int), public.quiz_end(text) from public, anon, authenticated;
+grant execute on function public.quiz_info(text), public.xp_names(text[]) to anon, authenticated;
+grant execute on function public.xp_mine(), public.xp_map(text), public.create_quiz(text, text, text, boolean, text, text, boolean), public.quiz_guess(text, text, int, int), public.quiz_end(text) to authenticated;
+
 -- ---------- 檢查資料庫和這份檔案是否相同：只回傳每個功能內容的指紋，沒有任何玩家資料 ----------
 create or replace function public.db_check() returns json
 language sql stable security definer set search_path = '' as $$

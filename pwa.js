@@ -19,16 +19,18 @@ const PWA = (() => {
     timer = setInterval(() => { if (Date.now() > end || !h.won()) return clearInterval(timer); if (Date.now() < from || !h.quiet()) return void (calm = 0); if (++calm < 3) return; clearInterval(timer); if (due()) show() }, 500);
   }
   const btn = (t, f, c = '') => el('button', { type: 'button', textContent: t, className: c, onclick: f });
-  const later = () => { if (!st.done && !st.never) put({ later: Date.now() + LATER }) };
-  function show() {
-    const d = $('pwa'); $('pw-h').textContent = 'Play Word Puzzle like an app';
+  const later = () => { if (!asked && !st.done && !st.never) put({ later: Date.now() + LATER }) };
+  let asked = false;                          // 玩家自己按按鈕打開的：關掉後不算「稍後再說」
+  function show(own) {
+    const d = $('pwa'); asked = own === true; $('pw-h').textContent = 'Play Word Puzzle like an app';
     $('pw-b').replaceChildren(el('p', { textContent: `Add Word Puzzle to your ${ios || android ? 'home screen' : 'computer'} and open it with one tap. It is free, and you do not need an app store.` }),
-      el('div', { className: 'col' }, btn('Add to Home Screen', add, 'main'), btn('Maybe Later', () => d.close()), btn('Don’t Show Again', () => { put({ never: 1 }); d.close() })));
+      el('div', { className: 'col' }, btn('Add to Home Screen', add, 'main'), btn('Maybe Later', () => d.close()), ...(asked ? [] : [btn('Don’t Show Again', () => { put({ never: 1 }); d.close() })])));
     d.onclose = later; if (!d.open) d.showModal(); d.scrollTop = 0;
   }
+  const open = () => show(true);              // 首頁、鈴鐺選單和頁尾的「Get the app」
   async function add() {
     if (self.bip) { const e = self.bip; self.bip = null; $('pwa').close(); e.prompt(); const c = (await e.userChoice).outcome; if (c === 'accepted') put({ done: 1 }); else later(); return }
-    guide(kind());
+    guide(kind() || 'other');
   }
   const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, SHARE = I('<path d="M12 15V3.500M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>'), PLUS = I('<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>'), DOTS = I('<path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3.600"/>'), OK = I('<path d="m5 12.500 4.500 4.500L19 7.500"/>'), GLOBE = I('<circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/>'), IN = I('<path d="M12 4v10M8 10.500l4 4 4-4M5 19h14"/>'), FILE = I('<path d="M4 7h16M4 12h10M4 17h7"/>');
   const STEP = {
@@ -37,6 +39,7 @@ const PWA = (() => {
     leave: [[DOTS, 'You are inside another app. Open its menu and choose to open this page in your browser.'], [ios ? SHARE : DOTS, ios ? 'In Safari, tap the Share button.' : 'In Chrome, open the ⋮ menu.'], [PLUS, `Tap “Add to Home ${ios ? 'S' : 's'}creen” 「加入主畫面」.`]],
     android: [[DOTS, 'Open your browser menu (⋮ or ≡).'], [PLUS, 'Tap “Install app” or “Add to Home screen” 「加到主畫面」.'], [OK, 'Tap “Install” or “Add”.']],
     chrome: [[IN, 'Look for the install icon at the right end of the address bar.'], [DOTS, 'If you cannot see it, open the browser menu and look for “Install page as app”.'], [OK, 'Click “Install”.']],
+    other: [[GLOBE, 'This browser cannot install the app. Open this page in Chrome, Edge or Safari, or on your phone.'], [DOTS, 'Press “Get the app” again there.'], [OK, 'Follow the steps to add it.']],
     mac: [[FILE, 'Open the File menu in Safari.'], [PLUS, 'Choose “Add to Dock”.'], [OK, 'Click “Add”.']],
   };
   async function guide(k) {
@@ -58,5 +61,5 @@ const PWA = (() => {
     if (document.hidden) return void (hid = Date.now()); if (!hid || Date.now() - hid < 36e5) return; hid = 0;
     try { const t = await (await fetch('./', { cache: 'no-cache' })).text(), n = t.match(/pwa\.js\?v=(\d+)/)?.[1]; if (n && n !== V && h.cover?.() && !document.querySelector('dialog[open]')) location.reload() } catch {}
   });
-  return { init: x => { h = x; $('pwa').addEventListener('close', () => {}); unpack() }, finished, account: unpack, show, app: () => app };
+  return { init: x => { h = x; for (const b of document.querySelectorAll('.getapp')) { b.hidden = app || !Community.on; if (b.id !== 'mn-a') b.onclick = open } unpack() }, finished, account: unpack, show, open, app: () => app };
 })();

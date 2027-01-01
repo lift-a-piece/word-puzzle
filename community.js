@@ -18,7 +18,7 @@ const Community = (() => {
     BLOCKED: 'This account was removed from the ranking by the site owner.',
     OWN: 'This is your own picture.',
     NO_COMMENT: 'Please type a comment first.',
-    NO_LINKS: 'Links are not allowed here.',
+    NO_LINKS: 'Links are not allowed here.', Q_TOPIC: 'Please say what players should describe.', Q_WORD: 'Your secret word must be one English word, with no spaces.', Q_AGREE: 'Please confirm that everyone in the picture agrees to the question.',
     NO_STARS: 'Please choose 1 to 5 stars first.',
     LOCKED: 'Invite one classmate to unlock this reaction.',
     SLOW: 'You have posted many comments. Please wait a few minutes.',
@@ -419,6 +419,7 @@ const Community = (() => {
       });
       return li;
     }));
+    hooks.tag?.(a.map((x, i) => [x.name, $('cm-l').children[i]?.querySelector('p b')]));
   }
   const refresh = async () => { bell().catch(() => {});  try { signed = !!await session() } catch { signed = false } likes = await rpc('likes_summary'); showLikes() };
   async function like(name) { likes = await rpc('like_site', { p_name: name }); showLikes() }
@@ -451,10 +452,12 @@ const Community = (() => {
       const by = $('m-by').textContent, pub = $('m-pub').checked;
       if (!by) return err(TEXT.NO_AUTHOR);
       if (!$('m-ok').checked) return err('Please confirm that everyone in the picture agrees.');
+      const topic = $('m-quiz').hidden ? '' : $('m-topic').value.trim(), word = $('m-quiz').hidden ? '' : $('m-word').value.trim(), ask = topic || word;
+      if (ask) { if (topic.length < 2) return err(TEXT.Q_TOPIC); if (!/^[a-z]+(['’-][a-z]+)?$/i.test(word) || word.length < 2) return err(TEXT.Q_WORD); if (!$('m-agree').checked) return err(TEXT.Q_AGREE) }
       err('');
       await busy($('m-go'), 'Making your puzzle…', async () => {
         try {
-          const l = await rpc('create_level', { p_title: title, p_image: ready.data, p_author: by, p_public: pub, p_by_name: true });
+          const base = { p_title: title, p_image: ready.data, p_author: by, p_public: pub }, l = ask ? await rpc('create_quiz', { ...base, p_topic: topic, p_word: word, p_agree: true }) : await rpc('create_level', { ...base, p_by_name: true });
           store.set(MINE, [{ code: l.code, del: l.delete_code, title: l.title, exp: l.expires_at }, ...(store.get(MINE) || [])]);
           $('m-url').textContent = location.host + location.pathname.replace(/\/$/, ''); $('m-name').textContent = l.title; $('m-code').textContent = l.code; $('m-who').textContent = by; $('m-del').textContent = l.delete_code;
           $('m-exp').textContent = new Date(l.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
@@ -518,6 +521,7 @@ const Community = (() => {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && at) { const b = at; toggle(null); b.focus() } });
     { const c = code8(new URLSearchParams(location.search).get('i')); if (c.length === 8) store.set(INV, c) }
     plReady(rpc('gift')).then(ok => { gOn = ok; invitedNote(); if (now) social(now, title); gifts().catch(() => {}) });
+    item('mn-a', b => { b.focus({ preventScroll: true }); PWA.open() });
     item('mn-i', b => { b.focus({ preventScroll: true }); invite() });
     authBox($('gi-auth'), async () => { await account(); refresh().catch(() => {}); try { await gifts() } catch {} if ($('gift').open) showGift(false) });
     $('gi-ok').onclick = () => $('gift').close();
