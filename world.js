@@ -7,7 +7,7 @@ const World = (() => {
   const piece = `<svg viewBox="0 0 50 50" aria-hidden="true"><defs><linearGradient id="pzg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset="1" stop-color="#f0a93a"/></linearGradient></defs><path d="${PZ}" fill="#f6c560" stroke="#fff6d6" stroke-width="1"/></svg>`;
   // 會呼吸、眨眼、擺尾巴的 Piko（piko.js）；載不到時用原本的單張圖
   const piko = () => {
-    const box = el('span', 'piko'); box.setAttribute('role', 'img'); box.setAttribute('aria-label', 'Lex, the Guardian of Words, a small fox with owl wings');
+    const box = el('span', 'piko'); box.setAttribute('role', 'img'); box.setAttribute('aria-label', 'Lex, your guide, a small fox with owl wings');
     if (!window.PikoRig) { box.innerHTML = `<img src="${A.piko}" alt="">`; return box }
     box.rig = PikoRig.create({ base: 'piko/' }); for (const a of ['role', 'tabindex', 'aria-label']) box.rig.el.removeAttribute(a); box.append(box.rig.el); return box;
   };
@@ -52,8 +52,8 @@ const World = (() => {
   /* 噬字魔的嘴巴在畫面上的位置（圖片 941×1672，嘴巴在 60%、22%），和 .pic 的裁切方式一致 */
   const mouth = box => { const W = innerWidth, H = innerHeight; let w, x, y, h; if (W >= H) { w = H * .84; h = H * 1.47; x = (W - w) / 2; y = -H * .05 } else { const k = Math.max(W / 941, H / 1672); w = 941 * k; h = 1672 * k; x = (W - w) / 2; y = (H - h) * .3 } box.style.setProperty('--mx', x + w * .6 + 'px'); box.style.setProperty('--my', y + h * .22 + 'px') };
 
-  /* 開場故事：建中是魔法學校 → 噬字魔吞掉單字 → 六位守護者被封進畫裡 → 學校被封印 → 227 班在圖書館睡著 → 醒來成為守護神 → 七個世界。
-     約 35 秒，點畫面看下一幕，也可以跳過。結束或跳過後呼叫 done；最後一幕只能點已經解鎖的世界，地圖放大停格後呼叫 done(第幾個世界)。
+  /* 開場故事：建中是魔法學校 → 噬字魔吞掉單字 → 六位守護者被封進畫裡 → 學校被封印 → Lex 在圖書館睡著 → 夢裡知道玩家（227 班）是單字守護者，醒來當玩家的嚮導 → 七個世界。
+     約 38 秒，點畫面看下一幕，也可以跳過。結束或跳過後呼叫 done；最後一幕只能點已經解鎖的世界，地圖放大停格後呼叫 done(第幾個世界)。
      note(i) 回傳 [說明, 解鎖了嗎] */
   function intro(done = () => {}, note = () => ['', true]) {
     const box = el('div', 'intro'), cap = el('p', 'cap'), skip = el('button', 'skip', 'Skip'), tap = el('small', 'tap', 'Tap to continue'), end = el('div', 'end', '<b>Word Puzzle</b><span>The Lost Memories</span><small role="status">Restore one world to unlock the next.</small>'), go = el('button', 'w-go', 'Begin Your Journey'), back = document.activeElement; let T = [], at = -1;
@@ -65,7 +65,7 @@ const World = (() => {
     const dn = el('div', 'dn'), w7 = el('div', 'w7'), hint = end.querySelector('small'), LK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#ffe9b0" stroke-width="2.400"/><rect x="4.500" y="10.500" width="15" height="11" rx="2.500" fill="#e9b04a" stroke="#7a4309"/><path d="M12 14.500v3.200" stroke="#7a4309" stroke-width="2.200" stroke-linecap="round"/></svg>'; dn.style.setProperty('--u', `url("${A.dawn}")`);
     const open = WORLDS.map((_, i) => note(i)[1]), now = open.lastIndexOf(true);
     WORLDS.forEach(([n, l, t, g], i) => { const o = el('button', 'o' + (open[i] ? i === now ? ' now' : '' : ' shut'), `<i>${open[i] ? '' : LK}</i><span>${n}</span>`); o.type = 'button'; if (!open[i]) o.setAttribute('aria-label', n + ', locked'); o.onclick = () => look(i, o); o.style.cssText = `left:${l}%;top:${t}%;--l2:${7 + i * 14.3}%;--t2:${[58, 44, 36, 33, 36, 44, 58][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = `url("${A.worlds[i]}") 50% 50%/cover`; w7.append(o) }); S[LAST - 1].append(dn, w7); SIX.append(pic(A.sealed)); { const r = el('div', 'six'); r.setAttribute('aria-hidden', 'true'); for (let i = 0; i < 6; i++) { const f = el('i', '', LK); f.style.cssText = `--n:${i};--g:${WORLDS[i][3]};--u:url("${Guards.url(i)}")`; r.append(f) } SIX.append(r) } S.splice(2, 0, SIX);
-    const TXT = ['Chien Kuo High School was once a school of magic. Every word spoken here came alive.', 'Then the Word Eater came, and swallowed every word.', 'Six guardians tried to stop him. He sealed them inside six paintings, one in each world.', 'No words, no magic. The school was sealed, and the ghosts moved in.', 'But he missed the library. Lex of Class 227 was there, asleep on his vocabulary book.', 'The words sank into his dreams, and Lex woke up as the Guardian of Words. That fox is you!', 'Learn the words. Free the six guardians. Wake the school.'], HOLD = [5600, 4600, 5800, 5000, 5400, 6200, 3200];
+    const TXT = ['Chien Kuo High School was once a school of magic. Every word spoken here came alive.', 'Then the Word Eater came, and swallowed every word.', 'Six guardians tried to stop him. He sealed them inside six paintings, one in each world.', 'No words, no magic. The school was sealed, and the ghosts moved in.', 'But he missed the library. Lex, a small fox, was there, asleep on a vocabulary book.', 'The words sank into his dreams, and told him who could save the school: the Guardian of Words from Class 227. That is you!', 'Lex will be your guide. Learn the words, free the six guardians, and wake the school.'], HOLD = [5600, 4600, 5800, 5000, 5400, 7400, 4200];
     const last = () => { cap.hidden = true; skip.hidden = true; end.hidden = false; go.focus({ preventScroll: true }) };
     const show = n => { T.forEach(clearTimeout); at = n; if (n === LAST && !navigator.connection?.saveData) for (const [i, u] of ALL.entries()) if (open[i]) new Image().src = u; S.forEach((s, i) => s.classList.toggle('on', i === n)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); tap.hidden = n === LAST; T = [setTimeout(n < LAST ? () => show(n + 1) : last, HOLD[n])] };
     const gone = () => { T.forEach(clearTimeout); document.removeEventListener('keydown', key); removeEventListener('resize', size); box.remove() }, size = () => mouth(box);
@@ -83,14 +83,14 @@ const World = (() => {
   }
   /* 圖片上的某一點（0–1）在畫面上的位置，讓字貼著圖走 */
   const spot = (e, fx, fy) => { const W = innerWidth, H = innerHeight; let w, h, x, y; if (W >= H) { w = H * .84; h = H * 1.47; x = (W - w) / 2; y = -H * .05 } else { const k = Math.max(W / 941, H / 1672); w = 941 * k; h = 1672 * k; x = (W - w) / 2; y = (H - h) * .3 } e.style.left = x + w * fx + 'px'; e.style.top = y + h * fy + 'px'; e.style.setProperty('--w', w + 'px') };
-  /* Word Conquest 的故事：噬字魔會回來，所以 227 班的守護神互相對戰練習。點畫面看下一幕，也可以跳過；結束時 resolve */
+  /* Word Conquest 的故事：噬字魔會回來，所以 227 班分成兩隊對戰練習，Lex 和 Vox 各帶一隊。點畫面看下一幕，也可以跳過；結束時 resolve */
   function duel() {
     return new Promise(f => {
       const box = el('div', 'intro tale'), cap = el('p', 'cap'), skip = el('button', 'skip', 'Skip'), tap = el('small', 'tap', 'Tap to continue'), go = el('button', 'w-go', 'Enter the arena'), back = document.activeElement; let at = -1, T = 0, over = false;
       box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'The story of Word Conquest'); cap.setAttribute('aria-live', 'polite'); skip.type = go.type = 'button'; go.hidden = true; mouth(box);
       const S = ['s2', 'd2', 'd3'].map(n => el('div', 'sc ' + n)), tag = (t, c, x, y) => { const e = el('b', c, t); e.setAttribute('aria-hidden', 'true'); e.at = [x, y]; return e }, tags = [tag('VS', 'vs', .5, .172), tag('Lex', 'nm red', .28, .312), tag('Vox', 'nm blue', .745, .312), tag('', 'win', .512, .156)], size = () => { mouth(box); for (const e of tags) spot(e, ...e.at) };
       S[0].append(pic(A.eater), words('in', 10), el('div', 'fl')); S[1].append(pic(A.face), ...tags.slice(0, 3)); S[2].append(pic(A.clash), tags[3]);
-      const TXT = ['The Word Eater will be back. One Guardian is not enough.', 'So Class 227 trains the only way it knows: by fighting each other.', 'Answer fast. Claim the pieces. The loser buys the drinks!'], HOLD = [4400, 5400];
+      const TXT = ['The Word Eater will be back. One Guardian is not enough.', 'So Class 227 trains in two teams. Lex guides one, and his rival Vox guides the other.', 'Answer fast. Claim the pieces. The loser buys the drinks!'], HOLD = [4400, 5400];
       const show = n => { clearTimeout(T); at = n; S.forEach((s, i) => s.classList.toggle('on', i === n)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); const last = n === 2; tap.hidden = skip.hidden = last; go.hidden = !last; box.classList.toggle('last', last); if (last) go.focus({ preventScroll: true }); else T = setTimeout(() => show(n + 1), HOLD[n]) };
       const close = () => { if (over) return; over = true; clearTimeout(T); document.removeEventListener('keydown', key, true); removeEventListener('resize', size); box.classList.add('bye'); setTimeout(() => box.remove(), still ? 0 : 600); if (back?.isConnected) back.focus({ preventScroll: true }); f() };
       const key = e => { e.stopPropagation(); if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && at >= 0 && at < 2) show(at + 1); else if (e.key === 'Tab') { e.preventDefault(); (at === 2 ? go : skip).focus() } };

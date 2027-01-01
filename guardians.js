@@ -4,7 +4,7 @@ const Guards = (() => {
     { k: 's', name: 'Guardian of Life', c: '#7fdc74', line: 'The forest is breathing again. So am I.' },
     { k: 'c', name: 'Guardian of Forces', c: '#62d2ee', line: 'I was asleep and awake at the same time.' },
     { k: 't', name: 'Guardian of Stories', c: '#ffa9cb', line: 'I slept for a thousand years. Did I miss the test?' },
-    { k: 'o', name: 'Guardian of Numbers', c: '#f6bd55', line: 'Six guardians, one fox. The numbers are on our side.' },
+    { k: 'o', name: 'Guardian of Numbers', c: '#f6bd55', line: 'Six guardians, one fox, and you. The numbers are on our side.' },
     { k: 'd', name: 'Guardian of Elements', c: '#d3efff', line: 'Nobody panic. That explosion was planned.' },
     { k: 'p', name: 'Creator', c: '#b995ff', line: 'I drew this world. Thank you for saving it.' }];
   const $ = i => document.getElementById(i), el = (t, c, h = '') => { const e = document.createElement(t); if (c) e.className = c; e.innerHTML = h; return e };
@@ -62,7 +62,7 @@ const Guards = (() => {
   }
   /* 六位到齊：天空島的故事 */
   function ending() {
-    const P = f => new URL(`world/${f}.webp`, document.baseURI).href, TXT = ['Six guardians are free. Together, they open the gates of Sky Island.', 'There were always seven chairs here. One has been empty since the beginning.', 'It was waiting for you, Lex. Chien Kuo High School is awake again!', 'But far away, something is hungry for words…'];
+    const P = f => new URL(`world/${f}.webp`, document.baseURI).href, TXT = ['Six guardians are free. Together, they open the gates of Sky Island.', 'There were always seven chairs here. One has been empty since the beginning.', 'It was waiting for you, the Guardian of Words. Chien Kuo High School is awake again!', 'But far away, something is hungry for words…'];
     return stage('The story of the six guardians', 'To be continued', (box, b, T) => {
       box.classList.add('end'); b.hidden = true; const S = [['sky', 1], ['sky', 0], ['wake', 0], ['eater', 0]].map(([u, six], j) => { const s = el('div', 'gx-s n' + j); s.innerHTML = `<i class="bg" style="background-image:url(${P(u)})"></i>`; if (six) { const r = el('div', 'gx-r'); L.forEach((g, i) => { const x = el('img'); x.src = url(i); x.alt = ''; x.style.cssText = `--n:${i};--g:${g.c}`; r.append(x) }); s.append(r) } if (j === 1 || j === 2) s.append(el('div', 'gx-m', badge([0, 1, 2, 3, 4, 5], j === 2))); return s });
       const c = el('p', 'cap'), tap = el('small', 'tap', 'Tap to continue'); c.setAttribute('aria-live', 'polite'); box.append(...S, c, tap, b); let n = -1;
