@@ -50,10 +50,10 @@ const Community = (() => {
     try {
       const r = await fetch(`${COMMUNITY.url}/rest/v1/rpc/${name}`, {
         method: 'POST', signal: stop.signal, body: JSON.stringify(args),
-        headers: { 'Content-Type': 'application/json', apikey: COMMUNITY.key, ...(store.get('word-puzzle-pass') ? { 'x-class-pass': store.get('word-puzzle-pass') } : {}), ...(s ? { Authorization: `Bearer ${s.access_token}` } : {}) },
+        headers: { 'Content-Type': 'application/json', apikey: COMMUNITY.key, ...(s ? { Authorization: `Bearer ${s.access_token}` } : {}) },
       });
       const text = await r.text(), body = text ? JSON.parse(text) : null;
-      if (!r.ok) { if (body?.message === 'CLASS_ONLY' && typeof Gate !== 'undefined') Gate.lost(); throw new Error(body?.message || 'SERVER') }
+      if (!r.ok) { throw new Error(body?.message || 'SERVER') }
       return body;
     } finally { clearTimeout(t) }
   }
@@ -68,7 +68,9 @@ const Community = (() => {
   const WHY = {
     TAKEN: 'This name is taken. If it is yours, sign in. If not, add something to it, such as your class number.',
     BAD_NAME: 'Please choose another name, with 2 to 20 characters.',
-    CLASS_ONLY: 'This account is not verified for Class 227 yet. Please go back, choose “Yes, I am.” and use the class code.',
+NOT_MATCH: 'Not approved. This seat number and name do not match our class list.',
+    SEAT_USED: 'This classmate already has an account. If it is yours, sign in. If someone else is using your name, please tell us.',
+    SLOW: 'Too many wrong tries. Please wait 10 minutes and try again.',
     NOT_FOUND: 'We cannot find this name. Check the spelling, or create a new account.',
     WAIT: 'You can change your name once a day. Please try again tomorrow.',
     invalid_credentials: 'The name or password is not right.',
@@ -76,7 +78,8 @@ const Community = (() => {
     over_request_rate_limit: 'Too many tries. Please wait a few minutes and try again.',
     CLOSED: 'New accounts are not open yet. Please come back later. You can still play without signing in.',
   };
-  async function enterAccount(create, name, password) {
+  async function enterAccount(create, name, password, seat) {
+    if (create) await seatOk(seat, name);
     const a = (await auth()).auth, known = await rpc('find_account', { p_name: name });
     if (create) {                            // 後台若還要求信箱驗證，就先不要建立，免得帳號卡住
       if (known) throw { code: 'TAKEN' };
@@ -88,41 +91,61 @@ const Community = (() => {
     if (error) throw error;
     if (!data.session) throw { code: 'CLOSED' };
     try {
-      if (create) keep(data.session, (await rpc('take_name', { p_name: name })).name);
+      if (create) keep(data.session, (await takeName(name, seat)).name);
       else { const m = await rpc('player_name'); keep(data.session, !m.set && m.name === name.toLowerCase() ? name : m.name) }
     } catch (e) { await signOut(); throw e }
   }
   // 登入／建立帳號的表單，放在三個地方共用
-  const TIP = 'We suggest your real name. When you comment on a friend’s picture, they will know it is you! Every player can see this name.', form0 = [];
+/* 建立帳號和改名時，座號和中文名字要和班級名單一樣。名單只在資料庫，這裡只問對不對 */
+  const TIP = 'If you use a classmate’s name, your account will be deleted.', form0 = []; let asked;
+  const needSeat = () => asked ??= rpc('class_gate').then(r => !!r.list, () => { asked = null; return false });      // 名單還沒填好，就不問座號
+  async function seatOk(seat, name) {
+    if (!await needSeat()) return; const r = await rpc('class_check', { p_seat: +seat || 0, p_name: name });
+    if (r.wait) throw { code: 'SLOW' }; if (r.ok === false) throw { code: 'NOT_MATCH' }; if (r.used) throw { code: 'SEAT_USED' };
+  }
+  async function takeName(name, seat) { const m = await rpc('take_name', { p_name: name, ...(await needSeat() ? { p_seat: +seat || 0 } : {}) }); if (m.bad) throw { code: 'NOT_MATCH', message: 'NOT_MATCH' }; return m }
+  const ghost = i => { i.placeholder = ' '; const w = el('span', { className: 'gh' }), g = el('span', { className: 'gh-t' }, 'your ', el('b', { textContent: 'real' }), ' Chinese name'); i.before(w); w.append(i, g); return g };
+  /* 座號欄：接在名字欄的下面。兩格都填好就馬上核對 */
+  function seatField(after, name, on, old = () => '') {
+    const seat = el('input', { inputMode: 'numeric', maxLength: 2, autocomplete: 'off' }), say = el('p', { className: 'seat-m' }), box = el('label', { className: 'seat' }, el('span', { textContent: 'Seat number' }), seat); say.setAttribute('role', 'status'); let n = 0, last = '', t;
+    const check = async () => {
+      const a = seat.value.trim(), b = name.value.trim(), k = a + '|' + b; if (!on() || !a || [...b].length < 2 || b === old()) { n++; last = say.textContent = ''; return } if (k === last) return; last = k; const m = ++n;
+      say.className = 'seat-m'; say.textContent = 'Checking…'; let y = false, x = ''; try { await seatOk(a, b); y = true } catch (e) { x = WHY[e.code] || ''; if (!e.code) last = '' } if (m !== n) return;
+      say.className = 'seat-m ' + (y ? 'yes' : 'no'); say.textContent = y ? 'Approved. Welcome to Class 227!' : x;
+    };
+    for (const i of [seat, name]) { i.addEventListener('input', () => { n++; clearTimeout(t); last = say.textContent = ''; t = setTimeout(check, 700) }); i.addEventListener('change', () => { clearTimeout(t); check() }) }
+    return { seat, say, box, paint: () => { box.hidden = say.hidden = !on(); if (!on()) { n++; last = say.textContent = '' } }, show: () => needSeat().then(y => { if (y && !box.isConnected) after.after(box, say); return y }) };
+  }
   const goodName = n => [...n].length >= 2 && [...n].length <= 20 && /[\p{L}\p{N}]/u.test(n);
   function authBox(box, done, only) {             // only = 只能登入，不能建立帳號
     let create = !only && !store.get(USER);
     const user = el('input', { maxLength: 20, autocomplete: 'username', spellcheck: false }), pass = el('input', { type: 'password', maxLength: 72 });
     const see = el('input', { type: 'checkbox' }), err = el('p', { className: 'err' }), hint = el('p', { className: 'hint' }), go = el('button', { className: 'main', type: 'submit' }), swap = el('button', { type: 'button', className: 'swap' });
     err.setAttribute('role', 'alert'); user.value = store.get(USER) || '';
-    const tip = el('p', { className: 'hint tip', textContent: TIP });
+    const tip = el('p', { className: 'hint tip', textContent: TIP }), nameL = el('label', {}, el('span', { textContent: 'Name' }), user), real = ghost(user), S = seatField(nameL, user, () => create);
     const paint = () => {
-      tip.hidden = !create; go.textContent = create ? 'Create account' : 'Sign in'; swap.textContent = create ? 'I already have an account' : 'Create a new account';
+      tip.hidden = real.hidden = !create; S.paint(); go.textContent = create ? 'Create account' : 'Sign in'; swap.textContent = create ? 'I already have an account' : 'Create a new account';
       hint.textContent = create ? 'Password: at least 8 characters. Do not use your email password. We cannot send you a forgotten password, so write it down.' : '';
       pass.autocomplete = create ? 'new-password' : 'current-password';
     };
     see.onchange = () => { pass.type = see.checked ? 'text' : 'password' };
     if (only) swap.hidden = true; else form0.push(name => { user.value = name; pass.value = ''; create = !name; err.textContent = ''; paint() });
     swap.onclick = () => { create = !create; err.textContent = ''; paint() };
-    const form = el('form', { noValidate: true, className: 'auth' }, el('label', {}, el('span', { textContent: 'Name' }), user), tip, el('label', {}, el('span', { textContent: 'Password' }), pass),
+    const form = el('form', { noValidate: true, className: 'auth' }, nameL, tip, el('label', {}, el('span', { textContent: 'Password' }), pass),
       el('label', { className: 'check' }, see, el('span', { textContent: 'Show password' })), hint, err, go, swap);
     form.onsubmit = async e => {
       e.preventDefault(); if (go.disabled) return; const n = user.value.trim(), say = t => { err.textContent = t };
       if (!goodName(n)) { say('Please type a name with 2 to 20 characters. Chinese is fine.'); return user.focus() }
+      if (create && S.box.isConnected && !/^\d{1,2}$/.test(S.seat.value.trim())) { say('Please type your seat number.'); return S.seat.focus() }
       if (pass.value.length < (create ? 8 : 1)) { say(create ? 'Please type a password with at least 8 characters.' : 'Please type your password.'); return pass.focus() }
       say(''); let ok = false;
       await busy(go, 'One moment…', async () => {
-        try { await enterAccount(create, n, pass.value); ok = true }
+        try { await enterAccount(create, n, pass.value, S.seat.value); ok = true }
         catch (x) { say(WHY[x.code] || WHY[x.message] || (x.status === 429 ? WHY.over_request_rate_limit : x.status === 422 && x.message ? x.message : 'We cannot reach the account service right now. Please try again later.')) }
       });
       if (ok) { pass.value = ''; see.checked = false; pass.type = 'password'; create = false; paint(); done() }
     };
-    paint(); box.replaceChildren(form);
+    paint(); box.replaceChildren(form); S.show();
   }
   const signOut = async () => { if (typeof Push !== 'undefined') await Push.drop(); await (await auth()).auth.signOut({ scope: 'local' }) };
   const device = () => {
@@ -288,17 +311,20 @@ const Community = (() => {
     const rows = [...hooks.profile(), ...(got ? [['Likes on my pictures', got.total]] : []), ...(got?.c_total != null ? [['Comments on my pictures', got.c_total]] : []), ...(gOn && G ? [['Friends who joined', G.friends || 0]] : [])];
     $('pf-l').replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: String(v) }))));
   }
+  let RS;
   async function openRename() {
-    const n = userOf(await session()); $('rn-in').value = n; $('rn-err').textContent = $('rn-ok').textContent = ''; profile(); open('ren'); $('ren').scrollTop = 0; $('ren').querySelector('.x').focus();
+    if (!RS) { const i = $('rn-in'), g = ghost(i); RS = seatField(i.parentNode, i, () => true, () => $('rn-in').dataset.old); RS.seat.id = 'rn-seat'; g.hidden = false } RS.show(); RS.seat.value = ''; RS.paint();
+    const n = userOf(await session()); $('rn-in').value = $('rn-in').dataset.old = n; $('rn-err').textContent = $('rn-ok').textContent = ''; profile(); open('ren'); $('ren').scrollTop = 0; $('ren').querySelector('.x').focus();
     Promise.all([bell(), gOn ? gifts() : 0]).then(() => { if ($('ren').open) profile() }).catch(() => {});
   }
   async function rename() {
     const n = $('rn-in').value.trim(), err = t => { $('rn-err').textContent = t }, old = userOf(await session()); err(''); $('rn-ok').textContent = '';
     if (!goodName(n)) { err('Please type a name with 2 to 20 characters. Chinese is fine.'); return $('rn-in').focus() }
     if (n === old) return err('This is already your name.');
+    if (RS?.box.isConnected && !/^\d{1,2}$/.test(RS.seat.value.trim())) { err('Please type your seat number.'); return RS.seat.focus() }
     await busy($('rn-go'), 'Saving…', async () => {
-      try { const m = await rpc('take_name', { p_name: n }); keep(await session(), m.name); hooks.renamed(old, m.name); form0.forEach(f => f(m.name)); await account(); refresh().catch(() => {}); $('rn-in').value = m.name; profile(); $('rn-ok').textContent = `Your name is now ${m.name}. Use it the next time you sign in.` }
-      catch (e) { err(WHY[e.message] || message(e)) }
+      try { const m = await takeName(n, $('rn-seat')?.value); keep(await session(), m.name); hooks.renamed(old, m.name); form0.forEach(f => f(m.name)); await account(); refresh().catch(() => {}); $('rn-in').value = m.name; profile(); $('rn-ok').textContent = `Your name is now ${m.name}. Use it the next time you sign in.` }
+      catch (e) { err(WHY[e.code] || WHY[e.message] || message(e)) }
     });
   }
   // 換人玩：登出，並清掉登入表單裡前一個人的名字
@@ -349,7 +375,7 @@ const Community = (() => {
   function showGift(done) {                   // done = 剛解鎖；否則是邀請畫面
     const inn = !!G; $('gi-h').textContent = done ? 'New reactions unlocked!' : 'A free gift for you';
     $('gi-t').textContent = done ? (G.friends ? 'Your classmate joined and finished a puzzle.' : 'Your gift is ready.') + ' You can now use these under every picture.'
-      : `Send your link to one classmate from Class 227. When they create an account with it and finish one puzzle, you both unlock these reactions. They will need the class code, so please share it in private.${G?.friends ? ` ${G.friends} ${G.friends === 1 ? 'classmate has' : 'classmates have'} joined so far.` : ''}`;
+      : `Send your link to one classmate from Class 227. When they create an account with it and finish one puzzle, you both unlock these reactions. Only names on our class list can create an account.${G?.friends ? ` ${G.friends} ${G.friends === 1 ? 'classmate has' : 'classmates have'} joined so far.` : ''}`;
     $('gi-in').hidden = done || !inn; $('gi-sign').hidden = done || inn; $('gi-ok').hidden = !done; $('gi-ok').textContent = 'Great!'; stay = !done; $('gi-say').textContent = '';
     if (inn && !done) $('gi-m').value = `背單字的拼圖遊戲(Word Puzzle):\n\n答對一題就拿掉一塊，最後會看到底下藏的照片。\n用以下我的連結建立帳號並玩完一張拼圖，我們都會解鎖新表情 👍😂😮😢🙏\n（227 班專用，第一次打開時需要班級邀請碼）\n${location.origin}${location.pathname}?i=${G.code}`;
     if (!$('gift').open) open('gift'); $('gift').scrollTop = 0;
@@ -565,5 +591,5 @@ const Community = (() => {
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { news: t => openNews(t), letter: () => hooks.letter(), bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { news: t => openNews(t), letter: () => hooks.letter(), bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, seatField, ghost, WHY, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();

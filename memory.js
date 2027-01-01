@@ -17,7 +17,7 @@ const Memory = (() => {
   function card(head, text, ...b) { $('mem-b').replaceChildren(el('div', { className: 'mem-c' }, el('h3', { textContent: head }), el('p', { textContent: text }), ...b)); }
   function draw() {
     const b = $('mem-b');
-    if (D.locked) return card('Who is in this photo?', 'Class photos are only for members of Class 227. Tell us one classmate’s name and you can see them.', btn('I am in Class 227', () => { dlg().close(); try { sessionStorage.setItem('word-puzzle-mem', '1') } catch {} Gate.verify() }, 'main'));
+    if (D.locked) return locked();
     if (D.empty) return card('No photo yet', 'The first class photo will be here soon.');
     if (!b.querySelector('#mem-v') || b.dataset.id !== D.id) build();
     const open = new Map(D.open), old = seen; seen = new Set(open.keys());
@@ -33,6 +33,17 @@ const Memory = (() => {
     list('mem-d', D.top, 'Nobody yet today.'); list('mem-a', D.all, 'Nobody yet.'); $('mem-me').textContent = D.mine[1] ? `You opened ${D.mine[0]} today and ${D.mine[1]} in total.` : '';
     if (full && (old && old.size < N || !old)) { if (old) Effects.done(); pick = null; if (!(Q && Q.done != null)) Q = null }
     ask();
+  }
+  /* 還不能看：沒登入就先登入；以前的帳號核對一次座號和名字 */
+  function locked() {
+    if ($('mem-k')) return; const a = el('div', { id: 'mem-k' }); card('Only for Class 227', D.account ? 'Tell us your real Chinese name and seat number once, and you can see the class photos. Your player name stays the same.' : 'Sign in or create an account to see the class photos.', a);
+    if (!D.account) return Community.authBox(a, () => { try { sessionStorage.setItem('word-puzzle-mem', '1') } catch {} location.reload() });
+    const n = el('input', { maxLength: 20, autocomplete: 'off', spellcheck: false }), l = el('label', {}, el('span', { textContent: 'Name' }), n), err = el('p', { className: 'err' }), go = el('button', { type: 'submit', className: 'main', textContent: 'Check my name' }), f = el('form', { noValidate: true, className: 'auth' }, l, err, go); err.setAttribute('role', 'alert'); a.append(f);
+    Community.ghost(n); const S = Community.seatField(l, n, () => false); l.after(S.box); S.box.hidden = false;
+    f.onsubmit = async e => {
+      e.preventDefault(); if (go.disabled) return; err.textContent = ''; if (!n.value.trim() || !/^\d{1,2}$/.test(S.seat.value.trim())) { err.textContent = 'Please type your name and seat number.'; return } go.disabled = true;
+      try { const r = await rpc('class_verify', { p_seat: +S.seat.value, p_name: n.value }); if (r.ok && !r.used) { D = null; await load(); return } err.textContent = Community.WHY[r.wait ? 'SLOW' : r.used ? 'SEAT_USED' : 'NOT_MATCH'] } catch { err.textContent = 'We cannot reach the server. Please try again later.' } go.disabled = false;
+    };
   }
   const free = () => { const s = new Set(D.open.map(x => x[0])); return [...Array(N).keys()].filter(i => !s.has(i)) };
   function build() {
@@ -76,7 +87,7 @@ const Memory = (() => {
         if (r.id !== id) Q = null; take(r); return
       } catch (e) {
         if (n < 3 && !/SIGN_IN|CLASS/.test(e.message)) { await new Promise(f => setTimeout(f, 1600)); continue }
-        busy = false; me.note = /SIGN_IN/.test(e.message) ? 'Please sign in again. This piece was not saved.' : /CLASS/.test(e.message) ? 'Please verify again. This piece was not saved.' : 'We cannot reach the server, so this piece was not saved. Please try again.'; return ask()
+        busy = false; me.note = /SIGN_IN/.test(e.message) ? 'Please sign in again. This piece was not saved.' : /CLASS/.test(e.message) ? 'Please check your name again. This piece was not saved.' : 'We cannot reach the server, so this piece was not saved. Please try again.'; return ask()
       }
     }
   }
@@ -88,7 +99,7 @@ const Memory = (() => {
   }
   function init(x) {
     h = x; if (!Community.on) return; for (const b of document.querySelectorAll('.mem-in')) b.onclick = open; const d = dlg(); d.querySelector('.x').onclick = () => d.close(); d.onclose = () => clearTimeout(timer);
-    load().then(() => { try { if (sessionStorage.getItem('word-puzzle-mem')) { sessionStorage.removeItem('word-puzzle-mem'); if (!D.locked) open() } } catch {} }).catch(() => {});
+    load().then(() => { try { if (sessionStorage.getItem('word-puzzle-mem')) { sessionStorage.removeItem('word-puzzle-mem'); open() } } catch {} }).catch(() => {});
   }
   return { init, open, refresh: () => load().catch(() => {}) };
 })();

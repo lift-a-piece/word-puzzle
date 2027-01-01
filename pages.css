@@ -55,3 +55,7 @@ body.pg .way i{box-shadow:0 7px 0 #061a13}body.pg .way .met i{box-shadow:0 7px 0
 #ranks .lv{background:#f5efdf;color:#254438!important;box-shadow:inset 0 0 0 1px #ad9464b3}
 #site .bell.lit{background:#f0cf8626;color:#ffe49b;box-shadow:inset 0 0 0 1px #f0cf86,0 0 14px #f0cf8659}
 :is(#lt-pre,#lt-read,#lt-sh,#lt-rep)::backdrop{background:#04140ecc}
+
+/* 建立帳號：名字欄裡的淡字、座號和核對結果 */
+.gh{position:relative;display:block}.gh input{width:100%}.gh-t{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:#6f6258;font-size:17px;pointer-events:none;white-space:nowrap}.gh-t b{font-weight:700;color:#4d4239}.gh-t[hidden],.gh input:not(:placeholder-shown)+.gh-t,.seat[hidden],.seat-m[hidden]{display:none}
+.seat input{width:110px!important}.seat-m{min-height:1.5em;margin:6px 0!important;font-size:17px}.seat-m.yes{color:#2c6a43}.seat-m.no{color:#a3202f;font-weight:600}
