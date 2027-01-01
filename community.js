@@ -323,8 +323,9 @@ const Community = (() => {
   }
   let want = null;                            // 登入後要接著按讚的照片
   /* ---------- 照片底下：愛心、留言泡泡、Liked by ---------- */
-  const ICON = { heart: '<path d="M12 20.8C5 15.6 2.2 12.2 2.2 8.4A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 9.8 2.4c0 3.8-2.8 7.2-9.8 12.4z"/>', talk: '<path d="M20.6 17.1a9.7 9.7 0 1 0-3.5 3.5l4.4 1z"/>' };
-  const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+  /* 古銅色圖示：ui/signs.webp 一排 8 格，第 8 格是按過讚的紅色愛心 */
+  const SIGN = ['heart', 'talk', 'up', 'laugh', 'wow', 'sad', 'pray', 'loved'];
+  const sign = id => `<i class="sg" style="--k:${SIGN.indexOf(id)}" aria-hidden="true"></i>`;
   const face = n => { const e = el('span', { className: 'av ' + 'abcd'[[...n.toLowerCase()].reduce((t, x) => t + x.charCodeAt(0), 0) % 4], textContent: n[0] }); e.setAttribute('aria-hidden', true); return e };
   const when = t => new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   /* ---------- 邀請朋友，解鎖更多表情 ----------
@@ -341,6 +342,7 @@ const Community = (() => {
     if (G.open && PL[now] && !PL[now].perk) social(now, title);
     return G;
   }
+  document.querySelectorAll('.em').forEach(e => { e.innerHTML = Object.keys(FACE).map(sign).join('') });
   const invitedNote = () => document.querySelectorAll('.gf').forEach(e => { e.hidden = !gOn || !store.get(INV) || !!store.get(USER) });
   let stay = false;                           // 邀請畫面開著時，只有右上角的 × 能關
   function showGift(done) {                   // done = 剛解鎖；否則是邀請畫面
@@ -367,22 +369,22 @@ const Community = (() => {
     const box = $('social'), k = PL[now], code = now; box.hidden = !k; if (!k) return box.replaceChildren();
     const open_ = k.comments != null, err = el('p', { className: 'err' }); err.setAttribute('role', 'alert');   // 資料庫還沒更新時沒有留言
     const kinds = gOn && k.kinds, love = kinds ? k.kind === 'love' : k.mine, hn = kinds ? k.kinds.love || 0 : k.n;
-    const heart = el('button', { type: 'button', className: (love ? 'on' : '') + (pop && love ? ' pop' : ''), innerHTML: icon('heart'), disabled: k.own }); heart.append(String(hn));
+    const heart = el('button', { type: 'button', className: (love ? 'on' : '') + (pop && love ? ' pop' : ''), innerHTML: sign(love ? 'loved' : 'heart'), disabled: k.own }); heart.append(String(hn));
     heart.setAttribute('aria-label', `${k.own ? 'Likes' : love ? 'Remove my like' : 'Like this picture'}, ${hn}`); if (!k.own) heart.setAttribute('aria-pressed', !!love);
     heart.onclick = () => kinds && k.mine && !love ? press(code, true, 'love') : press(code, !love);
     const row = el('div', { className: 'acts' }, heart);
-    if (open_) { const talk = el('button', { type: 'button', innerHTML: icon('talk') }); talk.append(String(k.comments)); talk.setAttribute('aria-label', `Comments, ${k.comments}`); talk.onclick = openComments; row.append(talk) }
+    if (open_) { const talk = el('button', { type: 'button', innerHTML: sign('talk') }); talk.append(String(k.comments)); talk.setAttribute('aria-label', `Comments, ${k.comments}`); talk.onclick = openComments; row.append(talk) }
     const parts = [row], names = k.names || [];
     if (kinds) {
       const r = el('div', { className: 'faces' }); r.setAttribute('role', 'group'); r.setAttribute('aria-label', 'Reactions');
-      for (const [id, [sign, word]] of Object.entries(FACE)) {
+      for (const [id, [, word]] of Object.entries(FACE)) {
         const n = k.kinds[id] || 0, mine = k.kind === id, lock = !k.perk && !k.own; if (k.own && !n) continue;
-        const b = el('button', { type: 'button', className: (mine ? 'on' : '') + (lock ? ' lock' : ''), disabled: k.own }, el('span', { textContent: sign }), n ? String(n) : '');
+        const b = el('button', { type: 'button', className: (mine ? 'on' : '') + (lock ? ' lock' : ''), disabled: k.own }, el('span', { innerHTML: sign(id) }), n ? String(n) : '');
         b.setAttribute('aria-label', `${word}, ${n}${lock ? ', locked' : ''}`); if (!k.own && !lock) b.setAttribute('aria-pressed', mine);
         b.onclick = () => lock ? invite() : press(code, !mine, id); r.append(b);
       }
       if (!k.perk && !k.own) { const b = el('button', { type: 'button', className: 'un', textContent: 'Unlock' }); b.setAttribute('aria-label', 'Unlock more reactions'); b.onclick = () => invite(); r.append(b) }
-      if (r.children.length) parts.push(r);
+      if (r.children.length) row.append(r);
     }
     if (k.n && open_) {
       const more = k.n - 1, line = el('span', {}, kinds && hn < k.n ? 'Reactions from ' : 'Liked by ');

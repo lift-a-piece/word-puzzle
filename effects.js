@@ -33,7 +33,7 @@ const Effects = (() => {
     for (let i = 0, n = 0; i < 700 && n < 260; i++) {
       p.x = R(q.x, q.x + q.width); p.y = R(q.y, q.y + q.height); if (path.isPointInFill && !path.isPointInFill(p)) continue; n++;
       const o = p.matrixTransform(m), f = (p.x - q.x) / q.width;
-      bits.push({ x: o.x, y: o.y, vx: R(-14, 46), vy: R(-62, 6), g: 58, drag: 1.1, r: R(.7, 2.5), c: Math.random() < .45 ? own : any(GOLD), a: 0, spin: 0, age: 0, life: R(.5, 1.05), wait: f * .28, show: true });
+      bits.push({ x: o.x, y: o.y, vx: R(-14, 46), vy: R(-62, 6), g: 58, drag: 1.1, r: R(.7, 2.5), c: Math.random() < .22 ? own : any(GOLD), a: 0, spin: 0, age: 0, life: R(.5, 1.05), wait: f * .28, show: true });
     }
   }
   function party() {

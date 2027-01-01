@@ -121,7 +121,8 @@ const Conquest = (() => {
     picture(); const key = D.id + D.round;
     if (drawn !== key) {
       drawn = key; ended = ''; $('cq-board').classList.remove('end');
-      $('cq-pcs').replaceChildren(...h.shapes(N, N).map((p, i) => { const g = svg('g', { class: 't', 'data-i': i, role: 'button', tabindex: -1 }); g.innerHTML = Tiles.face(p, i + 1, 0); return g }));
+      $('cq-pcs').replaceChildren(...h.shapes(N, N).map((p, i) => { const g = svg('g', { class: 't', 'data-i': i, role: 'button', tabindex: -1 }); g.innerHTML = Tiles.face(p, 0); return g }));
+      $('cq-tone').innerHTML = Tiles.defs('tc', 0, 1200);
     }
     const mine = started() && Q?.armed && !busy;
     [...$('cq-pcs').children].forEach((g, i) => {
@@ -178,7 +179,7 @@ const Conquest = (() => {
     }
     const q = h.word(o.w), y = o.done != null && o.o[o.done] === q.a, [a, b] = q.s.split(/\[.+\]/), u = el('u', { textContent: o.done == null ? '\u00a0' : q.a });
     $('cq-qh').textContent = Q.armed ? 'Choose a piece' : 'Answer to take a piece'; $('cq-sent').replaceChildren(a, u, b);
-    $('cq-opts').replaceChildren(...o.o.map((t, k) => { const e = el('button', { type: 'button', textContent: `${k + 1}. ${t}`, onclick: () => answer(k) }); if (o.done != null) { e.disabled = true; if (t === q.a) e.className = 'good'; else if (k === o.done) e.className = 'bad' } return e }));
+    $('cq-opts').replaceChildren(...o.o.map((t, k) => { const e = el('button', { type: 'button', onclick: () => answer(k) }); e.append(el('i', { textContent: 'ABCD'[k] }), el('span', { textContent: t })); if (o.done != null) { e.disabled = true; if (t === q.a) e.className = 'good'; else if (k === o.done) e.className = 'bad' } return e }));
     $('cq-fb').hidden = o.done == null; $('cq-say').hidden = o.done == null || !h.say;
     if (o.done != null) {
       $('cq-verdict').textContent = y ? 'Correct! Now tap a piece on the board.' : `The answer is “${q.a}”.`; $('cq-verdict').className = y ? 'y' : 'n'; $('cq-mean').textContent = `${o.w}: ${q.e}`;
