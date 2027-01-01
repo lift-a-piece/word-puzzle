@@ -4,11 +4,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#0a2620"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Word Puzzle">
 <script>addEventListener('beforeinstallprompt',e=>{e.preventDefault();self.bip=e})</script>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400..700;1,400..700&family=Berkshire+Swash&family=Fredoka:wght@500..700&family=Great+Vibes&family=Huninn&family=LXGW+WenKai+TC&family=Lora:wght@400..600&family=Noto+Serif+TC:wght@400;500;600&family=Philosopher:ital,wght@0,400;0,700;1,400;1,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400..700;1,400..700&family=Berkshire+Swash&family=Fredoka:wght@500..700&family=Great+Vibes&family=LXGW+WenKai+TC&family=Lora:wght@400..600&family=Noto+Serif+TC:wght@400;500;600;700&family=Philosopher:ital,wght@0,400;0,700;1,400;1,700&display=swap">
 <style>
 /* 固定一套配色：深酒紅、象牙白、灰玫瑰、香檳 */
 :root{color-scheme:light;font-synthesis-weight:none;--bg:#35101b;--deep:#280a13;--ivory:#fbf7f3;--text:#2c171d;--wine:#6b1a30;--rose:#c9aca6;--champ:#ead9c0;--ok:#2f5d4a;--red:#a3182f;
---d:"Berkshire Swash","Huninn","PingFang TC","Microsoft JhengHei",serif;--b:"Philosopher","Huninn","PingFang TC","Microsoft JhengHei",sans-serif;--n:"Fredoka","Philosopher","Huninn",sans-serif}
+--d:"Berkshire Swash","Noto Serif TC","Songti TC",serif;--b:"Philosopher","Noto Serif TC","PingFang TC","Microsoft JhengHei",sans-serif;--n:"Fredoka","Philosopher","Noto Serif TC",sans-serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ivory);font:400 17px/1.65 var(--b);font-variant-numeric:lining-nums;overflow-x:clip}
@@ -701,7 +701,7 @@ const bank=(inGame,i)=>{const met=inGame?S.met.map(w=>byWord[w]).filter(Boolean)
  $('b-mb').hidden=!inGame||!met.length;$('b-mb').firstChild.style.width=met.length/QUESTIONS.length*100+'%';
  $('words').innerHTML=met.map(q=>`<li><b lang="en">${esc(q.w)}</b><p lang="zh-Hant">${esc(q.m).replace(/^[a-z][a-z./ ]*\./,'<i class="ps" lang="en">$&</i>')}</p><p class="en">${esc(q.e)}</p>${voice?`<button type="button" data-w="${esc(q.w)}" aria-label="Listen to ${esc(q.w)}" title="Listen"><i class="hi" aria-hidden="true"></i></button>`:''}</li>`).join('');
  $('b-go').onclick=()=>{if(inGame)return go('game');chosen=null;Community.begin()};
- const n=inGame?'':known(),g=n&&(saved(n)).g;$('b-h').textContent=n?`Hi, ${call(n)}!`:inGame?'Word Collection':!other&&Community.name()?`Hi, ${call(Community.name())}!`:'Learn words, piece by piece';$('b-acc').hidden=!n;$('b-acc').open=false;if(!inGame)base(n,i);$('b-hi').hidden=!n;$('b-row').hidden=!!n;
+ const n=inGame?'':known(),g=n&&(saved(n)).g;{const a=n||(!inGame&&!other?Community.name():''),b=document.createElement('span');b.textContent=a&&call(a);if(/[\u3400-\u9fff]/.test(b.textContent))b.className='cn';$('b-h').replaceChildren(...a?['Hi, ',b,'!']:[inGame?'Word Collection':'Learn words, piece by piece'])}$('b-acc').hidden=!n;$('b-acc').open=false;if(!inGame)base(n,i);$('b-hi').hidden=!n;$('b-row').hidden=!!n;
  if(n){$('b-av').textContent=[...call(n)][0];$('b-an').textContent=call(n);$('b-as').textContent=Community.name()===n?`Signed in as ${n}`:`Playing as ${n}`;$('b-p').textContent=g.won?'You finished your last map. Do you want to play the next one?':'Do you want to resume your puzzle?'+(g.gone?.length?` ${g.gone.length} of ${g.n} memories restored.`:'')}go('bank')};
 /* 冒險基地：目前世界的場景、進度和 Piko。i = 指定看某一個已經恢復的世界 */
 let WS=null,wi=0;const atHome=()=>view==='bank'&&$('bank').classList.contains('first');
