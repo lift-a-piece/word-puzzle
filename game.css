@@ -15,7 +15,6 @@
 #site #g-make{background:#08201a66;border:1px solid #f0cf86;border-radius:22px;box-shadow:none;color:#ffeab8;font-weight:600;text-shadow:none;max-width:none;white-space:nowrap}@media(max-width:395px){#site #g-make{white-space:normal;max-width:118px;line-height:1.15;text-align:center}}#site #g-make:hover{background:#f0cf8626}#site #g-make:active{transform:scale(.97)}
 /* ---------- 背景 ---------- */
 #game{position:relative;padding-top:14px;max-width:1260px}#game .flo{display:none}#gbg{position:fixed!important;inset:-14px -14px auto!important;height:calc(100vh + 28px);height:calc(100lvh + 28px);z-index:-1;pointer-events:none}#gbg .w-i{background-position:50% 30%}#gbg .w-v{background:linear-gradient(#04120c4d,#04120c4d),radial-gradient(90% 70% at 50% 40%,color-mix(in srgb,var(--dk) 12%,#0000),color-mix(in srgb,var(--dk) 52%,#0000)),linear-gradient(color-mix(in srgb,var(--dk) 34%,#0000),color-mix(in srgb,var(--dk) 18%,#0000) 40%,color-mix(in srgb,var(--dk) 62%,#0000))}#gbg::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 55% at 22% 0,#ffe9a338,#ffe9a300);animation:g-sun 7s ease-in-out infinite alternate}@keyframes g-sun{from{opacity:.25}}
-body:has(#game:not([hidden])){background:#0d2b23}
 /* ---------- HUD ---------- */
 /* 手稿配色，進度條、相框和答題面板共用 */
 #game,#fin,#conquest{--ivory2:#f5efdf;--green:#254438;--sage:#dce6d5;--brass:#ad9464;--ink:#40372d;--s:"Lora",Georgia,serif;--leaf:url(ui/paper.webp) 50% 0/1400px}

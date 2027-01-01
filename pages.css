@@ -1,8 +1,9 @@
 /* Words、Letters、Ranking 的植物手稿樣式，以及各頁共用的森林背景。配色和 Puzzle 頁的面板相同 */
 /* ---------- 背景：目前世界的圖，調暗；My path、Review、Conquest 也用同一張 ---------- */
-body.pg{background:#0a2620}body.pg::before{content:"";position:fixed;inset:0 0 auto;height:100vh;height:100lvh;z-index:-1;pointer-events:none;background:linear-gradient(#04140ed1,#06190fc9 45%,#04140ee6),var(--top,url(world/w0.webp)) 50% 30%/cover}
+/* html 已有底色：body 一定要透明，不然會蓋住 z-index:-1 的背景圖 */
+body.pg,body:has(#game:not([hidden])){background:none}body.pg::before{content:"";position:fixed;inset:0 0 auto;height:100vh;height:100lvh;z-index:-1;pointer-events:none;background:linear-gradient(#04140ec2,#06190fa8 45%,#04140e9e),var(--top,url(world/w0.webp)) 50% 30%/cover}
 body.pg{--face0:#1d4436;--edge:#0c2219;--bg:#0f3328;--deep:#0c2a21}body.pg :is(#flora,.flo){display:none}body.pg #bank:not(.first) .top{background:none}
-body.pg #foot,body:has(#game:not([hidden])) #foot{background:#071c16;border-top-color:#ad946459}
+body.pg #foot,body:has(#game:not([hidden])) #foot{background:#071c16b8;border-top-color:#ad946459}
 body.pg .way i{box-shadow:0 7px 0 #061a13}body.pg .way .met i{box-shadow:0 7px 0 #061a13,0 0 20px #f0b84a4d}body.pg .way .met span{background:#071c16d9}body.pg .way .lock i{background-color:#0a241c}body.pg .way .go i{color:#254438}
 
 /* ---------- 共用：紙、按鈕、分頁、欄位 ---------- */

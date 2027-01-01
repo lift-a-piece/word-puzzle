@@ -1790,7 +1790,7 @@ language plpgsql security definer set search_path = '' as $$
 declare c private.push_conf; j json;
 begin
   select * into c from private.push_conf; if p_secret is distinct from c.secret then raise exception 'NO'; end if;
-  update private.push_conf set ran_at = now(), pub = coalesce(pub, p_pub), priv = coalesce(priv, p_priv) returning * into c;
+  update private.push_conf set ran_at = now(), pub = coalesce(pub, p_pub), priv = coalesce(priv, p_priv) where one returning * into c;   -- Supabase 不允許沒有 where 的 update
   if c.pub is null then return json_build_object('pub', null, 'jobs', '[]'::json); end if;
   with t as (update private.push_queue q set sent_at = now() where q.id in (select id from private.push_queue where sent_at is null and at > now() - interval '6 hours' order by id limit 50 for update skip locked) returning q.*)
   select json_agg(json_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'msg', json_build_object('title', t.title, 'body', t.body, 'kind', t.kind))) into j
