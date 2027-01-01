@@ -33,7 +33,7 @@ const Campus = (() => {
     v.append(map); v.tabIndex = -1;
     const box = el('div', 'cp-f'), ar = [['l', -1, 0, 'left'], ['r', 1, 0, 'right'], ['u', 0, -1, 'up'], ['d', 0, 1, 'down']].map(([c, x, y, n]) => { const a = el('button', 'cp-a ' + c, '<i>›</i>'); a.type = 'button'; a.setAttribute('aria-label', 'Slide ' + n); a.onclick = () => v.scrollBy({ left: x * v.clientWidth * .7, top: y * v.clientHeight * .7, behavior: calm() ? 'auto' : 'smooth' }); return a });
     box.append(v, ...ar);
-    const row = el('div', 'row cp-r'), whole = el('button', 'cp-w', day ? 'See the whole map' : o.pad + ' Whole map: light up every place first'); whole.type = 'button'; whole.disabled = !day; // 全部亮起來才看得到整張
+    const row = el('div', 'row cp-r'), whole = el('button', 'cp-w', day && was === n ? 'See the whole map' : o.pad + ' Whole map: light up every place first'); whole.type = 'button'; whole.disabled = !day || was !== n; // 全部亮起來才看得到整張
     const all = () => box.classList.contains('all');
     const tip = () => { const x = v.scrollWidth - v.clientWidth, y = v.scrollHeight - v.clientHeight; ar[0].hidden = v.scrollLeft < 5; ar[1].hidden = v.scrollLeft > x - 5; ar[2].hidden = v.scrollTop < 5; ar[3].hidden = v.scrollTop > y - 5 };
     // 一次只看得到一小塊（大約 606×841，手機直的、電腦橫的都是同樣大小的面積），其他地方要滑過去
@@ -47,7 +47,7 @@ const Campus = (() => {
     c.append(ban, box, row);
     c.show = keep => { fit(); if (keep) v.scrollTo(...keep); else mid(); tip(); new ResizeObserver(() => { fit(); tip() }).observe(v);
       const end = async () => { if (!wait || !c.isConnected || document.querySelector('dialog[open], .esc')) return; if (wait > 1) { await World.escape(); if (document.querySelector('dialog[open]') || get(k).b >= wait) return } party(wait, o, k) };
-      const fin = () => { ban.querySelector('.cp-t').innerHTML = tell(day, n); c.classList.toggle('red', red && !day); c.querySelectorAll('polygon.off').forEach(e => e.classList.remove('off')); if (day) map.classList.add('dawn') };
+      const fin = () => { ban.querySelector('.cp-t').innerHTML = tell(day, n); c.classList.toggle('red', red && !day); c.querySelectorAll('polygon.off').forEach(e => e.classList.remove('off')); if (day) { map.classList.add('dawn'); whole.disabled = false; whole.textContent = 'See the whole map' } };
       if (was === n) { if (m.n == null) set(k, { b, n: t }); if (wait) setTimeout(end, calm() ? 200 : 900); return }
       set(k, { b, n: t }); const gs = [...map.querySelectorAll('.gh')].slice(0, n - was), last = gs.pop(); gs.forEach(e => e.remove());
       if (calm()) { last.remove(); pk.remove(); map.append(by(at(pk, ...spot(day ? N - 1 : n)), SIDE(day ? N - 1 : n))); fin(); return setTimeout(end, 200) }
