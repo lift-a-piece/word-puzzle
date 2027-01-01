@@ -61,5 +61,5 @@ const World = (() => {
     const begin = () => { if (begin.on || !box.isConnected || box.classList.contains('bye')) return; begin.on = 1; show(0);[2700, 5300, 8200, 11100].forEach((t, i) => T.push(setTimeout(show, t, i + 1))); T.push(setTimeout(last, 14000)); for (const u of [A.night, A.piko, A.forest, A.dawn, ...A.worlds]) new Image().src = u };
     Promise.all([A.sky, A.storm].map(u => { const i = new Image(); i.src = u; return i.decode() })).then(begin, begin); T.push(setTimeout(begin, 4000));
   }
-  return { scene, intro, piko, cheer, names: WORLDS.map(w => w[0]) };
+  return { scene, intro, piko, cheer, names: WORLDS.map(w => w[0]), scenes: [...FULL, A.sky] };
 })();

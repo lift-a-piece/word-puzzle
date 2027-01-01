@@ -32,7 +32,7 @@ const Letters = (() => {
   let h = {}, on = false, M = null, tab = 'write', to = '', mode = 'own', P = null, F = null, no = 0, L = null;
 
   /* ---------- 信紙 ---------- */
-  const SCRIPT = '"Great Vibes","LXGW WenKai TC","Noto Serif TC",cursive', SERIF = '"EB Garamond","Noto Serif TC",Georgia,serif', BLANK = '______';
+  const SCRIPT = '"Great Vibes","LXGW WenKai TC","Noto Serif TC",cursive', SERIF = '"Alegreya","Noto Serif TC",Georgia,serif', BLANK = '______';
   const fonts = t => Promise.race([Promise.all([document.fonts.load(`60px ${SCRIPT}`, t), document.fonts.load(`34px ${SERIF}`, t), document.fonts.load(`bold 34px ${SERIF}`, "Aa")]).catch(() => {}), new Promise(r => setTimeout(r, 3500))]);
   const rand = s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 2654435769 | 0, (s >>> 0) / 4294967296);
   function wrap(x, text, w) {                 // 分行。太長的字（或中文）逐字切開
@@ -83,7 +83,7 @@ const Letters = (() => {
     const pages = []; while (rows.length) { let n = 0, t = 0; const room = ph - (pages.length ? 130 : top) - end; while (n < rows.length && t + (rows[n] ? s * 1.42 : s * .7) <= room) t += rows[n++] ? s * 1.42 : s * .7; pages.push(rows.splice(0, Math.max(1, n))); while (rows.length && !rows[0]) rows.shift() }
     return pages.map((a, i) => {
       const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = W; c.height = H; const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#571a2c'); g.addColorStop(1, '#280a13'); x.fillStyle = g; x.fillRect(0, 0, W, H);
-      x.fillStyle = '#ead9c0'; x.textAlign = 'center'; x.font = `600 62px "Cormorant Garamond",${SERIF}`; x.fillText('A Letter for You', W / 2, 138); x.font = `34px ${SERIF}`; x.fillText(`Word Puzzle${pages.length > 1 ? `  ·  ${i + 1} of ${pages.length}` : ''}`, W / 2, H - 92); x.textAlign = 'left';
+      x.fillStyle = '#ead9c0'; x.textAlign = 'center'; x.font = `400 60px "Berkshire Swash",${SERIF}`; x.fillText('A Letter for You', W / 2, 138); x.font = `34px ${SERIF}`; x.fillText(`Word Puzzle${pages.length > 1 ? `  ·  ${i + 1} of ${pages.length}` : ''}`, W / 2, H - 92); x.textAlign = 'left';
       x.save(); x.translate(A, B); x.shadowColor = '#0009'; x.shadowBlur = 50; x.shadowOffsetY = 18; x.fillStyle = '#f4e8cb'; x.fillRect(0, 0, pw, ph); x.shadowColor = 'transparent'; x.beginPath(); x.rect(0, 0, pw, ph); x.clip(); paper(x, pw, ph, 24); x.fillStyle = '#3a1d16';
       let y = i ? 90 : 205; if (!i) line(x, `Dear ${T},`, PAD, 165, 88, w); x.font = `${s}px ${SERIF}`; for (const r of a) { y += r ? s * 1.42 : s * .7; if (r) ink(x, r, PAD, y) }
       if (i === pages.length - 1) { line(x, 'Sincerely,', pw - PAD, ph - 168, 66, w, true); line(x, Fm, pw - PAD, ph - 84, 78, w * .6, true); seal(x, PAD + 66, ph - 122, 60) }

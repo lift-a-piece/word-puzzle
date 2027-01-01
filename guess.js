@@ -58,5 +58,5 @@ const Guess = (() => {
   function init() {
     if (!Community.on) return; rpc('xp_mine').then(() => true, e => /permission denied|SIGN_IN/.test(e.message)).then(y => { on = y; $('m-quiz').hidden = !y; if (y) { xp(); h.ready?.() } });
   }
-  return { init: o => { h = o; init() }, show, map, soon, tag, account, rows: () => X ? [['Level', X.level], ['XP', X.xp]] : [] };
+  return { init: o => { h = o; init() }, show, map, soon, tag, account, xp: () => X?.xp ?? null, total: async () => { const w = Community.name(); await new Promise(r => setTimeout(r, 1800)); try { const r = await rpc('xp_mine'); take(r, w); return r.xp } catch { return 0 } }, rows: () => X ? [['Level', X.level], ['XP', X.xp]] : [] };
 })();

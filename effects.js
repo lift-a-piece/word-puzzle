@@ -19,7 +19,8 @@ const Effects = (() => {
       else { b.age += s; b.vy += b.g * s; const k = Math.exp(-b.drag * s); b.vx *= k; b.vy *= k; b.x += b.vx * s; b.y += b.vy * s + dy; b.a += b.spin * s }
       if (b.age >= b.life || b.y > innerHeight + 40 && b.vy > 0) return false;
       cx.globalAlpha = Math.min(1, (b.life - b.age) / (b.life * .45)); cx.fillStyle = b.c;
-      if (b.w) { cx.save(); cx.translate(b.x + Math.sin(b.a) * 6, b.y); cx.rotate(b.a * .6); cx.scale(1, Math.cos(b.a * 1.7)); cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore() }
+      if (b.to) { const q = b.age / b.life, u = q * q * (3 - 2 * q), v = 1 - u; b.x = v * v * b.x0 + 2 * v * u * b.cx + u * u * b.to[0]; b.y = v * v * b.y0 + 2 * v * u * b.cy + u * u * b.to[1]; cx.globalAlpha = q > .9 ? (1 - q) * 10 : 1; cx.beginPath(); cx.arc(b.x, b.y, b.r * 2.4, 0, 7); cx.globalAlpha *= .25; cx.fill(); cx.globalAlpha *= 4; cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, 7); cx.fill() }
+      else if (b.w) { cx.save(); cx.translate(b.x + Math.sin(b.a) * 6, b.y); cx.rotate(b.a * .6); cx.scale(1, Math.cos(b.a * 1.7)); cx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); cx.restore() }
       else { cx.beginPath(); cx.arc(b.x, b.y, b.r, 0, 7); cx.fill() }
       return true;
     });
@@ -32,7 +33,7 @@ const Effects = (() => {
     for (let i = 0, n = 0; i < 700 && n < 260; i++) {
       p.x = R(q.x, q.x + q.width); p.y = R(q.y, q.y + q.height); if (path.isPointInFill && !path.isPointInFill(p)) continue; n++;
       const o = p.matrixTransform(m), f = (p.x - q.x) / q.width;
-      bits.push({ x: o.x, y: o.y, vx: R(-14, 46), vy: R(-62, 6), g: 58, drag: 1.1, r: R(.7, 2.5), c: Math.random() < .22 ? own : any(GOLD), a: 0, spin: 0, age: 0, life: R(.5, 1.05), wait: f * .28, show: true });
+      bits.push({ x: o.x, y: o.y, vx: R(-14, 46), vy: R(-62, 6), g: 58, drag: 1.1, r: R(.7, 2.5), c: Math.random() < .45 ? own : any(GOLD), a: 0, spin: 0, age: 0, life: R(.5, 1.05), wait: f * .28, show: true });
     }
   }
   function party() {
@@ -41,6 +42,13 @@ const Effects = (() => {
       const up = R(.75, 1.35) * Math.sqrt(h) * 46, long = Math.random() < .3;
       bits.push({ x: side ? w + 8 : -8, y: h * R(.62, .78), vx: (side ? -1 : 1) * R(.15, 1.25) * Math.min(w, 1100), vy: -up, g: 760, drag: 1.25, w: long ? R(4, 6) : R(7, 11), h: long ? R(18, 28) : R(7, 12), c: any(PARTY), a: R(0, 6), spin: R(-8, 8), age: 0, life: R(2.6, 4), wait: R(0, .45) });
     }
+  }
+
+  // 光粒沿著弧線飛進進度條
+  function fly(path, goal) {
+    if (calm.matches || !path?.getBoundingClientRect || !goal) return; const a = path.getBoundingClientRect(), b = goal.getBoundingClientRect(); if (b.bottom < 0 || !b.width) return; run();
+    for (let i = 0; i < 16; i++) { const x = a.left + a.width * R(.25, .75), y = a.top + a.height * R(.25, .75); bits.push({ x, y, x0: x, y0: y, to: [b.left + b.width * R(.1, .9), b.top + b.height / 2], cx: x + R(-130, 130), cy: y - R(30, 170), r: R(2, 4), c: any(i % 3 ? GOLD : ['#8be8be', '#d9ffee']), vx: 0, vy: 0, g: 0, drag: 0, a: 0, spin: 0, age: 0, life: R(.55, .8), wait: R(.18, .34) }) }
+    setTimeout(() => { goal.classList.add('hit'); setTimeout(() => goal.classList.remove('hit'), 600) }, 760);
   }
 
   // 超級彩蛋：彩帶加上連續的金色煙火
@@ -67,7 +75,7 @@ const Effects = (() => {
   const fanfare = () => notes([[784, 0, .5, .1], [1047, .12, .5, .1], [1319, .24, .6, .1], [1568, .38, 1.5, .11], [1047, .38, 1.5, .06]]);
   const grand = () => notes([[523, 0, .6, .09], [659, .14, .6, .09], [784, .28, .6, .1], [1047, .42, 1, .11], [784, .95, .5, .08], [1047, 1.1, .5, .1], [1319, 1.25, .6, .1], [1568, 1.4, .8, .1], [2093, 1.6, 2.2, .1], [1047, 1.6, 2.2, .07], [1319, 1.6, 2.2, .06]]);
   function button(b) {
-    const draw = () => { b.textContent = 'Sound: ' + (on ? 'on' : 'off') }; draw();
+    const draw = () => { b.textContent = 'Sound: ' + (on ? 'on' : 'off'); b.classList.toggle('mute', !on); b.title = b.textContent }; draw();
     b.onclick = () => { on = !on; try { localStorage.setItem(KEY, on ? '1' : '0') } catch {} draw(); if (on) ding(); else { ac?.close(); ac = null } };
   }
   /* 信裡的笑聲：用程式合成的「哈哈哈」，每次換一種聲音。和鈴聲分開開關，預設開啟 */
@@ -91,5 +99,5 @@ const Effects = (() => {
   function laugh() { if (!fun) return; try { wake(); if (ac.state === 'running') chuckle(ac, ac.currentTime + .01, turn++) } catch {} }
   function laughs(b) { const draw = () => { b.textContent = 'Laughs: ' + (fun ? 'on' : 'off') }; draw(); b.onclick = () => { fun = !fun; try { localStorage.setItem(LAUGH, fun ? '1' : '0') } catch {} draw(); if (!fun) { ac?.close(); ac = null } else laugh() }; return b }
   addEventListener('resize', clear);
-  return { laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
+  return { fly, laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
 })();

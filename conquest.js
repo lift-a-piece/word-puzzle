@@ -121,7 +121,7 @@ const Conquest = (() => {
     picture(); const key = D.id + D.round;
     if (drawn !== key) {
       drawn = key; ended = ''; $('cq-board').classList.remove('end');
-      $('cq-pcs').replaceChildren(...h.shapes(N, N).map((p, i) => { const g = svg('g', { class: 't', 'data-i': i, role: 'button', tabindex: -1 }), t = svg('text', { x: p.x, y: p.y }); t.textContent = i + 1; g.append(svg('path', { d: p.d, fill: p.fill }), t); return g }));
+      $('cq-pcs').replaceChildren(...h.shapes(N, N).map((p, i) => { const g = svg('g', { class: 't', 'data-i': i, role: 'button', tabindex: -1 }); g.innerHTML = Tiles.face(p, i + 1, 0); return g }));
     }
     const mine = started() && Q?.armed && !busy;
     [...$('cq-pcs').children].forEach((g, i) => {
