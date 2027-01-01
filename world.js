@@ -5,8 +5,13 @@ const World = (() => {
   const el = (t, c, h = '') => { const e = document.createElement(t); if (c) e.className = c; e.innerHTML = h; return e }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const PZ = 'M10 10h11c-3-5-1-9 4-9s7 4 4 9h11v11c5-3 9-1 9 4s-4 7-9 4v11H29c3-5 1-9-4-9s-7 4-4 9H10V29c5 3 9 1 9-4s-4-7-9-4z';
   const piece = `<svg viewBox="0 0 50 50" aria-hidden="true"><defs><linearGradient id="pzg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset="1" stop-color="#f0a93a"/></linearGradient></defs><path d="${PZ}" fill="#f6c560" stroke="#fff6d6" stroke-width="1"/></svg>`;
-  const piko = () => el('span', 'piko', `<img src="${A.piko}" alt="Piko, a small fox and owl explorer">`);
-  const cheer = p => { p.classList.remove('hop'); void p.offsetWidth; p.classList.add('hop'); setTimeout(() => p.classList.remove('hop'), 1600) };
+  // 會呼吸、眨眼、擺尾巴的 Piko（piko.js）；載不到時用原本的單張圖
+  const piko = () => {
+    const box = el('span', 'piko'); box.setAttribute('role', 'img'); box.setAttribute('aria-label', 'Piko, a small fox and owl explorer');
+    if (!window.PikoRig) { box.innerHTML = `<img src="${A.piko}" alt="">`; return box }
+    box.rig = PikoRig.create({ base: 'piko/' }); for (const a of ['role', 'tabindex', 'aria-label']) box.rig.el.removeAttribute(a); box.append(box.rig.el); return box;
+  };
+  const cheer = p => p.rig?.react();
 
   /* 場景：set(0–100) 改變恢復程度 */
   function scene(box) {
@@ -49,18 +54,19 @@ const World = (() => {
     S[0].append(pic(A.sky), el('div', 'glow')); S[1].append(pic(A.storm), bits, el('div', 'fl')); S[2].append(pic(A.night));
     // 左右都是凸出的拼圖片，字才能放在正中央；材質和遊戲裡選中的琥珀水晶一樣
     const WP = 'M10 10h11c-3-5-1-9 4-9s7 4 4 9h11v11c5-3 9-1 9 4s-4 7-9 4v11H29c3-5 1-9-4-9s-7 4-4 9H10V29c-5 3-9 1-9-4s4-7 9-4z';
-    S[2].insertAdjacentHTML('beforeend', `<svg viewBox="0 0 50 50" aria-hidden="true"><defs><clipPath id="wpc"><path d="${WP}"/></clipPath><linearGradient id="wpg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff6cf"/><stop offset=".4" stop-color="#eebb55"/><stop offset=".7" stop-color="#a86a1c"/><stop offset="1" stop-color="#f6d88a"/></linearGradient></defs><path d="${WP}" transform="translate(0 1.3)" fill="#7a4309"/><g clip-path="url(#wpc)"><path d="${WP}" fill="#f2b23c"/><image href="ui/crystal-on.webp" x="-8" y="-20" width="66" height="82.500"/><path d="${WP}" fill="#ffe49b" opacity=".28"/><path d="${WP}" fill="none" stroke="#fffbe2" stroke-width="3.200" opacity=".5"/><path d="${WP}" fill="none" stroke="url(#wpg)" stroke-width="1.700"/></g><text x="25" y="23.200">${[...'memory'].map((c, n) => `<tspan style="--n:${n}">${c}</tspan>`).join('')}</text></svg>`);
-    const pk = el('div', 'pk'), P = piko(); pk.append(P, el('div', 'pz', piece)); S[3].append(el('div', 'bg'), pk);
+    const gem = (id, t = '') => `<svg viewBox="0 0 50 50" aria-hidden="true"><defs><clipPath id="${id}c"><path d="${WP}"/></clipPath><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff6cf"/><stop offset=".4" stop-color="#eebb55"/><stop offset=".7" stop-color="#a86a1c"/><stop offset="1" stop-color="#f6d88a"/></linearGradient></defs><path d="${WP}" transform="translate(0 1.3)" fill="#7a4309"/><g clip-path="url(#${id}c)"><path d="${WP}" fill="#f2b23c"/><image href="ui/crystal-on.webp" x="-8" y="-20" width="66" height="82.500"/><path d="${WP}" fill="#ffe49b" opacity=".28"/><path d="${WP}" fill="none" stroke="#fffbe2" stroke-width="3.200" opacity=".5"/><path d="${WP}" fill="none" stroke="url(#${id}g)" stroke-width="1.700"/></g>${t}</svg>`;
+    S[2].insertAdjacentHTML('beforeend', gem('wa', `<text x="25" y="23.200">${[...'memory'].map((c, n) => `<tspan style="--n:${n}">${c}</tspan>`).join('')}</text>`));
+    const pk = el('div', 'pk'), P = piko(); pk.append(P, el('div', 'pz', gem('wb'))); S[3].append(el('div', 'bg'), pk);
     const dn = el('div', 'dn'), w7 = el('div', 'w7'); dn.style.setProperty('--u', `url("${A.dawn}")`);
     WORLDS.forEach(([n, l, t, g], i) => { const u = A.worlds[i], o = el('div', 'o', `<i></i>${n}`); o.style.cssText = `left:${l}%;top:${t}%;--l2:${7 + i * 14.3}%;--t2:${[58, 44, 36, 33, 36, 44, 58][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = `url("${u}") 50% 50%/cover`; w7.append(o) }); S[4].append(dn, w7);
     const TXT = ['Once, every precious memory was kept safe.', 'Until one day, everything shattered.', 'Every piece was sealed by a word.', 'But every word can bring a memory back.', 'Your journey begins here.'];
-    const show = n => { S.forEach((s, i) => s.classList.toggle('on', i === n || n === 1 && i === 0)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); if (n === 3) { P.classList.add('in'); T.push(setTimeout(() => { P.classList.remove('in'); cheer(P) }, 1000)) } };
+    const show = n => { S.forEach((s, i) => s.classList.toggle('on', i === n || n === 1 && i === 0)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); if (n === 3) { P.classList.add('come'); T.push(setTimeout(() => { P.classList.remove('come'); cheer(P) }, 1450)) } };
     const last = () => { cap.hidden = true; skip.hidden = true; end.hidden = false; go.focus({ preventScroll: true }) };
-    const close = () => { T.forEach(clearTimeout); document.removeEventListener('keydown', key); box.classList.add('bye'); setTimeout(() => { box.remove(); back?.focus?.({ preventScroll: true }) }, still ? 0 : 600); done() };
+    const close = () => { T.forEach(clearTimeout); document.removeEventListener('keydown', key); box.classList.add('bye'); setTimeout(() => { P.rig?.destroy(); box.remove(); back?.focus?.({ preventScroll: true }) }, still ? 0 : 600); done() };
     const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'Tab') { e.preventDefault(); (end.hidden ? skip : go).focus() } };
     skip.onclick = go.onclick = close; document.addEventListener('keydown', key); box.append(...S, cap, skip, end); document.body.append(box); skip.focus({ preventScroll: true });
     /* 前兩幕的圖先載好再開始，網路慢的話最多等 4 秒 */
-    const begin = () => { if (begin.on || !box.isConnected || box.classList.contains('bye')) return; begin.on = 1; show(0);[2700, 5300, 8200, 11100].forEach((t, i) => T.push(setTimeout(show, t, i + 1))); T.push(setTimeout(last, 14000)); for (const u of [A.night, A.piko, A.forest, A.dawn, ...A.worlds]) new Image().src = u };
+    const begin = () => { if (begin.on || !box.isConnected || box.classList.contains('bye')) return; begin.on = 1; show(0);[2700, 5300, 8200, 11100].forEach((t, i) => T.push(setTimeout(show, t, i + 1))); T.push(setTimeout(last, 14000)); for (const u of [A.night, A.forest, A.dawn, ...A.worlds]) new Image().src = u };
     Promise.all([A.sky, A.storm].map(u => { const i = new Image(); i.src = u; return i.decode() })).then(begin, begin); T.push(setTimeout(begin, 4000));
   }
   return { scene, intro, piko, cheer, names: WORLDS.map(w => w[0]), scenes: [...FULL, A.sky] };

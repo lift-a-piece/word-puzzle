@@ -1,0 +1,8 @@
+.pk2-rig{display:block;position:relative;width:100%;aspect-ratio:622/900;isolation:isolate;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.pk2-rig:before{content:"";display:block;padding-top:144.6945%}
+.pk2-rig .pk2-layer{display:block;position:absolute;inset:0;width:100%;height:100%;max-width:none;margin:0;border:0;padding:0;pointer-events:none}
+.pk2-rig .pk2-shadow{position:absolute;left:-1%;top:96.4%;height:6.4%;width:72%;background:radial-gradient(ellipse,rgba(22,12,6,.42),rgba(23,12,4,.19) 45%,transparent 71%)}
+.pk2-rig .pk2-light,.pk2-rig .pk2-ring{position:absolute;left:23%;top:33.56%;width:32.15%;height:22.22%;opacity:0;pointer-events:none}
+.pk2-rig .pk2-light{background:radial-gradient(ellipse,#fffcd6 0%,#ffdb45b3 17%,#ffb53155 31%,transparent 66%)}
+.pk2-rig .pk2-ring{background:radial-gradient(ellipse,transparent 36%,#ffbc3040 47%,#fff1a9d9 51%,#ffc44c66 54%,transparent 68%)}
+.pk2-rig .pk2-blink,.pk2-rig .pk2-half{opacity:0}
