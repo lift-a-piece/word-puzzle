@@ -1538,6 +1538,21 @@ end $$;
 
 -- ---------- 照片猜字和經驗值 ----------
 -- 上傳者寫「Use a word to describe ＿＿」和一個秘密單字；玩家拼完之前可以猜一次，越早猜對 XP 越多
+-- 正式資料庫裡如果已經有別的工具建立的同名資料表（欄位不同），先改名保留，不刪除任何資料
+do $$
+declare t text; want text; have text; n int;
+begin
+  foreach t in array array['guesses', 'quizzes', 'xp_log'] loop
+    continue when to_regclass('private.' || t) is null;
+    want := case t when 'quizzes' then 'cleared:bool,level_id:uuid,topic:text,word:text'
+      when 'guesses' then 'at:timestamptz,done:bool,level_id:uuid,user_id:uuid,word:text,worth:int4' else 'at:timestamptz,key:text,user_id:uuid,xp:int4' end;
+    select string_agg(column_name || ':' || udt_name, ',' order by column_name collate "C") into have from information_schema.columns where table_schema = 'private' and table_name = t;
+    continue when have = want;
+    n := 1; while to_regclass('private.' || t || '_old' || n) is not null loop n := n + 1; end loop;
+    execute format('alter table private.%I rename to %I', t, t || '_old' || n);
+    raise notice 'kept the old table as private.%_old%', t, n;
+  end loop;
+end $$;
 create table if not exists private.quizzes (
   level_id uuid primary key references private.levels on delete cascade,
   topic    text not null,
