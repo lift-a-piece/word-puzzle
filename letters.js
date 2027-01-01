@@ -115,6 +115,8 @@ const Letters = (() => {
     document.querySelectorAll('#lt-tabs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === tab)); marks();
     if (tab === 'write') return writing(); if (tab === 'set') return settings(); box(tab === 'in');
   }
+  // 還沒打開的信：深綠色蠟封，中間是葉子
+  const SEAL = svg('<path fill="#1d3a2f" d="M12 1.300c1.900-.3 2.700 1.200 4.300 1.500 1.700.3 3.200.5 3.900 2.100.6 1.500.1 2.700.9 4 .8 1.400 1.900 2.300 1.500 4.100-.4 1.700-1.900 2.100-2.600 3.500-.7 1.500-.6 3.200-2.200 4-1.500.8-2.700.1-4.200.7-1.400.6-2.500 1.600-4.200 1-1.600-.6-1.900-1.900-3.300-2.700C4.700 18.700 3 18.500 2.400 16.900c-.6-1.600.3-2.700 0-4.300C2 11 .9 9.900 1.500 8.200c.6-1.500 2.100-1.700 3.100-2.900C5.700 4 5.900 2.300 7.600 1.700c1.600-.6 2.800-.1 4.400-.4z"/><circle cx="12" cy="12" r="7.600" fill="#2d5444"/><path fill="none" stroke="#14291f" stroke-width=".7" d="M12 4.400a7.600 7.600 0 1 1 0 15.200 7.600 7.600 0 0 1 0-15.200"/><path fill="#b9cdb0" d="M15.800 7.600c.7 4.900-1.300 7.700-5.400 7.600-.6-4 1.300-6.700 5.400-7.600z"/><path fill="none" stroke="#2d5444" stroke-width=".8" stroke-linecap="round" d="M14.600 9.200 10.400 15.200"/><path fill="none" stroke="#b9cdb0" stroke-width=".9" stroke-linecap="round" d="m10.400 15.200-1.300 1.700"/>');
   const ENV = svg('<path d="M3 6h18v12.500H3z"/><path d="M3.300 6.400 12 13l8.700-6.600"/>'), HEART = svg('<path d="M12 20.8C5 15.6 2.2 12.2 2.2 8.400A5.200 5.200 0 0 1 12 6a5.200 5.200 0 0 1 9.800 2.400c0 3.800-2.800 7.200-9.800 12.400z"/>');
   function box(inn) {
     if (!M) { page(el('p', { className: 'lt-note', textContent: 'Loading…' })); return void Community.bell() }
@@ -122,7 +124,7 @@ const Letters = (() => {
     page(el('p', { className: 'lt-note', textContent: a.length ? 'Letters are kept for 90 days.' + (inn ? ' Saved letters stay until you delete them.' : '') : inn ? 'No letters yet. Write to a friend, and maybe they will write back!' : 'You have not sent a letter yet.' }),
       el('ul', { className: 'lt-l' }, ...a.map(x => {
         const st = inn ? (x.solved ? [x.saved && 'Saved', x.liked && 'You liked it'].filter(Boolean).join(', ') || 'Opened' : 'Not opened yet') : [x.solved ? 'Opened' : 'Not opened yet', x.liked && 'They liked it'].filter(Boolean).join(', ');
-        const b = btn('', () => inn && !x.solved ? preview(x) : read(x.id)); b.innerHTML = ENV; b.className = (x.new ? 'new ' : '') + (inn && !x.solved ? 'shut' : '');
+        const b = btn('', () => inn && !x.solved ? preview(x) : read(x.id)); b.innerHTML = inn && !x.solved ? SEAL : ENV; b.className = (x.new ? 'new ' : '') + (inn && !x.solved ? 'shut' : '');
         b.append(el('span', {}, el('b', { textContent: inn ? (x.solved ? `From ${x.name}` : `${x.name} sent you a letter!`) : `To ${x.name}` }), el('small', { textContent: `${when(x.at)} · ${st}${x.notes ? ` · ${x.notes} ${x.notes === 1 ? 'reply' : 'replies'}` : ''}` })), x.new ? el('em', { textContent: 'New' }) : ''); return el('li', {}, b);
       })));
     if (!inn || news.some(x => x.solved)) seen(inn ? news.filter(x => x.solved) : news);
