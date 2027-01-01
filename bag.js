@@ -6,6 +6,7 @@ const Bag = (() => {
   const SET = [['', 'Lex’s own look', 0], ['sport', 'PE uniform', 100], ['bag', 'Green school bag', 150], ['khaki', 'School uniform', 200], ['hoodie', 'Chien Kuo hoodie', 300], ['cap', 'Chien Kuo cap', 250]];
   const fit = w => w.split(' ').find(x => x && x !== 'cap') || '', hat = w => w.split(' ').includes('cap'), mix = (f, c) => [f, c && 'cap'].filter(Boolean).join(' ');   // 帽子可以和任何一套一起戴
   const COIN = '<i class="coin" aria-hidden="true"></i>', n$ = n => n + (n === 1 ? ' coin' : ' coins');
+  const TABS = ['bag', 'lex', 'help'];
   let h = {}, tab = 'bag', trial = '', rig = null, timer, busy = null;
   const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches || document.documentElement.classList.contains('still');
 
@@ -40,13 +41,14 @@ const Bag = (() => {
   function draw() {
     const s = h.state(); if (!s) return; const c = h.coins();
     $('bg-c').innerHTML = COIN + `<b>${n$(c)}</b>`;
-    for (const t of ['bag', 'lex']) { $('bt-' + t).setAttribute('aria-selected', tab === t); $('bt-' + t).tabIndex = tab === t ? 0 : -1; $('bp-' + t).hidden = tab !== t }
+    for (const t of TABS) { $('bt-' + t).setAttribute('aria-selected', tab === t); $('bt-' + t).tabIndex = tab === t ? 0 : -1; $('bp-' + t).hidden = tab !== t }
     if (tab === 'bag') {
       const fr = h.freed(), g = $('bg-g'); g.replaceChildren(...h.guards().map((x, i) => { const on = fr.includes(i), e = el('li', on ? '' : 'no', `<img src="${x.src}" alt="" loading="lazy"><span></span>`); e.lastChild.textContent = on ? x.name : 'Sealed'; return e }));
       $('bg-gn').textContent = `${fr.length} of 6`;
       const b = h.badges(); $('bg-bn').textContent = `${b.length} of 6`; $('bg-b').innerHTML = b.map(x => `<li>${x}</li>`).join(''); $('bg-b0').hidden = b.length > 0;
       $('bg-w').textContent = s.wu && s.wu === h.uid?.() ? 'Your coins and clothes are saved to your account.' : 'Your coins and clothes are saved on this device. Sign in to keep them on every device.';
-    } else closet(s, c);
+    } else if (tab === 'lex') closet(s, c);
+    else { const why = h.why(), b = $('sk-go'); b.innerHTML = `Skip class for ${COIN}${h.cost}`; b.disabled = !!why; $('sk-t').textContent = why; b.onclick = () => { if (h.why()) return draw(); $('bagd').close(); h.skip() } }
   }
   function closet(s, c) {
     if (!rig && window.PikoRig) { const p = h.piko(); p.setAttribute('aria-hidden', 'true'); rig = p.rig; $('cl-x').prepend(p) }
@@ -65,7 +67,7 @@ const Bag = (() => {
   }
   function open(t = 'bag') { if (!h.state()) return; tab = t; trial = h.state().wear || ''; draw(); $('bagd').showModal(); $('bagd').scrollTop = 0; $('bt-' + t).focus({ preventScroll: true }); sync() }
   function init(x) {
-    h = x; for (const t of ['bag', 'lex']) { $('bt-' + t).onclick = () => { tab = t; if (t === 'lex') trial = h.state().wear || ''; draw() }; $('bt-' + t).onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); const o = t === 'bag' ? 'lex' : 'bag'; $('bt-' + o).click(); $('bt-' + o).focus() } } }
+    h = x; for (const t of TABS) { $('bt-' + t).onclick = () => { tab = t; if (t === 'lex') trial = h.state().wear || ''; draw() }; $('bt-' + t).onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); const o = TABS[(TABS.indexOf(t) + (e.key === 'ArrowRight' ? 1 : 2)) % 3]; $('bt-' + o).click(); $('bt-' + o).focus() } } }
     $('bagd').querySelector('.x').onclick = () => $('bagd').close(); document.addEventListener('visibilitychange', () => { if (document.hidden && h.state()?.cd) sync() });
   }
   return { init, open, sync, soon, dress, look, drop, still };
