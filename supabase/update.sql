@@ -1336,7 +1336,7 @@ create or replace function public.class_guard() returns void
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if not private.class_on() or private.class_pass() or private.class_known() then return; end if;
-  if coalesce(current_setting('request.path', true), '') ~ '^(/rest/v1)?/?rpc/(class_gate|class_code|class_spin|class_answer|class_join|find_account|db_check)$' then return; end if;
+  if coalesce(current_setting('request.path', true), '') ~ '^(/rest/v1)?/?rpc/(class_gate|class_code|class_spin|class_answer|class_join|find_account|db_check|push_take|push_gone)$' then return; end if;
   raise exception 'CLASS_ONLY';
 end $$;
 
@@ -1712,6 +1712,152 @@ revoke execute on function private.one_word(text), private.xp(uuid), private.xp_
   public.create_quiz(text, text, text, boolean, text, text, boolean), public.quiz_info(text), public.quiz_guess(text, text, int, int), public.quiz_end(text) from public, anon, authenticated;
 grant execute on function public.quiz_info(text), public.xp_names(text[]) to anon, authenticated;
 grant execute on function public.xp_mine(), public.xp_map(text), public.create_quiz(text, text, text, boolean, text, text, boolean), public.quiz_guess(text, text, int, int), public.quiz_end(text) to authenticated;
+
+-- ---------- 手機通知 ----------
+-- 事件（信、讚、留言、公告、每日提醒）先排進 push_queue，每分鐘由 pg_cron 叫醒 Edge Function「push」送出。
+-- 金鑰由 Edge Function 第一次執行時自己產生，只存在 private，任何玩家都讀不到。
+create table if not exists private.push_conf (
+  one boolean primary key default true check (one),
+  secret text not null default replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),   -- 叫醒 Edge Function 的暗號
+  url text not null default 'https://xupfglvxiiyovkwfgjmr.supabase.co/functions/v1/push',
+  pub text, priv text, ran_at timestamptz);
+insert into private.push_conf default values on conflict do nothing;
+create table if not exists private.push_subs (        -- 一台裝置一列
+  endpoint text primary key, user_id uuid not null references auth.users on delete cascade,
+  p256dh text not null, auth text not null, events boolean not null default true, news boolean not null default true,
+  daily boolean not null default false, hour smallint not null default 20 check (hour between 6 and 22), tz text not null default 'Asia/Taipei',
+  reminded date, at timestamptz not null default now());
+create index if not exists push_subs_user on private.push_subs (user_id);
+create table if not exists private.push_queue (       -- user_id 空白 = 公告，給所有願意收的裝置
+  id bigint generated always as identity primary key, user_id uuid references auth.users on delete cascade, device text, kind text not null, ref text not null default '',
+  title text not null, body text not null, at timestamptz not null default now(), sent_at timestamptz);
+create unique index if not exists push_queue_once on private.push_queue (kind, ref, coalesce(user_id, '00000000-0000-0000-0000-000000000000'::uuid));   -- 同一件事只通知一次（收回讚再按不會重複）
+create index if not exists push_queue_todo on private.push_queue (id) where sent_at is null;
+
+create or replace function private.push_add(p_user uuid, p_kind text, p_ref text, p_title text, p_body text) returns void
+language sql security definer set search_path = '' as $$
+  insert into private.push_queue (user_id, kind, ref, title, body) select p_user, p_kind, p_ref, p_title, p_body
+  where exists (select 1 from private.push_subs s where s.user_id = p_user and s.events) on conflict do nothing
+$$;
+-- 通知會出現在鎖定畫面，所以只寫「誰」，不寫信件或留言的內容。出任何錯都不能影響寄信、按讚和留言
+create or replace function private.push_event() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare o uuid; w text;
+begin
+  begin
+    if tg_table_name = 'letters' then
+      select coalesce(n.name, left(split_part(u.email, '@', 1), 20)) into w from auth.users u left join private.names n on n.user_id = u.id where u.id = new.from_id;
+      perform private.push_add(new.to_id, 'letter', new.id::text, 'A letter for you', w || ' sent you a letter. Solve the puzzle to read it!');
+    else
+      select private.name_owner(lower(l.author)) into o from private.levels l where l.id = new.level_id and l.author <> '' and not l.hidden;
+      if o is null or o = new.user_id then return null; end if;
+      if tg_table_name = 'level_likes' then
+        perform private.push_add(o, 'like', new.level_id || ':' || new.user_id, 'Someone likes your picture', case when new.shown then new.name else 'A player' end || ' liked a picture you made.');
+      else
+        perform private.push_add(o, 'comment', new.id::text, 'New comment', new.name || ' commented on a picture you made.');
+      end if;
+    end if;
+  exception when others then null;
+  end;
+  return null;
+end $$;
+drop trigger if exists push_letter on private.letters;       create trigger push_letter after insert on private.letters for each row execute function private.push_event();
+drop trigger if exists push_like on private.level_likes;     create trigger push_like after insert on private.level_likes for each row execute function private.push_event();
+drop trigger if exists push_comment on private.comments;     create trigger push_comment after insert on private.comments for each row execute function private.push_event();
+
+-- 每分鐘執行：排入每日提醒（當地時間到了、今天還沒學新單字的裝置），有東西要送才叫醒 Edge Function
+create or replace function private.push_tick() returns void
+language plpgsql security definer set search_path = '' as $$
+declare c private.push_conf;
+begin
+  select * into c from private.push_conf;
+  with due as (
+    select s.endpoint, s.user_id, (now() at time zone s.tz)::date as d,
+      exists (select 1 from private.scores k where k.user_id = s.user_id and (k.at at time zone s.tz)::date = (now() at time zone s.tz)::date) as done
+    from private.push_subs s where s.daily and extract(hour from now() at time zone s.tz) = s.hour and s.reminded is distinct from (now() at time zone s.tz)::date for update of s skip locked),
+  m as (update private.push_subs s set reminded = due.d from due where s.endpoint = due.endpoint)
+  insert into private.push_queue (user_id, device, kind, ref, title, body)
+    select user_id, endpoint, 'daily', d || ':' || md5(endpoint), 'The ghosts are waiting', 'Learn a few words today and send one away!' from due where not done on conflict do nothing;
+  delete from private.push_queue where at < now() - interval '3 days' and kind in ('daily', 'comment', 'letter') or at < now() - interval '60 days';
+  if c.pub is null or exists (select 1 from private.push_queue where sent_at is null and at > now() - interval '6 hours') then
+    execute 'select net.http_post(url := $1, body := ''{}''::jsonb, headers := $2, timeout_milliseconds := 20000)' using c.url, jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', c.secret);
+  end if;
+end $$;
+
+-- 只有 Edge Function（service_role＋暗號）能用
+create or replace function public.push_take(p_secret text, p_pub text default null, p_priv text default null) returns json
+language plpgsql security definer set search_path = '' as $$
+declare c private.push_conf; j json;
+begin
+  select * into c from private.push_conf; if p_secret is distinct from c.secret then raise exception 'NO'; end if;
+  update private.push_conf set ran_at = now(), pub = coalesce(pub, p_pub), priv = coalesce(priv, p_priv) returning * into c;
+  if c.pub is null then return json_build_object('pub', null, 'jobs', '[]'::json); end if;
+  with t as (update private.push_queue q set sent_at = now() where q.id in (select id from private.push_queue where sent_at is null and at > now() - interval '6 hours' order by id limit 50 for update skip locked) returning q.*)
+  select json_agg(json_build_object('endpoint', s.endpoint, 'p256dh', s.p256dh, 'auth', s.auth, 'msg', json_build_object('title', t.title, 'body', t.body, 'kind', t.kind))) into j
+  from t join private.push_subs s on case t.kind when 'news' then s.news when 'daily' then s.endpoint = t.device else s.user_id = t.user_id and s.events end;
+  return json_build_object('pub', c.pub, 'priv', c.priv, 'jobs', coalesce(j, '[]'::json));
+end $$;
+create or replace function public.push_gone(p_secret text, p_list text[]) returns void      -- 已經移除通知的裝置
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_secret is distinct from (select secret from private.push_conf) then raise exception 'NO'; end if;
+  delete from private.push_subs where endpoint = any (p_list);
+end $$;
+
+-- 玩家自己的設定
+create or replace function public.push_key() returns text   -- 空白 = 發送功能還沒裝好，網站就不顯示
+language sql stable security definer set search_path = '' as $$ select pub from private.push_conf $$;
+create or replace function public.push_mine(p_endpoint text) returns json
+language sql stable security definer set search_path = '' as $$
+  select json_build_object('events', events, 'news', news, 'daily', daily, 'hour', hour) from private.push_subs where endpoint = p_endpoint and user_id = auth.uid()
+$$;
+create or replace function public.push_save(p_endpoint text, p_p256dh text, p_auth text, p_events boolean, p_news boolean, p_daily boolean, p_hour int, p_tz text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare z text := coalesce((select name from pg_catalog.pg_timezone_names where name = p_tz limit 1), 'Asia/Taipei'); h int := coalesce(p_hour, 20);
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  -- 只接受瀏覽器公司的推播伺服器，避免有人叫我們的伺服器去連別的網址
+  if p_endpoint !~ '^https://(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com)/[^\s]+$' or length(p_endpoint) > 1000
+    or p_p256dh !~ '^[A-Za-z0-9_-]{87}$' or p_auth !~ '^[A-Za-z0-9_-]{22}$' or h not between 6 and 22 then raise exception 'BAD_PUSH'; end if;
+  insert into private.push_subs as s (endpoint, user_id, p256dh, auth, events, news, daily, hour, tz, reminded)
+    values (p_endpoint, auth.uid(), p_p256dh, p_auth, coalesce(p_events, true), coalesce(p_news, true), coalesce(p_daily, false), h, z, case when extract(hour from now() at time zone z) = h then (now() at time zone z)::date end)
+  on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, events = excluded.events, news = excluded.news, daily = excluded.daily, tz = excluded.tz, hour = excluded.hour,
+    reminded = case when s.hour = excluded.hour and s.daily then s.reminded else excluded.reminded end, at = now();
+  delete from private.push_subs where user_id = auth.uid() and endpoint in (select endpoint from private.push_subs where user_id = auth.uid() order by at desc offset 10);
+end $$;
+create or replace function public.push_drop(p_endpoint text) returns void
+language sql security definer set search_path = '' as $$ delete from private.push_subs where endpoint = p_endpoint and user_id = auth.uid() $$;
+
+-- 後台公告
+create or replace function public.admin_push() returns json
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  return json_build_object('ready', (select pub is not null from private.push_conf), 'ran', (select ran_at from private.push_conf),
+    'people', (select count(distinct user_id) from private.push_subs), 'news', (select count(distinct user_id) from private.push_subs where news),
+    'list', (select coalesce(json_agg(x order by x.at desc), '[]') from (select title, body, at, sent_at from private.push_queue where kind = 'news' order by at desc limit 5) x));
+end $$;
+create or replace function public.admin_push_send(p_title text, p_body text) returns json
+language plpgsql security definer set search_path = '' as $$
+declare t text := private.clean_text(p_title, 50); b text := private.clean_text(p_body, 150);
+begin
+  if not private.is_admin() then raise exception 'NOT_ADMIN'; end if;
+  if t = '' or b = '' then raise exception 'P_EMPTY'; end if;
+  if (select count(*) from private.push_queue where kind = 'news' and at > now() - interval '24 hours') >= 3 then raise exception 'P_MANY'; end if;
+  insert into private.push_queue (kind, ref, title, body) values ('news', gen_random_uuid()::text, t, b);
+  return public.admin_push();
+end $$;
+revoke execute on function private.push_add(uuid, text, text, text, text), private.push_event(), private.push_tick(), public.push_take(text, text, text), public.push_gone(text, text[]),
+  public.push_key(), public.push_mine(text), public.push_save(text, text, text, boolean, boolean, boolean, int, text), public.push_drop(text), public.admin_push(), public.admin_push_send(text, text) from public, anon, authenticated;
+grant execute on function public.push_take(text, text, text), public.push_gone(text, text[]), public.class_guard() to service_role;
+grant execute on function public.push_key() to anon, authenticated;
+grant execute on function public.push_mine(text), public.push_save(text, text, text, boolean, boolean, boolean, int, text), public.push_drop(text), public.admin_push(), public.admin_push_send(text, text) to authenticated;
+do $$ begin
+  create extension if not exists pg_cron;
+  create extension if not exists pg_net;
+  perform cron.schedule('word-puzzle-push', '* * * * *', 'select private.push_tick()');
+exception when others then raise notice '通知的排程沒有開啟（%）。', sqlerrm;
+end $$;
 
 -- ---------- 檢查資料庫和這份檔案是否相同：只回傳每個功能內容的指紋，沒有任何玩家資料 ----------
 create or replace function public.db_check() returns json

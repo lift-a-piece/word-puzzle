@@ -124,7 +124,7 @@ const Community = (() => {
     };
     paint(); box.replaceChildren(form);
   }
-  const signOut = async () => { await (await auth()).auth.signOut({ scope: 'local' }) };
+  const signOut = async () => { if (typeof Push !== 'undefined') await Push.drop(); await (await auth()).auth.signOut({ scope: 'local' }) };
   const device = () => {
     let d = store.get('word-puzzle-device');
     if (!d) store.set('word-puzzle-device', d = crypto.randomUUID());
@@ -318,6 +318,7 @@ const Community = (() => {
         return li;
       }, part = (t, a) => a.length ? [el('h3', { textContent: t }), el('ul', {}, ...a.map(row))] : [];
       $('be-l').replaceChildren(...part('New', all.filter(x => x.new)), ...part('Earlier', all.filter(x => !x.new)));
+      if (n && typeof Push !== 'undefined') Push.offer($('be-l'));
       if (n) { await rpc(talk ? 'seen_comments' : 'seen_likes', { p_at: all[0].at }); await bell() }
     } catch (e) { if (!$('be-l').children.length) $('be-t').textContent = message(e) }
   }
@@ -542,6 +543,7 @@ const Community = (() => {
     { const c = code8(new URLSearchParams(location.search).get('i')); if (c.length === 8) store.set(INV, c) }
     plReady(rpc('gift')).then(ok => { gOn = ok; invitedNote(); if (now) social(now, title); gifts().catch(() => {}) });
     item('mn-s', b => { b.focus({ preventScroll: true }); hooks.story() });
+    item('mn-p', b => { b.focus({ preventScroll: true }); Push.open() });
     item('mn-a', b => { b.focus({ preventScroll: true }); PWA.open() });
     item('mn-i', b => { b.focus({ preventScroll: true }); invite() });
     authBox($('gi-auth'), async () => { await account(); refresh().catch(() => {}); try { await gifts() } catch {} if ($('gift').open) showGift(false) });
@@ -563,5 +565,5 @@ const Community = (() => {
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { news: t => openNews(t), letter: () => hooks.letter(), bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();
