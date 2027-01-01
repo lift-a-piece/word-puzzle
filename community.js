@@ -68,7 +68,7 @@ const Community = (() => {
   const WHY = {
     TAKEN: 'This name is taken. If it is yours, sign in. If not, add something to it, such as your class number.',
     BAD_NAME: 'Please choose another name, with 2 to 20 characters.',
-NOT_MATCH: 'Not approved. Your name, seat number and student ID do not match our class list.',
+NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
     SEAT_USED: 'This classmate already has an account. If it is yours, sign in. If someone else is using your name, please tell us.',
     SLOW: 'Too many wrong tries. Please wait 10 minutes and try again.',
     NOT_FOUND: 'We cannot find this name. Check the spelling, or create a new account.',
@@ -78,9 +78,9 @@ NOT_MATCH: 'Not approved. Your name, seat number and student ID do not match our
     over_request_rate_limit: 'Too many tries. Please wait a few minutes and try again.',
     CLOSED: 'New accounts are not open yet. Please come back later. You can still play without signing in.',
   };
-  async function enterAccount(create, name, password, seat, no) {
-    if (create) await seatOk(seat, name, no);
-    const a = (await auth()).auth, known = await rpc('find_account', { p_name: name });
+  async function enterAccount(create, name, password, id) {
+    if (create && id) await seatOk(...id);
+    const a = (await auth()).auth, known = create && id ? null : await rpc('find_account', { p_name: name });
     if (create) {                            // 後台若還要求信箱驗證，就先不要建立，免得帳號卡住
       if (known) throw { code: 'TAKEN' };
       const set = await (await fetch(`${COMMUNITY.url}/auth/v1/settings`, { headers: { apikey: COMMUNITY.key } })).json();
@@ -91,32 +91,33 @@ NOT_MATCH: 'Not approved. Your name, seat number and student ID do not match our
     if (error) throw error;
     if (!data.session) throw { code: 'CLOSED' };
     try {
-      if (create) keep(data.session, (await takeName(name, seat, no)).name);
+      if (create) keep(data.session, (await takeName(name, id)).name);
       else { const m = await rpc('player_name'); keep(data.session, !m.set && m.name === name.toLowerCase() ? name : m.name) }
     } catch (e) { await signOut(); throw e }
   }
   // 登入／建立帳號的表單，放在三個地方共用
-/* 建立帳號和改名時，座號和中文名字要和班級名單一樣。名單只在資料庫，這裡只問對不對 */
-  const TIP = 'If you use a classmate’s name, your account will be deleted.', form0 = []; let asked;
-  const needSeat = () => asked ??= rpc('class_gate').then(r => r.list && { no: r.no }, () => { asked = null; return false });      // 名單還沒填好，就不問座號
-  async function seatOk(seat, name, no) {
-    if (!await needSeat()) return; const r = await rpc('class_check', { p_seat: +seat || 0, p_name: name, p_no: no || null });
+/* 建立帳號：填座號和學號，名字由資料庫從班級名單找出來。這裡只問對不對，拿不到名單 */
+  const TIP = 'If you use a classmate’s number, your account will be deleted.', OLD = 'We suggest your real name. When you comment on a friend’s picture, they will know it is you! Every player can see this name.', form0 = []; let asked;
+  const needSeat = () => asked ??= rpc('class_gate').then(r => !!r.list, () => { asked = null; return false });      // 名單還沒填好，就照舊自己取名
+  async function seatOk(seat, no) {
+    const r = await rpc('class_check', { p_seat: +seat, p_no: no });
     if (r.wait) throw { code: 'SLOW' }; if (r.ok === false) throw { code: 'NOT_MATCH' }; if (r.used) throw { code: 'SEAT_USED' };
   }
-  async function takeName(name, seat, no) { const m = await rpc('take_name', { p_name: name, ...(await needSeat() ? { p_seat: +seat || 0, p_no: no || null } : {}) }); if (m.bad) throw { code: 'NOT_MATCH', message: 'NOT_MATCH' }; return m }
-  const ghost = i => { i.placeholder = ' '; const w = el('span', { className: 'gh' }), g = el('span', { className: 'gh-t' }, 'your ', el('b', { textContent: 'real' }), ' Chinese name'); i.before(w); w.append(i, g); return g };
-  /* 座號欄：接在名字欄的下面。兩格都填好就馬上核對 */
-  function seatField(after, name, on, old = () => '') {
-    const seat = el('input', { inputMode: 'numeric', maxLength: 2, autocomplete: 'off' }), box0 = el('label', { className: 'seat' }, el('span', { textContent: 'Seat number' }), seat), no = el('input', { inputMode: 'numeric', maxLength: 3, autocomplete: 'off' }), ids = el('label', { className: 'seat' }, el('span', { textContent: 'Student ID' }), el('span', { className: 'sid' }, el('b', { textContent: 'ck11400' }), no)), say = el('p', { className: 'seat-m' }); say.setAttribute('role', 'status'); let n = 0, last = '', t;
+  async function takeName(name, id) { const m = await rpc('take_name', id ? { p_seat: +id[0], p_no: id[1] } : { p_name: name }); if (m.bad) throw { code: 'NOT_MATCH' }; return m }
+  /* 座號和學號兩欄。都填好就馬上核對 */
+  function seatField() {
+    const num = (l, k) => { const i = el('input', { inputMode: 'numeric', maxLength: k, autocomplete: 'off' }); return [i, l(i)] };
+    const [seat, a] = num(i => el('label', {}, el('span', { textContent: 'Seat number' }), i), 2), [no, b] = num(i => el('label', {}, el('span', { textContent: 'Student ID' }), el('span', { className: 'sid' }, el('b', { textContent: 'ck11400' }), i)), 3);
+    const say = el('p', { className: 'seat-m' }), box = el('div', { className: 'seat' }, a, b, say); say.setAttribute('role', 'status'); let n = 0, last = '', t;
     const check = async () => {
-      const a = seat.value.trim(), b = name.value.trim(), d = no.value.trim(), k = a + '|' + b + '|' + d; if (!on() || !a || ids.isConnected && d.length < 3 || [...b].length < 2 || b === old()) { n++; last = say.textContent = ''; return } if (k === last) return; last = k; const m = ++n;
-      say.className = 'seat-m'; say.textContent = 'Checking…'; let y = false, x = ''; try { await seatOk(a, b, d); y = true } catch (e) { x = WHY[e.code] || ''; if (!e.code) last = '' } if (m !== n) return;
-      say.className = 'seat-m ' + (y ? 'yes' : 'no'); say.textContent = y ? 'Approved. Welcome to Class 227!' : x;
+      const s = seat.value.trim(), d = no.value.trim(), k = s + '|' + d; if (!/^\d{1,2}\|\d{3}$/.test(k)) { n++; last = say.textContent = ''; return } if (k === last) return; last = k; const m = ++n;
+      say.className = 'seat-m'; say.textContent = 'Checking…'; let y = false, x = ''; try { await seatOk(s, d); y = true } catch (e) { x = WHY[e.code] || ''; if (!e.code) last = '' } if (m !== n) return;
+      say.className = 'seat-m ' + (y ? 'yes' : 'no'); say.textContent = y ? 'Approved. Welcome to Class 227! You will see your name in the game.' : x;
     };
-    for (const i of [seat, name, no]) { i.addEventListener('input', () => { n++; clearTimeout(t); last = say.textContent = ''; t = setTimeout(check, 700) }); i.addEventListener('change', () => { clearTimeout(t); check() }) }
-    const bad = () => !box0.isConnected ? '' : !/^\d{1,2}$/.test(seat.value.trim()) ? (seat.focus(), 'Please type your seat number.') : ids.isConnected && !/^\d{3}$/.test(no.value.trim()) ? (no.focus(), 'Please type the last 3 digits of your student ID.') : '';
+    for (const i of [seat, no]) { i.addEventListener('input', () => { n++; clearTimeout(t); last = say.textContent = ''; t = setTimeout(check, 500) }); i.addEventListener('change', () => { clearTimeout(t); check() }) }
     no.addEventListener('paste', e => { const m = e.clipboardData?.getData('text').match(/^\s*ck11400(\d{3})\s*$/i); if (m) { e.preventDefault(); no.value = m[1]; no.dispatchEvent(new Event('input')) } });
-    return { seat, no, bad, paint: () => { box0.hidden = ids.hidden = say.hidden = !on(); if (!on()) { n++; last = say.textContent = '' } }, show: () => needSeat().then(y => { if (y && !box0.isConnected) after.after(box0, ...(y.no ? [ids] : []), say); return y }) };
+    const bad = () => !/^\d{1,2}$/.test(seat.value.trim()) ? (seat.focus(), 'Please type your seat number.') : !/^\d{3}$/.test(no.value.trim()) ? (no.focus(), 'Please type the last 3 digits of your student ID.') : '';
+    return { box, bad, id: () => [seat.value.trim(), no.value.trim()], clear: () => { n++; seat.value = no.value = last = say.textContent = '' } };
   }
   const goodName = n => [...n].length >= 2 && [...n].length <= 20 && /[\p{L}\p{N}]/u.test(n);
   function authBox(box, done, only) {             // only = 只能登入，不能建立帳號
@@ -124,30 +125,30 @@ NOT_MATCH: 'Not approved. Your name, seat number and student ID do not match our
     const user = el('input', { maxLength: 20, autocomplete: 'username', spellcheck: false }), pass = el('input', { type: 'password', maxLength: 72 });
     const see = el('input', { type: 'checkbox' }), err = el('p', { className: 'err' }), hint = el('p', { className: 'hint' }), go = el('button', { className: 'main', type: 'submit' }), swap = el('button', { type: 'button', className: 'swap' });
     err.setAttribute('role', 'alert'); user.value = store.get(USER) || '';
-    const tip = el('p', { className: 'hint tip', textContent: TIP }), nameL = el('label', {}, el('span', { textContent: 'Name' }), user), real = ghost(user), S = seatField(nameL, user, () => create);
+    const tip = el('p', { className: 'hint tip' }), nameL = el('label', {}, el('span', { textContent: 'Name' }), user), S = seatField(); let list = false;
     const paint = () => {
-      tip.hidden = real.hidden = !create; S.paint(); go.textContent = create ? 'Create account' : 'Sign in'; swap.textContent = create ? 'I already have an account' : 'Create a new account';
+      const id = create && list; tip.hidden = !create; tip.textContent = list ? TIP : OLD; nameL.hidden = id; S.box.hidden = !id; go.textContent = create ? 'Create account' : 'Sign in'; swap.textContent = create ? 'I already have an account' : 'Create a new account';
       hint.textContent = create ? 'Password: at least 8 characters. Do not use your email password. We cannot send you a forgotten password, so write it down.' : '';
       pass.autocomplete = create ? 'new-password' : 'current-password';
     };
     see.onchange = () => { pass.type = see.checked ? 'text' : 'password' };
     if (only) swap.hidden = true; else form0.push(name => { user.value = name; pass.value = ''; create = !name; err.textContent = ''; paint() });
     swap.onclick = () => { create = !create; err.textContent = ''; paint() };
-    const form = el('form', { noValidate: true, className: 'auth' }, nameL, tip, el('label', {}, el('span', { textContent: 'Password' }), pass),
+    const form = el('form', { noValidate: true, className: 'auth' }, nameL, S.box, tip, el('label', {}, el('span', { textContent: 'Password' }), pass),
       el('label', { className: 'check' }, see, el('span', { textContent: 'Show password' })), hint, err, go, swap);
     form.onsubmit = async e => {
-      e.preventDefault(); if (go.disabled) return; const n = user.value.trim(), say = t => { err.textContent = t };
-      if (!goodName(n)) { say('Please type a name with 2 to 20 characters. Chinese is fine.'); return user.focus() }
-      if (create) { const b = S.bad(); if (b) return say(b) }
+      e.preventDefault(); if (go.disabled) return; const n = user.value.trim(), id = create && list, say = t => { err.textContent = t };
+      if (id) { const b = S.bad(); if (b) return say(b) }
+      else if (!goodName(n)) { say('Please type a name with 2 to 20 characters. Chinese is fine.'); return user.focus() }
       if (pass.value.length < (create ? 8 : 1)) { say(create ? 'Please type a password with at least 8 characters.' : 'Please type your password.'); return pass.focus() }
       say(''); let ok = false;
       await busy(go, 'One moment…', async () => {
-        try { await enterAccount(create, n, pass.value, S.seat.value, S.no.value); ok = true }
+        try { await enterAccount(create, n, pass.value, id && S.id()); ok = true }
         catch (x) { say(WHY[x.code] || WHY[x.message] || (x.status === 429 ? WHY.over_request_rate_limit : x.status === 422 && x.message ? x.message : 'We cannot reach the account service right now. Please try again later.')) }
       });
-      if (ok) { pass.value = ''; see.checked = false; pass.type = 'password'; create = false; paint(); done() }
+      if (ok) { pass.value = ''; S.clear(); see.checked = false; pass.type = 'password'; create = false; paint(); done() }
     };
-    paint(); box.replaceChildren(form); S.show();
+    paint(); box.replaceChildren(form); needSeat().then(y => { if (y) { list = true; paint() } });
   }
   const signOut = async () => { if (typeof Push !== 'undefined') await Push.drop(); await (await auth()).auth.signOut({ scope: 'local' }) };
   const device = () => {
@@ -313,19 +314,25 @@ NOT_MATCH: 'Not approved. Your name, seat number and student ID do not match our
     const rows = [...hooks.profile(), ...(got ? [['Likes on my pictures', got.total]] : []), ...(got?.c_total != null ? [['Comments on my pictures', got.c_total]] : []), ...(gOn && G ? [['Friends who joined', G.friends || 0]] : [])];
     $('pf-l').replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: String(v) }))));
   }
-  let RS;
+  /* 有班級名單時，改名就是換成名單上的名字；已經是了就不用再改 */
+  let RS, real = false;
+  async function renameForm() {
+    if (!await needSeat()) return; real = true; if (!RS) { RS = seatField(); $('rn-in').after(RS.box) } RS.clear(); $('rn-in').hidden = $('rn-f').querySelector('label').hidden = true;
+    $('pf-c').textContent = 'Use my real name'; $('rn-t').textContent = TIP + ' Your pictures, likes, comments and ranking will show your real name. You can change it once a day.';
+    try { const m = await rpc('player_name'); $('pf-c').hidden = $('rn-f').hidden = !!m.real } catch {}
+  }
   async function openRename() {
-    if (!RS) { const i = $('rn-in'), g = ghost(i); RS = seatField(i.parentNode, i, () => true, () => $('rn-in').dataset.old); RS.seat.id = 'rn-seat'; g.hidden = false } RS.show(); RS.seat.value = RS.no.value = ''; RS.paint();
-    const n = userOf(await session()); $('rn-in').value = $('rn-in').dataset.old = n; $('rn-err').textContent = $('rn-ok').textContent = ''; profile(); open('ren'); $('ren').scrollTop = 0; $('ren').querySelector('.x').focus();
+    renameForm();
+    const n = userOf(await session()); $('rn-in').value = n; $('rn-err').textContent = $('rn-ok').textContent = ''; profile(); open('ren'); $('ren').scrollTop = 0; $('ren').querySelector('.x').focus();
     Promise.all([bell(), gOn ? gifts() : 0]).then(() => { if ($('ren').open) profile() }).catch(() => {});
   }
   async function rename() {
     const n = $('rn-in').value.trim(), err = t => { $('rn-err').textContent = t }, old = userOf(await session()); err(''); $('rn-ok').textContent = '';
-    if (!goodName(n)) { err('Please type a name with 2 to 20 characters. Chinese is fine.'); return $('rn-in').focus() }
-    if (n === old) return err('This is already your name.');
-    { const b = RS?.bad(); if (b) return err(b) }
+    if (real) { const b = RS.bad(); if (b) return err(b) }
+    else if (!goodName(n)) { err('Please type a name with 2 to 20 characters. Chinese is fine.'); return $('rn-in').focus() }
+    else if (n === old) return err('This is already your name.');
     await busy($('rn-go'), 'Saving…', async () => {
-      try { const m = await takeName(n, RS?.seat.value, RS?.no.value); keep(await session(), m.name); hooks.renamed(old, m.name); form0.forEach(f => f(m.name)); await account(); refresh().catch(() => {}); $('rn-in').value = m.name; profile(); $('rn-ok').textContent = `Your name is now ${m.name}. Use it the next time you sign in.` }
+      try { const m = await takeName(n, real && RS.id()); keep(await session(), m.name); hooks.renamed(old, m.name); form0.forEach(f => f(m.name)); await account(); refresh().catch(() => {}); $('rn-in').value = m.name; profile(); $('rn-ok').textContent = `Your name is now ${m.name}. Use it the next time you sign in.` }
       catch (e) { err(WHY[e.code] || WHY[e.message] || message(e)) }
     });
   }
@@ -593,5 +600,5 @@ NOT_MATCH: 'Not approved. Your name, seat number and student ID do not match our
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { news: t => openNews(t), letter: () => hooks.letter(), bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, seatField, ghost, WHY, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { news: t => openNews(t), letter: () => hooks.letter(), bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, seatField, WHY, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: () => rpc('draw_rare'), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();
