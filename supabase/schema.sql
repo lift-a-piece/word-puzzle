@@ -1925,6 +1925,38 @@ revoke execute on function private.one_word(text), private.xp(uuid), private.xp_
 grant execute on function public.quiz_info(text), public.xp_names(text[]) to anon, authenticated;
 grant execute on function public.xp_mine(), public.xp_map(text), public.create_quiz(text, text, text, boolean, text, text, boolean), public.quiz_guess(text, text, int, int), public.quiz_end(text) to authenticated;
 
+-- ---------- 書包：金幣、Lex 的衣服、每日禮物 ----------
+-- 裝置先記在自己那裡，再把「增加或減少了多少」送來，所以兩台裝置輪流玩也不會互相蓋掉。p_id 同一筆只算一次（網路斷掉重送也不會重複）。
+create table if not exists private.wallets (
+  user_id uuid primary key references auth.users on delete cascade,
+  coins int not null default 10 check (coins between 0 and 99999),
+  own text[] not null default '{}', wear text not null default '', gift date, freed int[] not null default '{}',
+  ops uuid[] not null default '{}', at timestamptz not null default now());
+alter table private.wallets enable row level security;
+revoke all on private.wallets from public, anon, authenticated;
+create or replace function public.wallet_sync(p_id uuid, p_delta int default 0, p_first boolean default false, p_own text[] default '{}', p_wear text default null,
+  p_gift date default null, p_freed int[] default '{}') returns json
+language plpgsql security definer set search_path = '' as $$
+declare w private.wallets; d int := greatest(-5000, least(5000, coalesce(p_delta, 0)));
+begin
+  if auth.uid() is null or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) then raise exception 'SIGN_IN'; end if;
+  insert into private.wallets (user_id) values (auth.uid()) on conflict do nothing;
+  select * into w from private.wallets where user_id = auth.uid() for update;
+  if p_id is not null and not p_id = any (w.ops) then
+    if coalesce(p_first, false) then d := d - 10; end if;      -- 每個帳號只送一次開始的 10 枚
+    w.coins := greatest(0, least(99999, w.coins + d));
+    w.own := array(select distinct x from unnest(w.own || coalesce(p_own[1:40], '{}')) x where x ~ '^[a-z]{2,12}$' order by x limit 40);
+    w.freed := array(select distinct x from unnest(w.freed || coalesce(p_freed[1:12], '{}')) x where x between 0 and 5 order by x);
+    if p_wear is not null and string_to_array(p_wear, ' ') <@ w.own and char_length(p_wear) < 40 then w.wear := p_wear; end if;
+    if p_gift <= (now() at time zone 'Pacific/Kiritimati')::date then w.gift := greatest(w.gift, p_gift); end if;
+    w.ops := (p_id || w.ops)[1:20];
+    update private.wallets set coins = w.coins, own = w.own, freed = w.freed, wear = w.wear, gift = w.gift, ops = w.ops, at = now() where user_id = w.user_id;
+  end if;
+  return json_build_object('coins', w.coins, 'own', w.own, 'wear', w.wear, 'gift', to_char(w.gift, 'FMYYYY-FMMM-FMDD'), 'freed', w.freed);
+end $$;
+revoke execute on function public.wallet_sync(uuid, int, boolean, text[], text, date, int[]) from public, anon, authenticated;
+grant execute on function public.wallet_sync(uuid, int, boolean, text[], text, date, int[]) to authenticated;
+
 -- ---------- 手機通知 ----------
 -- 事件（信、讚、留言、公告、每日提醒）先排進 push_queue，每分鐘由 pg_cron 叫醒 Edge Function「push」送出。
 -- 金鑰由 Edge Function 第一次執行時自己產生，只存在 private，任何玩家都讀不到。

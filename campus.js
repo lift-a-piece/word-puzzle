@@ -79,5 +79,5 @@ const Campus = (() => {
   }
   function party(n, o, k) { const d = el('dialog', 'cp-d' + (n > 1 ? ' two' : ''), `${badge(n, o.l)}<h2>${NAME[n]}</h2><p>${n > 1 ? 'You beat all 12 vengeful ghosts and scared the Word Eater away. The campus will stay bright from now on. This rare badge is yours forever.' : 'You sent all 12 ghosts away. This badge is yours forever.'}</p><button type="button">${n > 1 ? 'Welcome the morning' : 'Night falls again…'}</button>`); d.setAttribute('aria-label', NAME[n] + ' badge'); document.body.append(d); d.onclose = () => { d.remove(); set(k, { b: n, n: get(k).n }); o.again() }; d.querySelector('button').onclick = () => d.close(); d.showModal() }
   function gallery(o) { const d = el('dialog', 'cp-d pics', `<h2>My pictures</h2><p>Tap a picture to play it again.</p><div class="cp-l"></div><button type="button" class="cl">Close</button>`); d.setAttribute('aria-label', 'My pictures'); d.querySelector('.cp-l').append(...o.pics(() => d.close())); document.body.append(d); d.onclose = () => d.remove(); d.querySelector('.cl').onclick = () => d.close(); d.onclick = e => { if (e.target === d) d.close() }; d.showModal() }
-  return { section, idle: () => busy };
+  return { section, idle: () => busy, badges: (k, l) => [1, 2].filter(i => (get(k).b || 0) >= i).map(i => badge(i, l)) };
 })();
