@@ -6,7 +6,7 @@ const Sneak = (() => {
     d = document.getElementById('sneak'); const box = d.querySelector('.sn-p'), say = document.getElementById('sn-t'); let i = -1, over = false;
     const end = () => { if (over) return; over = true; clearTimeout(t); run = null; d.onclose = null; if (d.open) d.close(); box.replaceChildren(); then?.() };
     const next = () => { clearTimeout(t); if (++i >= list.length) return end(); const k = list[i], im = new Image(); im.alt = ''; im.src = `ui/sneak${k}.webp`; im.className = 'sn' + k; box.replaceChildren(im);
-      if (k === 2) { const e = document.createElement('i'); e.className = 'glint'; box.append(e) } if (k === 3) for (let j = 0; j < 12; j++) { const e = document.createElement('i'); e.className = j % 3 ? 'pc' : 'pg'; e.style.cssText = `--a:${j * 30 + 8}deg;--d:${(j * .13).toFixed(2)}s`; box.append(e) }
+      if (k === 2) { const e = document.createElement('i'); e.className = 'glint'; box.append(e) } if (k === 3) for (let j = 0; j < 12; j++) { const e = document.createElement('i'); e.className = j % 3 ? 'sn-pen' : 'sn-pap'; e.style.cssText = `--a:${j * 30 + 8}deg;--d:${(j * .13).toFixed(2)}s`; box.append(e) }
       say.textContent = S[k][0]; if (!still) t = setTimeout(next, S[k][1]) };
     run = next; d.onclose = end; d.onclick = e => { if (e.target.id === 'sn-x') end(); else run?.() }; d.showModal(); next(); document.getElementById('sn-n').focus({ preventScroll: true });
   }
