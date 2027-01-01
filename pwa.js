@@ -30,18 +30,26 @@ const PWA = (() => {
   const open = () => show(true);              // 首頁、鈴鐺選單和頁尾的「Get the app」
   async function add() {
     if (self.bip) { const e = self.bip; self.bip = null; $('pwa').close(); e.prompt(); const c = (await e.userChoice).outcome; if (c === 'accepted') put({ done: 1 }); else later(); return }
-    guide(kind() || 'other');
+    const k = kind() || 'other'; if (k === 'android' && await had()) return found(); self.bip ? add() : guide(k);
   }
   const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, SHARE = I('<path d="M12 15V3.500M8 7l4-4 4 4M7 11H5v10h14V11h-2"/>'), PLUS = I('<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/>'), DOTS = I('<path d="M12 5h.01M12 12h.01M12 19h.01" stroke-width="3.600"/>'), OK = I('<path d="m5 12.500 4.500 4.500L19 7.500"/>'), GLOBE = I('<circle cx="12" cy="12" r="9"/><path d="m15.500 8.500-2 5-5 2 2-5z"/>'), IN = I('<path d="M12 4v10M8 10.500l4 4 4-4M5 19h14"/>'), FILE = I('<path d="M4 7h16M4 12h10M4 17h7"/>');
   const STEP = {
     ios: [[SHARE, 'Tap the Share button in Safari. It is at the bottom of the screen, or at the top on an iPad. If you cannot see it, tap the ••• button first.'], [PLUS, 'Scroll down and tap “Add to Home Screen”. In Chinese it is 「加入主畫面」.'], [OK, 'Tap “Add”. Then open Word Puzzle from your home screen.']],
     iosx: [[GLOBE, 'Open this page in Safari. That is the most reliable way on an iPhone.'], [SHARE, 'Tap the Share button in Safari.'], [PLUS, 'Tap “Add to Home Screen” 「加入主畫面」, then “Add”.']],
     leave: [[DOTS, 'You are inside another app. Open its menu and choose to open this page in your browser.'], [ios ? SHARE : DOTS, ios ? 'In Safari, tap the Share button.' : 'In Chrome, open the ⋮ menu.'], [PLUS, `Tap “Add to Home ${ios ? 'S' : 's'}creen” 「加入主畫面」.`]],
-    android: [[DOTS, 'Open your browser menu (⋮ or ≡).'], [PLUS, 'Tap “Install app” or “Add to Home screen” 「加到主畫面」.'], [OK, 'Tap “Install” or “Add”.']],
+    android: [[DOTS, 'Open your browser menu (⋮ or ≡).'], [PLUS, 'Swipe up inside the menu to see the rest of it. Near the bottom, tap “Install and create shortcut”, “Install app” or “Add to Home screen” 「加到主畫面」. The name depends on your browser.'], [OK, 'Tap “Install” or “Add”.']],
     chrome: [[IN, 'Look for the install icon at the right end of the address bar.'], [DOTS, 'If you cannot see it, open the browser menu and look for “Install page as app”.'], [OK, 'Click “Install”.']],
     other: [[GLOBE, 'This browser cannot install the app. Open this page in Chrome, Edge or Safari, or on your phone.'], [DOTS, 'Press “Get the app” again there.'], [OK, 'Follow the steps to add it.']],
     mac: [[FILE, 'Open the File menu in Safari.'], [PLUS, 'Choose “Add to Dock”.'], [OK, 'Click “Add”.']],
   };
+  /* Android 的 Chrome 查得到這台手機是不是已經裝過（裝過就不會再給安裝選項） */
+  const had = async () => { try { return (await navigator.getInstalledRelatedApps?.())?.length > 0 } catch { return false } };
+  function found() {
+    const d = $('pwa'); put({ done: 1 }); $('pw-h').textContent = 'Word Puzzle is already on this phone';
+    $('pw-b').replaceChildren(el('p', { textContent: 'Look for the Word Puzzle icon on your home screen or in your list of apps. You can also open the browser menu (⋮), swipe up, and tap “Open Word Puzzle”.' }), el('div', { className: 'col' }, btn('OK', () => d.close(), 'main'))); d.scrollTop = 0;
+  }
+  /* 說明開著的時候瀏覽器才准許安裝：補上一鍵安裝 */
+  addEventListener('beforeinstallprompt', () => setTimeout(() => { const c = $('pw-b')?.querySelector('ol ~ .col'); if (self.bip && $('pwa').open && c && !c.querySelector('.now')) { c.querySelector('.main')?.classList.remove('main'); c.prepend(btn('Install now', add, 'main now')) } }));
   async function guide(k) {
     const d = $('pwa'), apart = ios || mac, note = el('p', { className: 'hint' }); $('pw-h').textContent = 'Add it in three steps';
     $('pw-b').replaceChildren(el('ol', {}, ...STEP[k].map(([i, t], n) => { const li = el('li', { innerHTML: i }); li.append(el('span', {}, el('b', { textContent: `${n + 1}. ` }), t)); return li })), note, el('div', { className: 'col' }, btn('I have added it', () => { put({ done: 1 }); d.close() }, 'main'), btn('Maybe Later', () => d.close())));
