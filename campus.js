@@ -47,19 +47,21 @@ const Campus = (() => {
       set(k, { b, n: t }); const gs = [...map.querySelectorAll('.gh')].slice(0, n - was), last = gs.pop(); gs.forEach(e => e.remove());
       if (calm()) { last.remove(); pk.remove(); map.append(by(at(pk, ...spot(day ? N - 1 : n)), SIDE(day ? N - 1 : n))); fin(); return setTimeout(end, 200) }
       const go = o.go; go.classList.add('wait'); v.scrollLeft = P[n - 1][1] / W * map.offsetWidth - v.clientWidth / 2;
-      busy = hunt(map, pk, last, n - 1, red).then(async () => { fin(); await nap(900); if (!day) await walk(map, v, pk, n); go.classList.remove('wait'); tip(); if (wait) { await nap(1400); end() } }).catch(() => go.classList.remove('wait')) };
+      busy = hunt(map, pk, last, n - 1, red).then(async () => { fin(); await nap(700); pk.pose(); if (!day) await walk(map, v, pk, n); go.classList.remove('wait'); tip(); if (wait) { await nap(1400); end() } }).catch(() => go.classList.remove('wait')) };
     c.at = () => v.scrollLeft; return c;
   }
   // Piko 胸口的拼圖飛出去打中鬼，鬼碎成金粉。厲鬼會先撲過來，要打兩下；厲鬼王要打三下
+  // 姿勢：0 準備、1 攻擊、2 閃開、3 勝利，不給數字就回到平常站著的 Piko
+  async function arm(pk, dir) { const a = await Promise.all([0, 1, 2, 3].map(async k => { const m = new Image(); m.alt = ''; m.className = 'cp-h h' + k; m.src = url('hero' + k); m.style.setProperty('--r', dir * (pk.style.getPropertyValue('--f') || 1)); try { await m.decode() } catch { return null } pk.append(m); return m })), ok = a.every(Boolean); pk.pose = k => { pk.classList.toggle('act', ok && k != null); a.forEach((m, j) => m?.classList.toggle('on', ok && j === k)) } }
   async function hunt(map, pk, g, i, red) {
     const [gx, gy] = P[i][4], [x, y] = spot(i), px = map.offsetWidth / W, dx = (x - gx) * px + SIDE(i) * OFF, dy = (y - gy) * px, d = Math.hypot(dx, dy) || 1, hits = red ? i === N - 1 ? 3 : 2 : 1;
-    await nap(800); if (red) { g.style.setProperty('--x', dx / d * Math.min(60, d * (i === N - 1 ? .12 : .5)) + 'px'); g.style.setProperty('--y', dy / d * Math.min(60, d * (i === N - 1 ? .12 : .5)) + 'px'); g.classList.add('mad'); await nap(950) }
+    await arm(pk, dx > 0 ? -1 : 1); await nap(500); pk.pose(0); await nap(500); if (red) { setTimeout(() => pk.pose(2), 260); g.style.setProperty('--x', dx / d * Math.min(60, d * (i === N - 1 ? .12 : .5)) + 'px'); g.style.setProperty('--y', dy / d * Math.min(60, d * (i === N - 1 ? .12 : .5)) + 'px'); g.classList.add('mad'); await nap(950); pk.pose(0); await nap(260) }
     for (let h = 1; h <= hits; h++) {
-      pk.rig?.react(); await nap(red && h > 1 ? 180 : 420); const s = by(at(el('span', 'cp-s', GEM), x, y), SIDE(i)); map.append(s);
+      pk.rig?.react(); await nap(red && h > 1 ? 120 : 260); pk.pose(1); await nap(110); const s = by(at(el('span', 'cp-s', GEM), x, y), SIDE(i)); map.append(s);
       await s.animate([{ transform: 'translate(-50%,-50%) scale(.3) rotate(0)' }, { transform: `translate(calc(-50% - ${dx * .5}px),calc(-50% - ${dy * .5 + 34}px)) scale(1.3) rotate(300deg)`, offset: .5 }, { transform: `translate(calc(-50% - ${dx}px),calc(-50% - ${dy}px)) scale(1) rotate(560deg)` }], { duration: 620, easing: 'ease-in' }).finished; s.remove();
-      burst(map, gx, gy, h === hits ? 26 : 9, h === hits); if (h < hits) { g.classList.remove('hit'); void g.offsetWidth; g.classList.add('hit'); await nap(380) }
+      burst(map, gx, gy, h === hits ? 26 : 9, h === hits); if (h < hits) { g.classList.remove('hit'); void g.offsetWidth; g.classList.add('hit'); pk.pose(0); await nap(380) }
     }
-    g.classList.remove('hit', 'mad'); g.classList.add('gone'); await nap(500); setTimeout(() => g.remove(), 900);
+    g.classList.remove('hit', 'mad'); g.classList.add('gone'); pk.pose(3); await nap(900); setTimeout(() => g.remove(), 900);
   }
   function burst(map, x, y, n, big) {
     const r = at(el('span', 'cp-o' + (big ? ' big' : '')), x, y); map.append(r); setTimeout(() => r.remove(), 900);
