@@ -201,6 +201,11 @@ language sql stable security definer set search_path = '' as $$
   where u.id = private.name_owner(lower(private.tidy_name(p_name))) and u.email like '%@lift-a-piece.github.io'
 $$;
 
+-- 下面的函式會用到這幾欄，所以要先準備好（舊的資料庫可能還沒有）
+create table if not exists private.classmates (seat int primary key check (seat between 1 and 31), nick text not null);
+create table if not exists private.class_members (user_id uuid primary key references auth.users on delete cascade, at timestamptz not null default now());
+alter table private.class_members add column if not exists named boolean not null default false;
+alter table private.class_members add column if not exists seat int unique;
 create or replace function public.player_name() returns json
 language sql stable security definer set search_path = '' as $$
   select json_build_object('name', coalesce(n.name, private.account()), 'set', n.name is not null, 'real', exists (select 1 from private.class_members m join private.classmates c on c.seat = m.seat where m.user_id = auth.uid() and c.nick = n.name))
@@ -1378,6 +1383,9 @@ create or replace function private.class_busy(p_kind text, p_max int) returns bo
 language sql stable security definer set search_path = '' as $$
   select count(*) >= p_max from private.class_fails where ip = private.class_ip() and kind = p_kind and at > now() - interval '10 minutes'
 $$;
+create or replace function private.class_list() returns boolean      -- 名單和學號都填好了沒；還沒填以前，不核對
+language sql stable security definer set search_path = '' as $$ select (select count(*) >= 4 from private.classmates) and exists (select 1 from private.class_gate where code <> '') $$;
+
 create or replace function public.class_gate(p_ticket text default '') returns json         -- 網站打開時先問：要不要驗證、驗證到哪裡
 language sql stable security definer set search_path = '' as $$
   select json_build_object('on', private.class_on(), 'list', private.class_list(), 'ok', private.class_pass() or private.class_known(),
@@ -1392,8 +1400,6 @@ drop function if exists private.class_wait(private.class_tries);
 drop function if exists private.class_draw(int);
 drop function if exists public.admin_class_reset();
 update private.class_gate set is_on = false, code = case when code ~ '^[0-9]{3}$' then code else '' end where true;            -- 不再擋在門口，改成建立帳號時核對座號和名字
-create or replace function private.class_list() returns boolean      -- 名單和學號都填好了沒；還沒填以前，不核對
-language sql stable security definer set search_path = '' as $$ select (select count(*) >= 4 from private.classmates) and exists (select 1 from private.class_gate where code <> '') $$;
 create or replace function private.class_match(p_seat int, p_no text) returns text       -- 座號和學號後三碼符合時，回傳名單上的名字。1 號的後三碼由管理員填（存在 code），其他人依序加一
 language sql stable security definer set search_path = '' as $$
   select m.nick from private.classmates m, private.class_gate g where m.seat = p_seat and g.code <> '' and lpad((g.code::int + p_seat - 1)::text, 3, '0') = btrim(coalesce(p_no, ''))
