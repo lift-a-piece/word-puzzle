@@ -201,7 +201,9 @@ const Conquest = (() => {
     // 資料庫還沒更新時，不顯示入口。沒登入會被拒絕，也代表功能存在
     ready = await rpc('duel_mine').then(m => m, e => /permission denied|SIGN_IN/.test(e.message)); if (!ready) return;
     $('g-duel').hidden = $('b-duel').hidden = false;
-    $('b-duel').onclick = $('g-duel').onclick = () => enter(); $('cq-back').onclick = () => h.home();
+    // 第一次點 Word Conquest 先播故事。有沒結束的對戰時直接接回去，用邀請連結進來的人也不播
+    const TALE = 'word-puzzle-duel-story', seen = () => { try { return localStorage.getItem(TALE) } catch { return 1 } }, tale = () => World.duel().then(() => { try { localStorage.setItem(TALE, '1') } catch {} });
+    $('b-duel').onclick = $('g-duel').onclick = () => { const first = !seen() && !D && !ready.duel && !document.querySelector('.tale'); enter(); if (first) tale() }; $('cq-st').onclick = () => { if (!D) tale() }; $('cq-back').onclick = () => h.home();
     Community.authBox($('cq-auth'), async () => { await Community.signedIn(); enter() });
     $('cq-lv').onclick = e => { const b = e.target.closest('button'); if (b) { h.setLevel(+b.dataset.l); levels() } };
     $('cq-make').onclick = e => room(e.currentTarget, 'Making a room…', () => rpc('duel_make', { p_level: h.level() }, 10000));

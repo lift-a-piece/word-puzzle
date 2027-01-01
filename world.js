@@ -1,6 +1,6 @@
 // 世界觀：七個世界的場景（隨學會的單字恢復）、嚮導 Piko 和開場動畫
 const World = (() => {
-  const P = f => new URL(`world/${f}.webp`, document.baseURI).href, A = { piko: P('piko'), forest: P('forest'), sky: P('sky'), eater: P('eater'), sealed: P('campus-night'), sleep: P('sleep'), wake: P('wake'), day: P('campus-day'), ghosts: [0, 1, 2, 3, 4].map(i => P('ghost' + i)), dawn: P('dawn'), worlds: ['w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'red'].map(P) };
+  const P = f => new URL(`world/${f}.webp`, document.baseURI).href, A = { piko: P('piko'), forest: P('forest'), sky: P('sky'), eater: P('eater'), sealed: P('campus-night'), sleep: P('sleep'), wake: P('wake'), face: P('duel0'), clash: P('duel1'), day: P('campus-day'), ghosts: [0, 1, 2, 3, 4].map(i => P('ghost' + i)), dawn: P('dawn'), worlds: ['w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'red'].map(P) };
   const FULL = ['forest', 'ocean', 'sakura', 'desert', 'frozen', 'galaxy'].map(P), TINT = [['#9fce4f', '#e2b64a'], ['#c9f4ff', '#8fe3f2'], ['#ffc4da', '#ff9dc2'], ['#ffe09a', '#f2b75c'], ['#ffffff', '#d5ecff'], ['#e5ccff', '#a9b8ff']];
   const el = (t, c, h = '') => { const e = document.createElement(t); if (c) e.className = c; e.innerHTML = h; return e }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const PZ = 'M10 10h11c-3-5-1-9 4-9s7 4 4 9h11v11c5-3 9-1 9 4s-4 7-9 4v11H29c3-5 1-9-4-9s-7 4-4 9H10V29c5 3 9 1 9-4s-4-7-9-4z';
@@ -81,6 +81,24 @@ const World = (() => {
     const begin = () => { if (at >= 0 || !box.isConnected || box.classList.contains('bye')) return; show(0); for (const u of [A.dawn, ...A.worlds]) new Image().src = u };
     Promise.all([A.sky, A.eater].map(u => { const i = new Image(); i.src = u; return i.decode() })).then(begin, begin); T.push(setTimeout(begin, 4000));
   }
+  /* 圖片上的某一點（0–1）在畫面上的位置，讓字貼著圖走 */
+  const spot = (e, fx, fy) => { const W = innerWidth, H = innerHeight; let w, h, x, y; if (W >= H) { w = H * .84; h = H * 1.47; x = (W - w) / 2; y = -H * .05 } else { const k = Math.max(W / 941, H / 1672); w = 941 * k; h = 1672 * k; x = (W - w) / 2; y = (H - h) * .3 } e.style.left = x + w * fx + 'px'; e.style.top = y + h * fy + 'px'; e.style.setProperty('--w', w + 'px') };
+  /* Word Conquest 的故事：噬字魔會回來，所以 227 班的守護神互相對戰練習。點畫面看下一幕，也可以跳過；結束時 resolve */
+  function duel() {
+    return new Promise(f => {
+      const box = el('div', 'intro tale'), cap = el('p', 'cap'), skip = el('button', 'skip', 'Skip'), tap = el('small', 'tap', 'Tap to continue'), go = el('button', 'w-go', 'Enter the arena'), back = document.activeElement; let at = -1, T = 0, over = false;
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'The story of Word Conquest'); cap.setAttribute('aria-live', 'polite'); skip.type = go.type = 'button'; go.hidden = true; mouth(box);
+      const S = ['s2', 'd2', 'd3'].map(n => el('div', 'sc ' + n)), tag = (t, c, x, y) => { const e = el('b', c, t); e.setAttribute('aria-hidden', 'true'); e.at = [x, y]; return e }, tags = [tag('VS', 'vs', .5, .172), tag('Lex', 'nm red', .28, .312), tag('Vox', 'nm blue', .745, .312), tag('', 'win', .512, .156)], size = () => { mouth(box); for (const e of tags) spot(e, ...e.at) };
+      S[0].append(pic(A.eater), words('in', 10), el('div', 'fl')); S[1].append(pic(A.face), ...tags.slice(0, 3)); S[2].append(pic(A.clash), tags[3]);
+      const TXT = ['The Word Eater will be back. One Guardian is not enough.', 'So Class 227 trains the only way it knows: by fighting each other.', 'Answer fast. Claim the pieces. The loser buys the drinks!'], HOLD = [4400, 5400];
+      const show = n => { clearTimeout(T); at = n; S.forEach((s, i) => s.classList.toggle('on', i === n)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); const last = n === 2; tap.hidden = skip.hidden = last; go.hidden = !last; box.classList.toggle('last', last); if (last) go.focus({ preventScroll: true }); else T = setTimeout(() => show(n + 1), HOLD[n]) };
+      const close = () => { if (over) return; over = true; clearTimeout(T); document.removeEventListener('keydown', key, true); removeEventListener('resize', size); box.classList.add('bye'); setTimeout(() => box.remove(), still ? 0 : 600); if (back?.isConnected) back.focus({ preventScroll: true }); f() };
+      const key = e => { e.stopPropagation(); if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && at >= 0 && at < 2) show(at + 1); else if (e.key === 'Tab') { e.preventDefault(); (at === 2 ? go : skip).focus() } };
+      box.onclick = e => { if (!e.target.closest('button') && at >= 0 && at < 2) show(at + 1) }; skip.onclick = go.onclick = close; document.addEventListener('keydown', key, true); addEventListener('resize', size);
+      box.append(...S, cap, tap, go, skip); document.body.append(box); size(); skip.focus({ preventScroll: true });
+      const begin = () => { if (at < 0 && !over) show(0) }; Promise.all([A.eater, A.face, A.clash].map(u => { const i = new Image(); i.src = u; return i.decode() })).then(begin, begin); T = setTimeout(begin, 4000);
+    });
+  }
   /* 第二輪結束：噬字魔把單字全吐出來，逃走前留一句話。點一下可以提早結束 */
   function escape() {
     return new Promise(f => {
@@ -119,5 +137,5 @@ const World = (() => {
     box.classList.add('on'); await Promise.race([full, wait(2500)]); await wait(HOLD);
     return () => { if (done) return; done = true; document.removeEventListener('keydown', key, true); box.onclick = null; if (document.activeElement === box) back?.isConnected && back.focus({ preventScroll: true }); box.style.pointerEvents = 'none'; const a = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 200 : 600, fill: 'forwards' }); a.onfinish = () => box.remove(); setTimeout(() => box.remove(), 1000) };
   }
-  return { visit, pass, scene, intro, escape, piko, cheer, names: WORLDS.map(w => w[0]), scenes: [...FULL, A.sky] };
+  return { visit, pass, scene, intro, duel, escape, piko, cheer, names: WORLDS.map(w => w[0]), scenes: [...FULL, A.sky] };
 })();
