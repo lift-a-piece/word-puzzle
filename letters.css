@@ -28,7 +28,7 @@
 #menu .mn-let{background:#f7ecd2;font-weight:700}#menu .mn-let svg{flex:none;width:26px;height:26px;fill:#fff8e6;stroke:var(--wine);stroke-width:1.5;stroke-linejoin:round}#mn-lt:not(:empty)+button{border-top:1px solid #dccbc6}
 #game.lt #board{background:#f4e8cb}@media(min-width:861px){#game.lt aside{position:sticky;top:12px;align-self:start}}
 /* 很窄的手機放不下 7 個分頁，改成兩行 */
-@media(max-width:365px){#site .s2>div{flex-wrap:wrap;justify-content:center;gap:0 14px;padding:4px 10px}#site .s2 button{min-height:44px;font-size:15px}}
+@media(max-width:440px){#site .s2>div{flex-wrap:wrap;justify-content:center;gap:0 14px;padding:4px 10px}#site .s2 button{min-height:44px;font-size:15px}}
 
 /* 玩家自己填的字 */
 .ltp mark{color:#b8102a;background:none;font-weight:700}

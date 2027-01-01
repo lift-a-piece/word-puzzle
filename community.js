@@ -246,7 +246,7 @@ const Community = (() => {
   }
   function showLikes() {
     const n = likes?.count;
-    if (!rOn) document.querySelectorAll('.like').forEach(b => { b.querySelector('path').setAttribute('d', HEART); b.querySelector('span').textContent = n == null ? 'Like' : n === 1 ? '1 like' : `${n} likes`; b.classList.toggle('mine', !!likes?.mine) });
+    if (!rOn) document.querySelectorAll('.like.com').forEach(b => { b.querySelector('path').setAttribute('d', HEART); b.querySelector('span').textContent = n == null ? 'Like' : n === 1 ? '1 like' : `${n} likes`; b.classList.toggle('mine', !!likes?.mine) });
     if (!likes) { $('l-h').textContent = 'Likes'; return }
     $('l-h').textContent = n === 0 ? 'Be the first to like Word Puzzle' : n === 1 ? '1 person likes Word Puzzle' : `${n} people like Word Puzzle`;
     $('l-names').replaceChildren(...likes.names.map(x => el('li', { textContent: x })));
@@ -521,6 +521,7 @@ const Community = (() => {
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && at) { const b = at; toggle(null); b.focus() } });
     { const c = code8(new URLSearchParams(location.search).get('i')); if (c.length === 8) store.set(INV, c) }
     plReady(rpc('gift')).then(ok => { gOn = ok; invitedNote(); if (now) social(now, title); gifts().catch(() => {}) });
+    item('mn-s', b => { b.focus({ preventScroll: true }); hooks.story() });
     item('mn-a', b => { b.focus({ preventScroll: true }); PWA.open() });
     item('mn-i', b => { b.focus({ preventScroll: true }); invite() });
     authBox($('gi-auth'), async () => { await account(); refresh().catch(() => {}); try { await gifts() } catch {} if ($('gift').open) showGift(false) });
