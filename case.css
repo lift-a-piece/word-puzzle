@@ -1,0 +1,14 @@
+/* 辦案地圖的線索和筆記本 */
+#csd,#csn{width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 20px);padding:0;border:0;border-radius:24px;overflow:auto;background:#f6ecd2;color:#2c2113;box-shadow:0 0 0 4px #2c2323,0 0 0 7px #d99a2b,0 20px 60px #000c;text-align:left}
+#csd::backdrop,#csn::backdrop{background:#070d0cd9}
+#csd .x,#csn .x{position:absolute;z-index:3;right:10px;top:10px;width:46px;height:46px;min-height:46px;padding:0;border:0;border-radius:50%;background:#1a0f0ab8;color:#fff;font:400 27px/1 var(--b);box-shadow:none}
+#cs-p{height:min(30dvh,230px);background-color:#182420!important;box-shadow:inset 0 -46px 40px -22px #f6ecd2}
+#cs-b{display:grid;gap:10px;padding:10px 24px 24px}#cs-k{margin:0;color:#8f2433;font:700 16px/1.35 var(--b)}
+#csd #cs-h,#csn #cn-h{margin:0;padding:0;font:400 clamp(28px,7vw,34px)/1.15 var(--d);color:#4a1524}
+#cs-t{margin:0;font-size:clamp(19px,5vw,21px);line-height:1.6;overflow-wrap:anywhere}
+.cs-r{display:flex;flex-wrap:wrap;gap:12px;margin-top:8px}.cs-r button{min-height:50px;margin:0}#cs-go{flex:1 1 220px}#cs-say{flex:0 0 auto;border:1px solid #b98a3c;border-radius:14px;background:#fffaf0;color:#4a3210;box-shadow:none;padding:8px 20px;font:600 18px/1.2 var(--b)}
+.cn-d{display:grid;gap:16px;padding:22px 22px 26px}#cn-n{margin:-10px 0 0;color:#8f2433;font-weight:700;font-size:17px}
+.cn-d h3{margin:0;padding:0;font:400 24px/1.2 var(--d);color:#254438}.cn-d h4{margin:12px 0 2px;font:700 17px/1.35 var(--b);color:#8f2433}.cn-d p{margin:0;font-size:18px;line-height:1.55;overflow-wrap:anywhere}
+.cn-w{display:grid;gap:8px;margin:0;padding:0;list-style:none}.cn-w li{display:grid;gap:1px;padding:10px 14px;border-radius:14px;background:#fffaf0;border:1px solid #dcc48e;font-size:17px;line-height:1.45}.cn-w b{color:#4a1524;font-size:18px}
+#cn-l{display:grid;gap:14px}#cn-l section{padding:16px 18px;border-radius:18px;background:#fffaf0;border:1px solid #dcc48e;overflow:hidden}#cn-l .no{background:#eee2c4}.cn-p{height:118px;margin:-16px -18px 12px}#cn-l .cn-q{margin-top:8px;color:#6b5a3c;font-size:17px}#cn-f{color:#6b5a3c;font-size:16px}#cn-x{min-height:50px}
+@media(max-height:620px){#cs-p{height:110px}#cs-b{padding:6px 18px 18px}#cs-t{font-size:18px;line-height:1.5}}
