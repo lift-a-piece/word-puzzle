@@ -299,5 +299,5 @@ const Letters = (() => {
     rpc('letters_mine').then(() => true, e => /permission denied|SIGN_IN/.test(e.message)).then(y => { on = y; $('g-let').hidden = $('b-let').hidden = !y; if (y) Community.bell() });
   }
   function account(n) { if (n && init.who === n) return; init.who = n; asked = ''; $('lt-toast').hidden = true; M = P = F = L = null; to = ''; if (!n) { set(DRAFT); for (const i of ['lt-pre', 'lt-read', 'lt-sh', 'lt-rep']) if ($(i).open) $(i).close() } if (on && h.view?.() === 'letters') paint() }
-  return { init, account, refresh, show, preview, read, done, load, on: () => on, news: () => on ? { list: fresh(), n: M?.unread || 0 } : null, error: say, render, story, gone: e => e.message === 'NO_LETTER' };
+  return { init, account, write: n => { to = n; F = null; mode = 'own'; show('write') }, refresh, show, preview, read, done, load, on: () => on, news: () => on ? { list: fresh(), n: M?.unread || 0 } : null, error: say, render, story, gone: e => e.message === 'NO_LETTER' };
 })();

@@ -24,7 +24,7 @@ const Shop = (() => {
     if (!f) { d?.remove(); return } if (!d) { d = el('div', 'fr-d'); d.setAttribute('aria-hidden', 'true'); b.append(d) } if (d.dataset.k !== f) { d.dataset.k = f; d.innerHTML = pic(f).repeat(4) }
   }
   function tag(list) {
-    list = list.filter(x => x[0] && x[1]); if (!live || !list.length) return;
+    list = list.filter(x => x[0] && x[1]); Friends.tag(list); if (!live || !list.length) return;
     h.rpc('name_styles', { p_names: [...new Set(list.map(x => x[0].toLowerCase()))].slice(0, 100) }).then(r => { for (const [w, e] of list) if (r.includes(w.toLowerCase())) e.classList.add('gn') }).catch(() => {});
   }
 

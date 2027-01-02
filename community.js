@@ -291,7 +291,7 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
     const no = ++bellT, show = n => { if (no === bellT) document.querySelectorAll('.bell').forEach(b => { b.hidden = !s || !plOn; b.classList.toggle('lit', n > 0); b.querySelector('b').textContent = n > 99 ? '99+' : n || ''; b.setAttribute('aria-label', n ? `Menu: ${n} new` : 'Menu') }) };
     if (!s) { got = null; toggle(null); mark(0) }
     if (!s || !plOn) { show(0); return null }
-    const r = await rpc('my_likes'); r.people ??= new Set(r.items.map(x => x.name.toLowerCase())).size; r.total ??= r.items.length; const lt = await (hooks.letters?.() ?? 0).catch?.(() => hooks.news?.()?.n || 0) || 0; show(r.unread + (r.c_unread || 0) + lt); if (no === bellT) mark(r.unread + (r.c_unread || 0) + lt); if (no === bellT) { got = r; fill() } return r;
+    const r = await rpc('my_likes'); r.people ??= new Set(r.items.map(x => x.name.toLowerCase())).size; r.total ??= r.items.length; const lt = (await (hooks.letters?.() ?? 0).catch?.(() => hooks.news?.()?.n || 0) || 0) + (await hooks.asks?.().catch(() => 0) || 0); show(r.unread + (r.c_unread || 0) + lt); if (no === bellT) mark(r.unread + (r.c_unread || 0) + lt); if (no === bellT) { got = r; fill() } return r;
   }
   // 選單：從鈴鐺旁邊滑出來。got = 最近一次讀到的讚
   let got = null, at = null;
@@ -302,7 +302,7 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
     $('mn-i').hidden = !gOn; $('mn-in').textContent = G?.friends ? `${G.friends} joined` : '';
     { const n = hooks.news?.(), E = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12.5H3z"/><path d="M3.3 6.400 12 13l8.700-6.600" fill="none"/></svg>';
       $('mn-m').hidden = !n; $('mn-mnew').hidden = !n?.n; $('mn-mnew').textContent = n?.n ? `${n.n} new` : '';
-      $('mn-lt').replaceChildren(...(n?.list || []).slice(0, 3).map(x => { const b = el('button', { type: 'button', className: 'mn-let', innerHTML: E }); b.append(el('span', { textContent: `${x.name} sent you a letter!` })); b.onclick = () => { const a = at; toggle(null); a?.focus({ preventScroll: true }); hooks.letter(x) }; return b })) }
+      $('mn-lt').replaceChildren(...(hooks.askRows?.() || []).map(x => { const b = el('button', { type: 'button', className: 'mn-let mn-hp', innerHTML: '<img src="ui/c-lex.webp" alt="" width="34" height="34">' }); b.append(el('span', { textContent: x.text })); b.onclick = () => { const a = at; toggle(null); a?.focus({ preventScroll: true }); x.go() }; return b }), ...(n?.list || []).slice(0, 3).map(x => { const b = el('button', { type: 'button', className: 'mn-let', innerHTML: E }); b.append(el('span', { textContent: `${x.name} sent you a letter!` })); b.onclick = () => { const a = at; toggle(null); a?.focus({ preventScroll: true }); hooks.letter(x) }; return b })) }
     $('mn-c').hidden = got?.c_total == null; $('mn-cn').textContent = got?.c_total || ''; $('mn-cnew').hidden = !got?.c_unread; $('mn-cnew').textContent = got?.c_unread ? `${got.c_unread} new` : '';
   }
   function toggle(b) {                        // b = 按下的鈴鐺；null = 關閉
@@ -376,7 +376,7 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
     let s = null; try { s = await session() } catch {}
     if (!s || !gOn) { G = gUid = null; return null }
     if (store.get(INV)) { try { await rpc('join_invite', { p_code: store.get(INV) }); store.set(INV); invitedNote() } catch {} }
-    G = await rpc('gift'); gUid = s.user.id;
+    G = await rpc('gift'); gUid = s.user.id; hooks.invited?.();
     if (G.open && store.get(SEEN) !== gUid && hooks.quiet?.()) { store.set(SEEN, gUid); showGift(true) }
     if (G.open && PL[now] && !PL[now].perk) social(now, title);
     return G;
@@ -387,9 +387,9 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
   function showGift(done) {                   // done = 剛解鎖；否則是邀請畫面
     const inn = !!G; $('gi-h').textContent = done ? 'New reactions unlocked!' : 'A free gift for you';
     $('gi-t').textContent = done ? (G.friends ? 'Your classmate joined and finished a puzzle.' : 'Your gift is ready.') + ' You can now use these under every picture.'
-      : `Send your link to one classmate from Class 227. When they create an account with it and finish one puzzle, you both unlock these reactions. Only names on our class list can create an account.${G?.friends ? ` ${G.friends} ${G.friends === 1 ? 'classmate has' : 'classmates have'} joined so far.` : ''}`;
+      : `Send your link to one classmate from Class 227. When they create an account with it and finish one puzzle, you both unlock these reactions. ${Friends.on() ? `You also get ${Friends.BY} coins for each classmate, and your classmate gets ${Friends.NEW}. ` : ''}Only names on our class list can create an account.${G?.friends ? ` ${G.friends} ${G.friends === 1 ? 'classmate has' : 'classmates have'} joined so far.` : ''}`;
     $('gi-in').hidden = done || !inn; $('gi-sign').hidden = done || inn; $('gi-ok').hidden = !done; $('gi-ok').textContent = 'Great!'; stay = !done; $('gi-say').textContent = '';
-    if (inn && !done) $('gi-m').value = `背單字的拼圖遊戲(Word Puzzle):\n\n答對一題就拿掉一塊，最後會看到底下藏的照片。\n用以下我的連結建立帳號並玩完一張拼圖，我們都會解鎖新表情 👍😂😮😢🙏\n（227 班專用，第一次打開時需要班級邀請碼）\n${location.origin}${location.pathname}?i=${G.code}`;
+    if (inn && !done) $('gi-m').value = `背單字的拼圖遊戲(Word Puzzle):\n\n答對一題就拿掉一塊，最後會看到底下藏的照片。\n用以下我的連結建立帳號並玩完一張拼圖，我們都會解鎖新表情 👍😂😮😢🙏，還有金幣可以拿\n（227 班專用，要用座號和學號建立帳號）\n${location.origin}${location.pathname}?i=${G.code}`;
     if (!$('gift').open) open('gift'); $('gift').scrollTop = 0;
   }
   async function invite(auto) {               // auto = 遊戲中自動跳出；已經解鎖的人不打擾
@@ -605,5 +605,5 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
     refresh().catch(() => {});
   }
   const report = code => { $('report').dataset.code = code; $('rf').reset(); $('r-body').hidden = false; $('r-msg').textContent = ''; open('report') };
-  return { news: t => openNews(t), letter: () => hooks.letter(), bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, seatField, WHY, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), made: () => store.get(MINE) || [], pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: f => rpc('draw_rare', { p_free: f }).catch(() => rpc('draw_rare')), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
+  return { news: t => openNews(t), letter: () => hooks.letter(), help: () => hooks.help?.(), bell: () => bell().catch(() => {}), client: auth, on, invite, gifts: () => gifts().catch(() => {}), init, begin, rpc, session, authBox, seatField, WHY, social, account, leave, name: () => store.get(AUTH) ? store.get(USER) || '' : '', user: async () => userOf(await session()), signedIn: async () => { await account(); refresh().catch(() => {}) }, signOut, getLevel, thumb, report, message, twice, el, mine: () => (store.get(MINE) || []).map(m => m.code), made: () => store.get(MINE) || [], pool: () => rpc('public_levels'), lucky: () => rpc('lucky'), draw: f => rpc('draw_rare', { p_free: f }).catch(() => rpc('draw_rare')), claim: k => rpc('claim_rare', { p_animal: k }), maker: (n, pub = false) => rpc('maker_levels', { p_name: n, p_public: pub }), makers: async () => (await rpc('public_makers')).filter(m => m.name.toLowerCase() !== (store.get(USER) || '').toLowerCase()), live: codes => rpc('live_levels', { p_codes: codes }) };
 })();

@@ -53,7 +53,7 @@ const Push = (() => {
   // 鈴鐺裡有新消息、還沒開通知時，順便提一次
   function offer(box) { if (!pub || localStorage.getItem(K) || can() && Notification.permission !== 'default' || !can() && !(ios && !app)) return; const p = el('div', { className: 'pu-i' }, el('span', { textContent: 'Want to know right away next time?' }), btn('Turn on notifications', () => { $('bells').close(); open() }), btn('No, thanks', () => { try { localStorage.setItem(K, 'no') } catch {} p.remove() })); box.prepend(p) }
   // 點了通知：信件打開信箱，讚和留言打開鈴鐺
-  function jump(k) { if (k === 'letter') Community.letter(); else if (k === 'like' || k === 'comment') Community.news(k === 'comment') }
+  function jump(k) { if (k === 'letter') Community.letter(); else if (k === 'help') Community.help(); else if (k === 'like' || k === 'comment') Community.news(k === 'comment') }
   async function init() {
     if (!Community.on) return;
     const m = location.hash.match(/^#n-(\w+)$/); if (m) { try { history.replaceState(null, '', location.pathname + location.search) } catch {} }

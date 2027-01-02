@@ -6,6 +6,7 @@ const Arcade = (() => {
   const G = {
     books: { name: 'Book Tower', how: 'Tap to drop each book. The part that hangs over the edge is cut off. Miss the tower and the game is over!', unit: ['book', 'books'], tier: [[20, 15], [12, 10], [6, 5]] },
     ghosts: { name: 'Ghost Patrol', how: 'You have 30 seconds. Tap the ghosts in the windows. The ghost king gives 3 points, but do not tap Lex, or you lose 3!', unit: ['point', 'points'], tier: [[35, 15], [25, 10], [15, 5]] },
+    bricks: { name: 'Brick Breaker', how: 'You have 60 seconds and 3 balls. Move the board with your finger to keep the ball in the air. A gold brick gives 3 points!', unit: ['point', 'points'], tier: [[45, 15], [30, 10], [15, 5]] },
   };
   let h = {}, k = '', run = null, no = 0;
   const used = g => { const a = h.state()?.ar; return a?.d === h.today() ? a[g] || 0 : 0 }, left = g => DAY - used(g), prize = (g, n) => (G[g].tier.find(x => n >= x[0]) || [0, 0])[1], unit = (g, n) => G[g].unit[+(n !== 1)];
@@ -14,7 +15,7 @@ const Arcade = (() => {
   function fill() {
     const c = h.coins();
     $('ar-l').replaceChildren(...Object.entries(G).map(([g, x]) => {
-      const e = el('section', 'bx ar-c'), d = el('div'), b = el('button', 'main'); const pic = el('div', 'ar-p ' + g); pic.setAttribute('aria-hidden', 'true'); pic.innerHTML = g === 'books' ? '<i></i><i></i><i></i><i></i>' : '<img src="world/ghost2.webp" alt="" loading="lazy">';
+      const e = el('section', 'bx ar-c'), d = el('div'), b = el('button', 'main'); const pic = el('div', 'ar-p ' + g); pic.setAttribute('aria-hidden', 'true'); pic.innerHTML = g !== 'ghosts' ? '<i></i><i></i><i></i><i></i>' : '<img src="world/ghost2.webp" alt="" loading="lazy">';
       const ul = el('ul'); for (const [n, p] of [...x.tier].reverse()) { const li = el('li'); li.innerHTML = `<span>${n}+ ${x.unit[1]}</span><b>${COIN}${p}</b>`; ul.append(li) }
       b.type = 'button'; b.dataset.g = g; b.innerHTML = `Play for ${COIN}${COST}`; b.disabled = c < COST; b.onclick = () => start(g);
       const t = el('p', 'ar-n', c < COST ? `You need ${n$(COST - c)} more. Play a map to earn them.` : left(g) ? `You can win coins ${left(g) === 1 ? 'one more time' : left(g) + ' more times'} today.` : 'No more prizes today, but you can still play for the best score.');
@@ -25,7 +26,7 @@ const Arcade = (() => {
   /* 開始、結束 */
   function start(g) {
     if (!h.state() || h.coins() < COST) return; h.spend(COST); h.save(); k = g; $('bagd').close();
-    const d = $('arc'); d.dataset.g = g; $('ar-h').textContent = G[g].name; $('ar-e').hidden = true; $('ar-s').hidden = false; score(0); $('ar-m').textContent = ''; if (!d.open) d.showModal(); run?.stop(); run = (g === 'books' ? books : ghosts)(finish); $('ar-s').querySelector('canvas,button')?.focus({ preventScroll: true });
+    const d = $('arc'); d.dataset.g = g; $('ar-h').textContent = G[g].name; $('ar-e').hidden = true; $('ar-s').hidden = false; score(0); $('ar-m').textContent = ''; if (!d.open) d.showModal(); run?.stop(); run = ({ books, ghosts, bricks })[g](finish); $('ar-s').querySelector('canvas,button')?.focus({ preventScroll: true });
   }
   const score = n => { $('ar-n').textContent = `${n} ${unit(k, n)}` };
   function finish(n) {
@@ -85,6 +86,36 @@ const Arcade = (() => {
       w.forEach((o, i) => { if (o.rest) o.rest = Math.max(0, o.rest - dt); if (o.on > 0) { o.on -= dt; if (o.on <= 0) { hide(o, i); o.rest = .25 } } }); wait -= dt; if (wait <= 0) { pop(); wait = .8 - t / T * .4 }
     }
     raf = requestAnimationFrame(frame); return { stop: () => cancelAnimationFrame(raf), quit: () => end(n), win: () => w.map(o => o.on > 0 ? o.kind : ''), skip: v => { t += v } };
+  }
+  /* 打磚塊 */
+  function bricks(end) {
+    const W = 360, H = 470, T = 60, PY = H - 34, R = 7, c = el('canvas'), x = c.getContext('2d'); c.tabIndex = 0; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Brick Breaker. Move with your finger, the mouse, or the left and right keys.'); $('ar-s').replaceChildren(c);
+    const dpr = Math.min(3, devicePixelRatio || 1); c.width = W * dpr; c.height = H * dpr; x.scale(dpr, dpr);
+    const COL = 7, ROW = 5, BW = (W - 20) / COL, BH = 21, KEY = {}; let wall = [], bits = [], n = 0, t = 0, balls = 3, px = W / 2, to = W / 2, b = null, hold = 1.1, last = 0, raf = 0, done = 0, level = 0;
+    const PW = () => Math.max(58, 82 - level * 6), build = () => { wall = []; for (let r = 0; r < ROW; r++) for (let k = 0; k < COL; k++) wall.push({ x: 10 + k * BW, y: 46 + r * BH, g: false, c: ['#b4503a', '#a3432f', '#c26349'][(r * 3 + k) % 3] }); for (let i = 0; i < 4; i++) wall[Math.random() * wall.length | 0].g = true };
+    const serve = () => { b = { x: px, y: PY - R - 1, vx: 0, vy: 0 }; hold = 1.1 }, speed = () => 390 + t * 2.5 + level * 25;
+    const go = () => { if (!b || b.vy) return; const a = (Math.random() * .8 - .4), v = speed(); b.vx = Math.sin(a) * v; b.vy = -Math.cos(a) * v };
+    const at = e => { const q = c.getBoundingClientRect(), w = Math.min(q.width, q.height * W / H); return (e.clientX - q.left - (q.width - w) / 2) / w * W };
+    c.addEventListener('pointerdown', e => { e.preventDefault(); c.focus({ preventScroll: true }); try { c.setPointerCapture(e.pointerId) } catch {} to = at(e); if (hold < .9) go() }); c.addEventListener('pointermove', e => { to = at(e) });
+    c.addEventListener('keydown', e => { if (/^Arrow(Left|Right)$/.test(e.key)) { KEY[e.key] = 1; e.preventDefault() } if (e.key === ' ') { e.preventDefault(); go() } }); c.addEventListener('keyup', e => { delete KEY[e.key] });
+    function step(dt) {
+      b.x += b.vx * dt; b.y += b.vy * dt; if (b.x < R) { b.x = R; b.vx = Math.abs(b.vx) } if (b.x > W - R) { b.x = W - R; b.vx = -Math.abs(b.vx) } if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy) }
+      const w = PW(); if (b.vy > 0 && b.y > PY - R && b.y < PY + 10 && Math.abs(b.x - px) < w / 2 + R) { const a = Math.max(-1, Math.min(1, (b.x - px) / (w / 2))) * 1.05, v = speed(); b.vx = Math.sin(a) * v; b.vy = -Math.cos(a) * v; b.y = PY - R; h.sound?.('tick') }
+      for (let i = 0; i < wall.length; i++) { const k = wall[i], cx = Math.max(k.x, Math.min(b.x, k.x + BW)), cy = Math.max(k.y, Math.min(b.y, k.y + BH)), dx = b.x - cx, dy = b.y - cy; if (dx * dx + dy * dy > R * R) continue;
+        if (Math.abs(dx) > Math.abs(dy)) b.vx = Math.sign(dx) * Math.abs(b.vx) || b.vx; else if (dy) b.vy = Math.sign(dy) * Math.abs(b.vy); else b.vy = -b.vy; wall.splice(i, 1); n += k.g ? 3 : 1; score(n); h.sound?.('good'); for (let j = 0; j < 6; j++) bits.push({ x: k.x + BW / 2, y: k.y + BH / 2, vx: Math.random() * 200 - 100, vy: Math.random() * -130, l: .6, c: k.g ? '#ffcf4d' : k.c }); break }
+      if (!wall.length) { level++; build(); serve() } else if (b.y > H + 20) { balls--; h.sound?.('bad'); if (balls) serve(); else { b = null; done = .01 } }
+    }
+    function frame(ts) {
+      const dt = Math.min(.05, (ts - (last || ts)) / 1000); last = ts; raf = requestAnimationFrame(frame); if (!done) { t += dt; if (t >= T) { b = null; done = .01 } } else { done += dt; if (done > 1.1) return end(n) }
+      $('ar-m').textContent = `${Math.max(0, Math.ceil(T - t))} s`; if (KEY.ArrowLeft) to = px - 420 * dt; if (KEY.ArrowRight) to = px + 420 * dt; const w = PW(); px = Math.max(w / 2, Math.min(W - w / 2, to)); if (KEY.ArrowLeft || KEY.ArrowRight) to = px;
+      if (b) { if (!b.vy) { b.x = px; hold -= dt; if (hold <= 0) go() } else { const k = Math.ceil(speed() * dt / 4); for (let i = 0; i < k && b?.vy; i++) step(dt / k) } }
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#26355e'); g.addColorStop(1, '#101c34'); x.fillStyle = g; x.fillRect(0, 0, W, H); x.fillStyle = '#ffe9b8'; for (let i = 0; i < 24; i++) { x.globalAlpha = .15 + ((i * 37) % 10) / 22; x.fillRect((i * 53) % W, (i * 97) % H, 2, 2) } x.globalAlpha = 1;
+      for (const k of wall) { x.fillStyle = k.g ? '#ffcf4d' : k.c; x.beginPath(); x.roundRect(k.x + 1.5, k.y + 1.5, BW - 3, BH - 3, 3); x.fill(); x.fillStyle = k.g ? '#fff3b0' : '#ffffff2b'; x.fillRect(k.x + 4, k.y + 4, BW - 8, 2.5); if (k.g) { x.fillStyle = '#8a5310'; x.font = '700 13px Philosopher, serif'; x.textAlign = 'center'; x.fillText('+3', k.x + BW / 2, k.y + 16) } }
+      bits = bits.filter(a => { a.l -= dt; a.vy += 500 * dt; a.x += a.vx * dt; a.y += a.vy * dt; x.globalAlpha = Math.max(0, a.l / .6); x.fillStyle = a.c; x.fillRect(a.x - 3, a.y - 2, 6, 4); return a.l > 0 }); x.globalAlpha = 1;
+      x.fillStyle = '#57c4b4'; x.strokeStyle = '#ffdf8f'; x.lineWidth = 2; x.beginPath(); x.roundRect(px - w / 2, PY, w, 11, 6); x.fill(); x.stroke(); if (b) { x.fillStyle = '#fff6d8'; x.beginPath(); x.arc(b.x, b.y, R, 0, 7); x.fill() }
+      for (let i = 0; i < balls; i++) { x.fillStyle = '#fff6d8'; x.beginPath(); x.arc(18 + i * 19, 21, 6, 0, 7); x.fill() } if (b && !b.vy && !n) { x.fillStyle = '#fff'; x.font = '600 20px Philosopher, serif'; x.textAlign = 'center'; x.fillText('Slide to move the board', W / 2, 250) } if (done) { x.fillStyle = '#ffdf6b'; x.font = '700 32px Philosopher, serif'; x.textAlign = 'center'; x.fillText(t >= T ? 'Time is up!' : 'No more balls!', W / 2, 260) }
+    }
+    build(); serve(); raf = requestAnimationFrame(frame); return { stop: () => cancelAnimationFrame(raf), quit: () => end(n), ball: () => b && { x: b.x, y: b.y, vy: b.vy }, move: v => { to = v }, wall: () => wall.length, skip: v => { t += v }, time: () => t };
   }
   function init(x) { h = x; const d = $('arc'), out = () => { if (run) run.quit(); else d.close() }; d.querySelector('.x').onclick = out; d.oncancel = e => { if (run) { e.preventDefault(); out() } }; d.onclose = () => { run?.stop(); run = null; no++ }; $('ar-no').onclick = () => { d.close(); h.back() } }
   return { init, fill, start, run: () => run };

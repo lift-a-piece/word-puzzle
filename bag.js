@@ -29,7 +29,7 @@ const Bag = (() => {
 
   /* Lex 的衣服：畫面上每一隻 Lex 都換 */
   const look = () => { const s = h.state?.() || h.guest?.(); return bare(s?.wear) };
-  const dress = () => { for (const p of document.querySelectorAll('.piko')) if (!p.closest('#bagd')) p.rig?.dress(look()); Shop.apply() };
+  const dress = () => { for (const p of document.querySelectorAll('.piko')) if (!p.closest('#bagd,#plc')) p.rig?.dress(look()); Shop.apply() };
 
   /* 金幣飛進書包 */
   function drop(n = 5) {
