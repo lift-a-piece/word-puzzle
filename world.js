@@ -9,7 +9,7 @@ const World = (() => {
   const piko = () => {
     const box = el('span', 'piko'); box.setAttribute('role', 'img'); box.setAttribute('aria-label', 'Lex, your guide, a small fox with owl wings');
     if (!window.PikoRig) { box.innerHTML = `<img src="${A.piko}" alt="">`; return box }
-    box.rig = PikoRig.create({ base: 'piko/' }); for (const a of ['role', 'tabindex', 'aria-label']) box.rig.el.removeAttribute(a); box.append(box.rig.el); return box;
+    box.rig = PikoRig.create({ base: 'piko/' }); for (const a of ['role', 'tabindex', 'aria-label']) box.rig.el.removeAttribute(a); box.append(box.rig.el); try { box.rig.dress(Bag.look()) } catch {} return box;
   };
   const cheer = p => p.rig?.react();
 

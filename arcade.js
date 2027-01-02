@@ -74,11 +74,11 @@ const Arcade = (() => {
   /* 趕鬼 */
   function ghosts(end) {
     const T = 30, box = el('div', 'gp'), w = Array.from({ length: 9 }, (_, i) => { const b = el('button', 'gw'); b.type = 'button'; b.setAttribute('aria-label', `Window ${i + 1}`); b.append(el('span')); box.append(b); return { b, s: b.firstChild, on: 0, kind: '' } }); $('ar-s').replaceChildren(box);
-    for (let i = 0; i < 6; i++) { const m = new Image(); m.src = `world/ghost${i}.webp` } const lex = new Image(); lex.src = 'ui/c-lex.webp';
+    for (let i = 0; i < 6; i++) { const m = new Image(); m.src = `world/ghost${i}.webp` } const lex = new Image(); lex.src = Bag.pic('face');
     let n = 0, t = -1.2, last = 0, raf = 0, wait = 0, prev = -1;
     const name = { ghost: 'a ghost', king: 'the ghost king', lex: 'Lex' }, label = (o, i) => o.b.setAttribute('aria-label', `Window ${i + 1}${o.on > 0 ? ', ' + name[o.kind] : ''}`);
     const hide = (o, i) => { o.on = 0; o.b.classList.remove('up'); label(o, i) };
-    const pop = () => { const free = w.map((_, i) => i).filter(i => !w[i].on && !w[i].rest && i !== prev); if (!free.length) return; const i = free[Math.random() * free.length | 0], o = w[i], r = Math.random(); prev = i; o.kind = r < .17 ? 'lex' : r < .27 ? 'king' : 'ghost'; const m = new Image(); m.alt = ''; m.draggable = false; m.src = o.kind === 'lex' ? 'ui/c-lex.webp' : `world/ghost${o.kind === 'king' ? 5 : Math.random() * 4 | 0}.webp`; o.s.replaceChildren(m); o.on = (o.kind === 'king' ? .85 : 1.25) - t / T * .4; o.b.className = 'gw up ' + o.kind; label(o, i) };
+    const pop = () => { const free = w.map((_, i) => i).filter(i => !w[i].on && !w[i].rest && i !== prev); if (!free.length) return; const i = free[Math.random() * free.length | 0], o = w[i], r = Math.random(); prev = i; o.kind = r < .17 ? 'lex' : r < .27 ? 'king' : 'ghost'; const m = new Image(); m.alt = ''; m.draggable = false; m.src = o.kind === 'lex' ? Bag.pic('face') : `world/ghost${o.kind === 'king' ? 5 : Math.random() * 4 | 0}.webp`; o.s.replaceChildren(m); o.on = (o.kind === 'king' ? .85 : 1.25) - t / T * .4; o.b.className = 'gw up ' + o.kind; label(o, i) };
     const hitIt = (o, i) => { if (!(o.on > 0) || t < 0) return; const d = o.kind === 'lex' ? -3 : o.kind === 'king' ? 3 : 1; n = Math.max(0, n + d); score(n); h.sound?.(d < 0 ? 'bad' : 'good'); const f = el('em', d < 0 ? 'no' : '', d > 0 ? '+' + d : '−3'); o.b.append(f); setTimeout(() => f.remove(), 700); o.rest = .35; o.b.classList.add('hit'); setTimeout(() => o.b.classList.remove('hit'), 260); hide(o, i) };
     w.forEach((o, i) => { o.b.onpointerdown = e => { e.preventDefault(); hitIt(o, i) }; o.b.onclick = e => { if (!e.detail) hitIt(o, i) } });
     function frame(ts) {

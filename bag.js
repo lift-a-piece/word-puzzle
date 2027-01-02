@@ -29,7 +29,23 @@ const Bag = (() => {
 
   /* Lex 的衣服：畫面上每一隻 Lex 都換 */
   const look = () => { const s = h.state?.() || h.guest?.(); return bare(s?.wear) };
-  const dress = () => { for (const p of document.querySelectorAll('.piko')) if (!p.closest('#bagd,#plc')) p.rig?.dress(look()); Shop.apply() };
+  // 固定的 Lex 圖片：有穿衣服時，用身體零件重新畫一張一樣打扮的。face 頭像、body 全身、tired 沒力、up 恢復
+  const FIX = { face: 'ui/c-lex.webp', body: 'world/lex-c2.webp', tired: 'ui/tired0.webp', up: 'ui/tired1.webp' }, art = new Map(), img = u => { const i = new Image(); i.src = u; return i.decode().then(() => i) };
+  async function paint(w, kind) {
+    const t = w.split(' '), suit = t.find(x => PikoRig.sets.includes(x)), part = (...a) => Promise.all(a.map(n => n && img(`piko/${n}.webp`))), nap = kind === 'tired';
+    const [tail, legs, neck, body, el, er, head, eyes, cap, cloth, bg] = await Promise.all([...await part('tail', 'legs', 'neck', 'body', 'ear-l', 'ear-r', 'head', nap && 'blink', t.includes('cap') && 'w-cap', suit && 'w-' + suit), nap || kind === 'up' ? img('ui/tired-bg.webp') : null]);
+    const c = document.createElement('canvas'), x = c.getContext('2d'), W = 622, H = 900, put = i => i && x.drawImage(i, 0, 0, W, H);
+    const fig = () => { put(tail); if (suit) put(cloth); else { put(legs); put(neck) } put(el); put(er); put(head); put(eyes); if (suit) { x.save(); x.beginPath(); for (const [a, b] of [...PikoRig.line(suit), [100, 100], [0, 100]]) x.lineTo(a * W / 100, b * H / 100); x.clip(); put(cloth); x.restore() } else put(body); put(cap) };
+    if (kind === 'face') { c.width = c.height = 240; x.scale(.5, .5); x.translate(-8, 0); fig() }
+    else if (kind === 'body') { c.width = W; c.height = H; fig() }
+    else { c.width = 840; c.height = 974; x.drawImage(bg, 0, 0); x.fillStyle = '#1a0d06'; x.filter = 'blur(14px)'; x.globalAlpha = .55; x.beginPath(); x.ellipse(265, 868, 200, 24, 0, 0, 7); x.fill(); x.filter = 'none'; x.globalAlpha = 1; x.translate(40, nap ? 196 : 170); if (nap) { x.translate(240, 670); x.rotate(-.1); x.translate(-240, -670) } x.scale(.78, .78); fig();
+      if (nap) { x.fillStyle = '#d9f2ff'; x.strokeStyle = '#6fb0d6'; x.lineWidth = 3; for (const [a, b, r] of [[96, 190, 13], [78, 238, 10], [392, 176, 13], [412, 226, 10]]) { x.beginPath(); x.moveTo(a, b - r * 2); x.quadraticCurveTo(a + r * 1.5, b, a, b + r); x.quadraticCurveTo(a - r * 1.5, b, a, b - r * 2); x.fill(); x.stroke() } } }
+    return c.toDataURL(bg ? 'image/jpeg' : 'image/png', .9);
+  }
+  const pic = k => art.get(look() + '|' + k) || FIX[k];
+  const redraw = () => { const w = look(), L = [...document.querySelectorAll('img[data-lex]')]; if (w && window.PikoRig) for (const k of new Set(['face', ...L.map(i => i.dataset.lex)])) { const id = w + '|' + k; if (!art.has(id)) { art.set(id, ''); paint(w, k).then(u => { art.set(id, u); redraw() }, () => art.delete(id)) } } for (const i of L) { const u = pic(i.dataset.lex); if (i.getAttribute('src') !== u) i.src = u } };
+  const fig = () => { if (!look() || !window.PikoRig) return null; const p = h.piko(); p.rig?.dress(look()); p.setAttribute('aria-hidden', 'true'); return p };
+  const dress = () => { redraw(); for (const p of document.querySelectorAll('.piko')) if (!p.closest('#bagd,#plc')) p.rig?.dress(look()); Shop.apply() };
 
   /* 金幣飛進書包 */
   function drop(n = 5) {
@@ -70,5 +86,5 @@ const Bag = (() => {
     h = x; for (const t of TABS) { $('bt-' + t).onclick = () => { tab = t; if (t === 'lex') trial = bare(h.state().wear); draw() }; $('bt-' + t).onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); const o = TABS[(TABS.indexOf(t) + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]; $('bt-' + o).click(); $('bt-' + o).focus() } } }
     $('bagd').querySelector('.x').onclick = () => $('bagd').close(); document.addEventListener('visibilitychange', () => { if (document.hidden && h.state()?.cd) sync() });
   }
-  return { init, open, draw, clothes: () => SET.map(x => x[0]).filter(Boolean), name: k => SET.find(x => x[0] === k)?.[1], sync, soon, dress, look, drop, still };
+  return { init, open, draw, clothes: () => SET.map(x => x[0]).filter(Boolean), name: k => SET.find(x => x[0] === k)?.[1], sync, soon, dress, look, pic, fig, redraw, drop, still };
 })();

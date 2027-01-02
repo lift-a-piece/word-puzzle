@@ -112,5 +112,5 @@
   }
   sync();return {el,react,dress,destroy};
  }
- window.PikoRig=Object.freeze({create,sets:Object.keys(LINE)});
+ window.PikoRig=Object.freeze({create,sets:Object.keys(LINE),line:n=>LINE[n].split(',').map(p=>p.trim().split(' ').map(parseFloat))});
 })();
