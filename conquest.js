@@ -225,5 +225,5 @@ const Conquest = (() => {
     for (const t of ['online', 'pageshow', 'focus']) addEventListener(t, () => sync()); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync() });
     if (code) { try { history.replaceState(null, '', location.pathname) } catch {} enter() } else if (stored() && ready.duel && h.view() === 'bank') enter();
   }
-  return { init, away, hideNav: () => view && inMatch(), live: () => inMatch() };
+  return { init, away, hideNav: () => view && inMatch(), live: () => inMatch(), hot: () => started() };
 })();
