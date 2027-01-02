@@ -1,11 +1,11 @@
 // A Letter for You：寫信給朋友。權限由資料庫判斷（supabase 的 letter 開頭功能），這裡負責寫信、信箱、信紙和分享圖片。
 const Letters = (() => {
   const { rpc, el, twice } = Community, $ = i => document.getElementById(i);
-  const PEND = 'word-puzzle-letter-done', DRAFT = 'word-puzzle-letter-draft', MIN = 150, MAX = 4000;
+  const PEND = 'word-puzzle-letter-done', DRAFT = 'word-puzzle-letter-draft', MIN = 1, MAX = 20000, GIFT = 5;
   const TEXT = {
     SIGN_IN: 'Please sign in first.', NO_PLAYER: 'We cannot find this player. Please choose a name from the list.', L_SELF: 'This is you! Please choose a friend.',
     L_CLOSED: 'This player is not accepting letters from you right now.', L_BANNED: 'The site owner has turned off letters for this account.',
-    L_SHORT: `Your letter needs at least ${MIN} English words.`, L_LONG: 'Your letter is too long. Please make it shorter.', NO_LINKS: 'Links are not allowed in letters.',
+    L_SHORT: 'Your letter is too short. Please write a little more in English.', L_LONG: 'Your letter is too long. Please make it shorter.', NO_LINKS: 'Links are not allowed in letters.',
     L_DAY: 'You have sent 10 letters today. Please try again tomorrow.', L_SAME: 'You have sent this friend 3 letters today. Please try again tomorrow.',
     NO_LETTER: 'This letter is no longer here. It was deleted or is more than 90 days old.', L_FIRST: 'Please finish the letter puzzle first.', L_OLD: 'This letter is more than 90 days old. You can delete it, but not remove it from your saved letters.',
     NO_COMMENT: 'Please type a reply first.', SLOW: 'You have posted many replies. Please wait a few minutes.', FULL: 'This letter cannot take more replies.',
@@ -97,8 +97,15 @@ const Letters = (() => {
   async function refresh() {                  // 由鈴鐺呼叫，回傳新通知的數量
     if (!on || !Community.name()) { M = null; return 0 }
     for (const id of get(PEND) || []) try { await rpc('letter_mark', { p_id: id, p_what: 'done', p_on: true }); set(PEND, (get(PEND) || []).filter(x => x !== id)) } catch (e) { if (TEXT[e.message]) set(PEND, (get(PEND) || []).filter(x => x !== id)) }
-    M = await rpc('letters_mine'); if (h.view() === 'letters' && (tab === 'in' || tab === 'out' || !$('lt-tabs'))) paint(); else marks(); return M.unread;
+    M = await rpc('letters_mine'); thanks(); if (h.view() === 'letters' && (tab === 'in' || tab === 'out' || !$('lt-tabs'))) paint(); else marks(); return M.unread;
   }
+  /* 朋友按讚：資料庫確認每封信只算一次，寄信的人拿金幣 */
+  let asked = '', toastT = 0;
+  async function thanks() {
+    const k = (M?.letters || []).filter(x => !x.inn && x.liked).map(x => x.id).sort().join(), who = me(); if (!k || k === asked) return; asked = k;
+    try { const a = await rpc('letter_reward'); if (!a.length || who !== me()) return; const n = a.length * GIFT; h.gift?.add(n); const u = [...new Set(a)], t = $('lt-toast'); t.replaceChildren(svgEl(HEART), el('span', { textContent: `${u.length === 1 ? u[0] : u.length + ' friends'} liked your ${a.length === 1 ? 'letter' : 'letters'}!` }), coin('+' + n)); t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true }, 7000) } catch { asked = '' }
+  }
+  const svgEl = d => { const e = el('i'); e.innerHTML = d.startsWith('<svg') ? d : svg(d); return e };
   const fresh = () => (M?.letters || []).filter(x => x.inn && !x.solved);
   async function seen(a) { a = a.filter(x => x.new); if (!a.length) return; try { await rpc('letter_seen', { p_ids: a.map(x => x.id) }); for (const x of a) x.new = false; Community.bell() } catch {} }
   const open = async id => { const l = await rpc('letter_open', { p_id: id }); return l };
@@ -157,51 +164,61 @@ const Letters = (() => {
   const me = () => Community.name();
   function writing() {
     if (M?.banned) return page(el('p', { className: 'lt-note', textContent: TEXT.L_BANNED }));
-    if (F?.sent) return sentPage(); if (F?.body != null) return check(); if (F) return ask();
+    if (F?.sent) return sentPage(); if (F?.body != null) return check(); if (F?.cat) return shelf();
     const [inp, row] = picker(), tabs = el('div', { className: 'tabs' }), body = el('div'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', 'How to write');
-    for (const [k, t] of [['own', 'Write My Own'], ['fun', 'Surprise Letter']]) { const b = btn(t, () => { mode = k; kind() }); b.dataset.m = k; tabs.append(b) }
-    const kind = () => { tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode)); body.replaceChildren(...(mode === 'own' ? own(inp) : themes(inp))) }; kind();
+    for (const [k, t] of [['own', 'Write My Own'], ['fun', 'Quotes & Phrases']]) { const b = btn(t, () => { mode = k; kind() }); b.dataset.m = k; tabs.append(b) }
+    const kind = () => { row.hidden = mode === 'fun'; tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === mode)); body.replaceChildren(...(mode === 'own' ? own(inp) : themes(inp))) }; kind();
     page(row, tabs, body);
   }
   const needTo = (inp, err) => { if (to) return true; err.textContent = 'Please choose a friend first.'; inp.focus(); return false };
   function own(inp) {
     const d = get(DRAFT), t = el('textarea', { id: 'lt-t', maxLength: MAX, rows: 12, placeholder: 'Write your letter in English. You could tell your friend about your week, a good memory, or something you want to do together.', value: d?.u === me() ? d.t : '' }), n = el('p', { className: 'lt-n' }), go = btn('See my letter', null, 'main'), err = el('p', { className: 'err' }), paperBox = el('div'); t.setAttribute('aria-label', 'Your letter'); err.setAttribute('role', 'alert');
-    const count = () => { const c = words(t.value); n.innerHTML = ''; n.append(el('b', { textContent: c }), c >= MIN ? ` words. Ready to send!` : ` of ${MIN} words`); n.classList.toggle('y', c >= MIN); go.disabled = c < MIN; t.style.height = 'auto'; t.style.height = Math.max(300, t.scrollHeight + 4) + 'px' };
+    const count = () => { const c = words(t.value); n.innerHTML = ''; n.append(el('b', { textContent: c }), c === 1 ? ' word' : ' words'); n.classList.toggle('y', c >= MIN); go.disabled = c < MIN; t.style.height = 'auto'; t.style.height = Math.max(300, t.scrollHeight + 4) + 'px' };
     const top = () => { const p = paperBox.querySelector('.hand'); if (p) p.textContent = `Dear ${to || '…'},` }; inp.addEventListener('lt', top);
-    t.oninput = () => { count(); set(DRAFT, t.value ? { u: me(), t: t.value } : null) }; paperBox.append(sheet({ to, from: me(), body: '' }, t)); setTimeout(count);
+    t.oninput = () => { count(); set(DRAFT, t.value ? { u: me(), t: t.value } : null) }; paperBox.append(sheet({ to, from: me(), body: '' }, t)); go.disabled = words(t.value) < MIN; setTimeout(count);
     go.onclick = () => { err.textContent = ''; if (!needTo(inp, err)) return; if (/https?:|www\./i.test(t.value)) return void (err.textContent = TEXT.NO_LINKS); F = { own: true, body: bare(t.value).trim() }; paint(); scrollTo(0, 0) };
     return [paperBox, el('div', { className: 'lt-bar' }, n, go), err];
   }
+  /* ---------- 名言佳句和片語 ---------- */
   const ICON = {
-    love: '<path d="M12 20.500C5 15.500 2.500 12 2.500 8.300A5 5 0 0 1 12 6.200a5 5 0 0 1 9.500 2.100c0 3.700-2.500 7.200-9.500 12.200z"/><path d="M7 8.500a2 2 0 0 1 2-1.700"/>', sorry: '<circle cx="12" cy="12" r="9"/><path d="M8 16.500c1-1.600 2.400-2.300 4-2.300s3 .7 4 2.300M8 9.500h.01M16 9.500h.01M17.500 11.500c1 1.400 1.400 2 1.400 2.700"/>',
-    secret: '<circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5.500 5.500M8 10.500a2.500 2.500 0 0 1 5 0c0 1.700-2.500 1.700-2.500 3"/>', royal: '<path d="M3.500 18.500h17M4 15.500 3 7l5 3.800L12 4l4 6.800L21 7l-1 8.500z"/>',
-    future: '<path d="M6 3h12M6 21h12M7.500 3c0 5 4.500 6 4.500 9s-4.500 4-4.500 9M16.500 3c0 5-4.500 6-4.500 9s4.500 4 4.500 9"/>', award: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H3.500c0 3 1.500 5 4 5M17 6h3.500c0 3-1.500 5-4 5M12 14v4M8 21h8M9.500 18h5"/>',
-    alien: '<path d="M12 3c5 0 8 3.200 8 7.500 0 5-5 10.500-8 10.500S4 15.500 4 10.500C4 6.200 7 3 12 3z"/><path d="M7.200 10.500c2.300 0 3.600 1.300 3.600 3.500-2.200 0-3.600-1.300-3.600-3.500zM16.800 10.500c-2.300 0-3.600 1.300-3.600 3.500 2.200 0 3.600-1.300 3.600-3.500z"/>', news: '<path d="M3 5h15v14.500H5.500A2.500 2.500 0 0 1 3 17zM18 9h3v8a2.500 2.500 0 0 1-2.500 2.500M6 8.500h9M6 12h4v4H6zM12.500 12H15M12.500 15.500H15"/>',
+    courage: '<path d="M12 3 20 6v6c0 4.800-3.200 7.800-8 9-4.800-1.200-8-4.200-8-9V6z"/><path d="m8.500 12 2.500 2.500 4.500-5"/>', hope: '<path d="M3 18.500h18M6 18.500a6 6 0 0 1 12 0M12 5v4M4.500 9l2.300 2.300M19.500 9l-2.300 2.300M8 21.500h8"/>',
+    love: '<path d="M12 20.500C5 15.500 2.500 12 2.500 8.300A5 5 0 0 1 12 6.200a5 5 0 0 1 9.500 2.100c0 3.700-2.500 7.200-9.500 12.200z"/><path d="M7 8.500a2 2 0 0 1 2-1.700"/>', friend: '<circle cx="8.500" cy="8.500" r="3.500"/><circle cx="16.500" cy="9.500" r="2.700"/><path d="M2.500 20c0-4 2.500-6.500 6-6.500s6 2.500 6 6.500M15.500 14.500c3.500-.5 6 1.500 6 5"/>',
+    dream: '<path d="m12 3 2.700 5.800 6.300.8-4.600 4.400 1.200 6.300L12 17.200l-5.600 3.100L7.600 14 3 9.600l6.300-.8z"/>', learn: '<path d="M12 6.500C10 4.800 7 4.300 3 4.500v13.500c4-.2 7 .3 9 2 2-1.700 5-2.200 9-2V4.500c-4-.2-7 .3-9 2zM12 6.500V20"/>',
+    kind: '<path d="M4 11h16v9.500H4zM3 7.500h18V11H3zM12 7.500v13M12 7.500C9 7.500 7 6.500 7 5s3.500-2.500 5 2.500C13.500 2.500 17 3.500 17 5s-2 2.500-5 2.500z"/>', calm: '<path d="M6 3h12M6 21h12M7.500 3c0 5 4.500 6 4.500 9s-4.500 4-4.500 9M16.500 3c0 5-4.500 6-4.500 9s4.500 4 4.500 9"/>',
   };
-  function themes(inp) {
-    const err = el('p', { className: 'err' }); err.setAttribute('role', 'alert');
-    return [el('p', { className: 'lt-note', textContent: 'Choose a theme and answer 8 quick questions. Your answers go into a secret letter, and you will not see it until the end!' }), err, el('div', { className: 'lt-th' }, ...Object.entries(SURPRISE.THEMES).map(([k, t]) => { const b = btn('', () => { err.textContent = ''; if (!needTo(inp, err)) return; F = { theme: k, i: 0, a: {}, n: Math.random() * t.text.length | 0 }; paint(); scrollTo(0, 0) }); b.innerHTML = svg(ICON[k]); b.append(el('span', { textContent: t.name })); b.dataset.k = k; return b }))];
+  const coin = n => { const e = el('span', { className: 'lt-c' }); e.innerHTML = `<i class="coin" aria-hidden="true"></i>${n}`; return e };
+  const gift = () => h.gift?.left() || 0, earnSay = () => (gift() ? `Send one to a friend and get ${GIFT} coins. You can get coins ${gift() === 1 ? 'one more time' : gift() + ' more times'} today.` : 'You have all the coins for today. You can still send more!') + ` If your friend likes it, you get ${GIFT} more.`;
+  function themes() {
+    return [el('p', { className: 'lt-note', textContent: `Choose a topic. Learn what each quote or phrase means, and who it is good for. ${earnSay()}` }), el('div', { className: 'lt-th' }, ...Object.entries(QUOTES).map(([k, t]) => { const b = btn('', () => { F = { cat: k }; paint(); scrollTo(0, 0) }); b.innerHTML = svg(ICON[k]); b.append(el('span', { textContent: t.name })); b.dataset.k = k; return b }))];
   }
-  function ask() {
-    const T = SURPRISE.THEMES[F.theme], k = T.ask[F.i], [q, ex] = SURPRISE.ASK[k], inp = el('input', { id: 'lt-a', maxLength: 30, autocomplete: 'off', spellcheck: false, value: F.a[k] || '' }), err = el('p', { className: 'err' }); err.setAttribute('role', 'alert'); if (k === 'num') inp.inputMode = 'numeric';
-    const f = el('form', { className: 'card lt-q', noValidate: true }, el('p', { className: 'lt-step', textContent: `${T.name}: question ${F.i + 1} of ${T.ask.length}` }), el('div', { className: 'mb' }, el('i', { style: `width:${F.i / T.ask.length * 100}%` })), el('label', { htmlFor: 'lt-a', textContent: q }), inp, el('p', { className: 'hint', textContent: `For example: ${ex}` }), err,
-      el('div', { className: 'row' }, el('button', { type: 'submit', className: 'main', textContent: F.i + 1 < T.ask.length ? 'Next' : 'Make my letter' }), btn(F.i ? 'Back' : 'Other themes', () => { if (F.i) F.i--; else F = null; paint() })));
-    f.onsubmit = e => { e.preventDefault(); const r = SURPRISE.clean(k, inp.value); if (r.no) { err.textContent = r.no; return inp.focus() } F.a[k] = r.v; if (F.i + 1 < T.ask.length) F.i++; else { F.body = SURPRISE.write(F.theme, F.n, F.a); scrollTo(0, 0) } paint() };
-    page(f); inp.focus({ preventScroll: true });
+  const cap = t => t[0].toUpperCase() + t.slice(1), stop = t => /[.!?]$/.test(t) ? t : t + '.';
+  const compose = (x, note) => `“${x.by ? x.q : cap(x.q)}”\n${x.by ? '— ' + x.by : '— An English phrase'}\n\nWhat it means: ${x.m}${x.x ? `\n\nFor example: ${x.x}` : ''}\n\nThese words are for someone who ${stop(x.f)} That is why I thought of you.${note ? '\n\n' + note : ''}`;
+  function read(t, b) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; u.rate = .9; speechSynthesis.speak(u) } catch {} }
+  function shelf() {
+    const T = QUOTES[F.cat], list = el('ul', { className: 'lt-qs' });
+    T.l.forEach((x, i) => {
+      const open = F.i === i, head = btn('', () => { const was = F.i; F.i = was === i ? null : i; F.note = ''; paint(); list2()?.querySelectorAll('.qh')[i].focus({ preventScroll: true }); if (was !== i) list2()?.children[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, 'qh'); head.setAttribute('aria-expanded', open);
+      head.append(el('small', { textContent: x.by ? 'Quote' : 'Phrase' }), el('b', { textContent: x.by ? `“${x.q}”` : cap(x.q) })); if (x.by) head.append(el('cite', { textContent: x.by }));
+      const li = el('li', { className: open ? 'on' : '' }, head); list.append(li); if (!open) return;
+      const [inp, row] = picker(), err = el('p', { className: 'err' }), note = el('textarea', { id: 'lt-nt', maxLength: 600, rows: 3, value: F.note || '', placeholder: 'For example: You helped me before the test. Thank you!' }); err.setAttribute('role', 'alert'); note.oninput = () => { F.note = note.value };
+      const part = (t, v) => [el('h3', { textContent: t }), el('p', { textContent: v })], go = btn('See the letter', () => { err.textContent = ''; if (!needTo(inp, err)) return; if (/https?:|www\./i.test(note.value)) return void (err.textContent = TEXT.NO_LINKS); F.body = compose(x, bare(note.value).trim()); paint(); scrollTo(0, 0) }, 'main'); if (gift()) go.append(' ', coin('+' + GIFT));
+      li.append(el('div', { className: 'qb' }, ...part('What it means', x.m), ...(x.x ? part('Example', x.x) : []), ...part('Good for someone who…', stop(x.f)), btn('Listen', () => read(x.q)), el('div', { className: 'qs' }, el('h3', { textContent: 'Send it to a friend' }), row, el('label', { htmlFor: 'lt-nt', textContent: 'Your own words (you can leave this empty)' }), note, err, go)));
+    });
+    const list2 = () => document.querySelector('#lt-in .lt-qs');
+    page(el('div', { className: 'lt-qt' }, btn('← All topics', () => { const k = F.cat; F = null; mode = 'fun'; paint(); document.querySelector(`.lt-th [data-k="${k}"]`)?.focus() }), el('h2', { textContent: T.name })), list);
   }
   function check() {                          // 寄出前一定先看過整封信
-    const l = { to, from: me(), body: F.body }, err = el('p', { className: 'err' }), low = F.own ? MIN : 20; err.setAttribute('role', 'alert');
+    const l = { to, from: me(), body: F.body }, err = el('p', { className: 'err' }); err.setAttribute('role', 'alert');
     const send = btn(`Send to ${to}`, async b => {
-      if (words(F.body) < low) return void (err.textContent = F.own ? TEXT.L_SHORT : 'Your letter is too short.'); b.disabled = true; b.textContent = 'Sending…'; err.textContent = '';
-      try { await rpc('letter_send', { p_to: to, p_mode: F.own ? 'own' : 'fun', p_theme: F.theme || '', p_body: F.body }); if (F.own) set(DRAFT); F = { sent: to }; M = null; Community.bell(); if (h.view() === 'letters' && tab === 'write') { paint(); scrollTo(0, 0) } }
-      catch (e) { b.disabled = false; b.textContent = `Send to ${to}`; err.textContent = say(e); if (/L_CLOSED|NO_PLAYER/.test(e.message)) { P = null; row.append(btn('Choose another friend', () => { const keep = F; F = null; to = ''; if (!keep.own) { F = null; mode = 'fun' } paint() })) } }
+      b.disabled = true; b.textContent = 'Sending…'; err.textContent = '';
+      try { await rpc('letter_send', { p_to: to, p_mode: F.own ? 'own' : 'fun', p_theme: F.own ? '' : 'quote', p_body: F.body }); const got = F.own ? 0 : h.gift?.take(GIFT) || 0; if (F.own) set(DRAFT); F = { sent: to, got }; M = null; Community.bell(); if (h.view() === 'letters' && tab === 'write') { paint(); scrollTo(0, 0) } }
+      catch (e) { b.disabled = false; b.textContent = `Send to ${to}`; err.textContent = say(e); if (/L_CLOSED|NO_PLAYER/.test(e.message)) { P = null; row.append(btn('Choose another friend', () => { to = ''; if (F.own) F = null; else delete F.body; paint() })) } }
     }, 'main'), row = el('div', { className: 'row' }, send);
-    if (F.edit) { const o = pull(F.body), t = el('textarea', { id: 'lt-t', maxLength: MAX, value: o.t }); t.setAttribute('aria-label', 'Your letter'); t.oninput = () => { retype(o, bare(t.value)); F.body = push(o); t.style.height = 'auto'; t.style.height = t.scrollHeight + 4 + 'px' }; setTimeout(t.oninput); row.replaceChildren(btn('Done editing', () => { if (words(F.body) < low) return void (err.textContent = 'Your letter is too short.'); F.body = F.body.trim(); F.edit = false; paint() }, 'main')); return page(sheet(l, t), err, row) }
     if (F.own) row.append(btn('Keep writing', () => { F = null; paint() }));
-    else row.append(btn('Try another version', () => { const n = SURPRISE.THEMES[F.theme].text.length; F.n = (F.n + 1 + (Math.random() * (n - 1) | 0)) % n; F.body = SURPRISE.write(F.theme, F.n, F.a); paint(); scrollTo(0, 0) }), btn('Edit the words', () => { F.edit = true; paint() }), btn('Change my answers', () => { delete F.body; F.i = 0; paint() }), btn('Start again', () => { F = null; paint() }));
-    page(el('p', { className: 'lt-note', textContent: F.own ? 'This is how your letter will look. You cannot change it after you send it.' : 'Here is your surprise letter! Read it before you send it. You cannot change it after that. Your own words are in red, and your friend will see them in red too.' }), sheet(l), err, row);
+    else row.append(btn('Change my words', () => { delete F.body; paint() }), btn('Choose another one', () => { F = { cat: F.cat }; paint(); scrollTo(0, 0) }));
+    page(el('p', { className: 'lt-note', textContent: 'This is how your letter will look. You cannot change it after you send it.' }), sheet(l), err, row);
   }
-  const sentPage = () => page(el('div', { className: 'card lt-done' }, el('h2', { textContent: 'Your letter is on its way!' }), el('p', { textContent: `${F.sent} will see a bell notification, and will have to solve a puzzle to read it. Only the two of you can open this letter.` }), el('div', { className: 'row' }, btn('Write another letter', () => { F = null; to = ''; paint() }, 'main'), btn('See my sent letters', () => { F = null; to = ''; tab = 'out'; paint() }))));
+  const sentPage = () => page(el('div', { className: 'card lt-done' }, el('h2', { textContent: 'Your letter is on its way!' }), el('p', { textContent: `${F.sent} will see a bell notification, and will have to solve a puzzle to read it. Only the two of you can open this letter.` }), ...(F.got ? [el('p', { className: 'lt-got' }, coin('+' + F.got), ' for sending kind words')] : []), el('div', { className: 'row' }, btn('Write another letter', () => { F = null; to = ''; paint() }, 'main'), btn('See my sent letters', () => { F = null; to = ''; tab = 'out'; paint() }))));
 
   /* ---------- 收到信：只先看開頭和結尾 ---------- */
   function preview(x) {
@@ -281,6 +298,6 @@ const Letters = (() => {
     $('lt-back').onclick = () => h.home(); $('b-let').onclick = () => show('write'); $('g-let').onclick = () => show(M?.letters.some(x => x.inn && x.new) ? 'in' : tab);
     rpc('letters_mine').then(() => true, e => /permission denied|SIGN_IN/.test(e.message)).then(y => { on = y; $('g-let').hidden = $('b-let').hidden = !y; if (y) Community.bell() });
   }
-  function account(n) { if (n && init.who === n) return; init.who = n; M = P = F = L = null; to = ''; if (!n) { set(DRAFT); for (const i of ['lt-pre', 'lt-read', 'lt-sh', 'lt-rep']) if ($(i).open) $(i).close() } if (on && h.view?.() === 'letters') paint() }
+  function account(n) { if (n && init.who === n) return; init.who = n; asked = ''; $('lt-toast').hidden = true; M = P = F = L = null; to = ''; if (!n) { set(DRAFT); for (const i of ['lt-pre', 'lt-read', 'lt-sh', 'lt-rep']) if ($(i).open) $(i).close() } if (on && h.view?.() === 'letters') paint() }
   return { init, account, refresh, show, preview, read, done, load, on: () => on, news: () => on ? { list: fresh(), n: M?.unread || 0 } : null, error: say, render, story, gone: e => e.message === 'NO_LETTER' };
 })();

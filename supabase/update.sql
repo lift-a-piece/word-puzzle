@@ -1179,8 +1179,8 @@ begin
   if exists (select 1 from private.letter_off where user_id = o) or private.letter_shut(me, o) then raise exception 'L_CLOSED'; end if;
   if p_mode not in ('own', 'fun') or p_mode is null or (p_mode = 'fun' and coalesce(p_theme, '') !~ '^[a-z]{2,20}$') then raise exception 'L_BAD'; end if;
   n := private.letter_words(t);
-  if n < (case p_mode when 'own' then 150 else 20 end) then raise exception 'L_SHORT'; end if;
-  if char_length(t) > 4000 then raise exception 'L_LONG'; end if;
+  if n < (case p_mode when 'own' then 1 else 20 end) then raise exception 'L_SHORT'; end if;
+  if char_length(t) > 20000 then raise exception 'L_LONG'; end if;
   if t ~* '(https?:|www\.)' then raise exception 'NO_LINKS'; end if;
   perform pg_advisory_xact_lock(4204, hashtext(me::text));
   delete from private.letter_sent where at < now() - interval '2 days';
@@ -1320,6 +1320,18 @@ revoke execute on function private.purge(), private.letter_words(text), private.
 grant execute on function public.letter_people(), public.letters_mine(), public.letter_open(uuid), public.letter_send(text, text, text, text), public.letter_seen(uuid[]), public.letter_mark(uuid, text, boolean),
   public.letter_note(uuid, text), public.letter_note_delete(uuid), public.letter_delete(uuid), public.letter_report(uuid, text), public.letter_block(text, boolean), public.letter_accept(boolean),
   public.admin_letters(), public.admin_letter(uuid, text) to authenticated;
+alter table private.letters add column if not exists like_paid boolean not null default false;
+create or replace function public.letter_reward() returns json              -- 我寄的信被按讚：每封信只算一次，回傳是誰按的
+language plpgsql security definer set search_path = '' as $$
+declare r json;
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  with p as (update private.letters set like_paid = true where from_id = auth.uid() and liked_at is not null and not like_paid returning to_id)
+  select coalesce(json_agg(private.duel_name(to_id)), '[]') into r from p;
+  return r;
+end $$;
+revoke execute on function public.letter_reward() from public, anon, authenticated;
+grant execute on function public.letter_reward() to authenticated;
 
 -- ---------- Class 227 班級驗證 ----------
 -- 暱稱、座號和邀請碼只存在這裡，由管理員在後台填寫。沒有通過驗證的人，除了驗證和登入以外的功能都不能用。
