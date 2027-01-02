@@ -75,6 +75,26 @@ const Effects = (() => {
       }
     } catch {}
   }
+  /* 語音和按鈕聲：先解碼放在記憶體，用 Web Audio 播，可以和背景音樂（<audio>）同時出聲，也不會慢半拍 */
+  const buf = {}, busy = {}; let list = [], plain = null, until = 0;
+  const load = f => busy[f] ??= fetch(`voice/${f}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).then(b => ac.decodeAudioData(b)).then(b => { buf[f] = b }).catch(() => { setTimeout(() => { delete busy[f] }, 9e3) });
+  const ready = l => { list = l; if (ac && on) list.forEach(load) };
+  // 手機要在點畫面的當下叫醒聲音
+  function unlock() { if (!on) return; try { ac ??= new (self.AudioContext || self.webkitAudioContext)(); if (ac.state !== 'running') ac.resume()?.catch?.(() => {}); list.forEach(load) } catch {} }
+  function sample(f) {
+    if (!on) return; const b = buf[f];
+    if (b && ac?.state === 'running') { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = .9; s.connect(g).connect(ac.destination); s.start(); until = performance.now() + b.duration * 1000; return s }
+    plain ??= new Audio(); plain.src = `voice/${f}.mp3`; plain.play().catch(() => {}); until = performance.now() + 2200;      // 還沒載好時的備案
+  }
+  const talking = () => on && performance.now() < until;
+  // 按鈕聲：很短的「啵」
+  function tap() {
+    if (!on || ac?.state !== 'running') return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = 'triangle';
+    o.frequency.setValueAtTime(520, t); o.frequency.exponentialRampToValueAtTime(980, t + .05); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.2, t + .005); g.gain.exponentialRampToValueAtTime(.0005, t + .1); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .12); taps++;
+  }
+  let taps = 0;
+  for (const e of ['touchend', 'click', 'keydown']) addEventListener(e, unlock, { capture: true, passive: true });
+  addEventListener('click', e => { const b = e.target.closest?.('button,a[href],summary,select,[role=button],[role=tab],label.file,input[type=checkbox]'); if (b && !b.disabled && !b.closest('.gw,#ar-s')) ac?.state === 'running' ? tap() : ac?.resume?.().then(tap, () => {}) }, { capture: true, passive: true });      // 小遊戲的畫面有自己的聲音
   const ding = () => notes([[1047, 0, .5, .11], [1568, .09, .7, .09]]);
   const fanfare = () => notes([[784, 0, .5, .1], [1047, .12, .5, .1], [1319, .24, .6, .1], [1568, .38, 1.5, .11], [1047, .38, 1.5, .06]]);
   const grand = () => notes([[523, 0, .6, .09], [659, .14, .6, .09], [784, .28, .6, .1], [1047, .42, 1, .11], [784, .95, .5, .08], [1047, 1.1, .5, .1], [1319, 1.25, .6, .1], [1568, 1.4, .8, .1], [2093, 1.6, 2.2, .1], [1047, 1.6, 2.2, .07], [1319, 1.6, 2.2, .06]]);
@@ -104,5 +124,5 @@ const Effects = (() => {
   function laughs(b) { const draw = () => { b.textContent = 'Laughs: ' + (fun ? 'on' : 'off') }; draw(); b.onclick = () => { fun = !fun; try { localStorage.setItem(LAUGH, fun ? '1' : '0') } catch {} draw(); if (!fun) { ac?.close(); ac = null } else laugh() }; return b }
   addEventListener('resize', clear);
   const beep = k => notes(k === 'bad' ? [[196, 0, .25, .1], [147, .1, .35, .1]] : k === 'good' ? [[1319, 0, .25, .08]] : [[523, 0, .12, .07]]);      // 小遊戲的短音
-  return { on: () => on, beep, skin: k => { skin = SKIN[k] ? k : '' }, fly, laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
+  return { on: () => on, sample, ready, talking, taps: () => taps, beep, skin: k => { skin = SKIN[k] ? k : '' }, fly, laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
 })();
