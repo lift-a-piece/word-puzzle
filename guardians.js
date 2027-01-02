@@ -41,7 +41,7 @@ const Guards = (() => {
     const d = $('gc'); d.style.setProperty('--g', L[i].c); $('gc-i').src = url(i, true); $('gc-i').alt = full(i); $('gc-h').textContent = full(i); $('gc-w').textContent = h.names[i]; $('gc-q').textContent = `“${L[i].line}”`;
     $('gc-p').hidden = true; d.showModal(); d.scrollTop = 0;
   }
-  function open(s) { const d = $('gd'), fr = grid($('gd-l'), s, i => card(i, s)); $('gd-t').textContent = count(s); $('gd-s').innerHTML = badge(fr, fr.length === 6); $('gd-e').hidden = fr.length < 6; d.showModal(); d.scrollTop = 0 }
+  function open(s) { const d = $('gd'), fr = grid($('gd-l'), s, i => card(i, s)); $('gd-t').textContent = count(s); $('gd-s').innerHTML = badge(fr, fr.length === 6); d.showModal(); d.scrollTop = 0 }
   /* 全螢幕畫面共用：resolve 於關閉時 */
   function stage(label, go, build) {
     return new Promise(f => {
@@ -78,6 +78,6 @@ const Guards = (() => {
     const s = h.state(); if (busy || !s || !(s.fq?.length || s.fr?.length === 6 && !s.six)) return; busy = true;
     try { while (h.state() === s && s.fq?.length) { const i = s.fq[0], n = s.fr.length - s.fq.length + 1; await rescue(i, n); s.fq.shift(); if (h.state() === s) h.save() } if (h.state() === s && s.fr.length === 6 && !s.six) { s.six = 1; h.save(); await ending() } } finally { busy = false }
   }
-  function init(x) { h = x; $('gd-e').onclick = () => ending(); for (const i of ['gd', 'gc']) { const d = $(i); d.querySelector('.x').onclick = () => d.close(); d.onclick = e => { if (e.target === d) d.close() } } }
+  function init(x) { h = x; for (const i of ['gd', 'gc']) { const d = $(i); d.querySelector('.x').onclick = () => d.close(); d.onclick = e => { if (e.target === d) d.close() } } }
   return { init, L, url, seal, at, full, grid, count, card, open, wake, update, badge, ending, rescue };
 })();
