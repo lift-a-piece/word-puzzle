@@ -52,12 +52,24 @@ const World = (() => {
   /* 噬字魔的嘴巴在畫面上的位置（圖片 941×1672，嘴巴在 60%、22%），和 .pic 的裁切方式一致 */
   const mouth = box => { const W = innerWidth, H = innerHeight; let w, x, y, h; if (W >= H) { w = H * .84; h = H * 1.47; x = (W - w) / 2; y = -H * .05 } else { const k = Math.max(W / 941, H / 1672); w = 941 * k; h = 1672 * k; x = (W - w) / 2; y = (H - h) * .3 } box.style.setProperty('--mx', x + w * .6 + 'px'); box.style.setProperty('--my', y + h * .22 + 'px') };
 
+  /* 開場故事的旁白（作者本人朗讀）：每一幕一個檔案，沒有檔案的那幕只有字幕。可以關掉，記在這台裝置。
+     瀏覽器不讓網頁自己出聲的時候，先請玩家點一下（blocked），點了從第一幕開始唸 */
+  const VOICE = [1, 2, 3, 4, 5, 6, 0]; let talk = null;
+  const talking = () => !!talk && !talk.paused && !talk.ended;
+  function narrate(b, blocked) {
+    const K = 'word-puzzle-voice', a = new Audio(); let on = true, wait = false, cur = -1; try { on = localStorage.getItem(K) !== '0' } catch {}
+    a.preload = 'auto'; talk = a; const draw = () => { b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', 'Narration'); b.title = 'Narration: ' + (on ? 'on' : 'off') }; draw();
+    const src = n => `voice/s${VOICE[n]}.mp3`, play = () => { if (!on || !VOICE[cur] || document.hidden) return; a.src = src(cur); a.play().catch(e => { if (e.name === 'NotAllowedError' && cur === 0) { wait = true; blocked() } }) }, hide = () => { if (document.hidden) a.pause() };
+    document.addEventListener('visibilitychange', hide);
+    b.onclick = () => { on = !on; try { localStorage.setItem(K, on ? '1' : '0') } catch {} draw(); wait = false; on ? play() : a.pause() };
+    return { say(n) { cur = n; wait = false; a.pause(); play(); if (on && VOICE[n + 1]) fetch(src(n + 1)).catch(() => {}) }, start() { if (!wait) return false; wait = false; play(); return true }, end() { a.pause(); document.removeEventListener('visibilitychange', hide); if (talk === a) talk = null } };
+  }
   /* 開場故事：建中是魔法學校 → 噬字魔吞掉單字 → 六位守護者被封進畫裡 → 學校被封印 → Lex 在圖書館睡著 → 夢裡知道玩家（227 班）是單字守護者，醒來當玩家的嚮導 → 七個世界。
      每一幕都等玩家點一下才繼續，也可以跳過。結束或跳過後呼叫 done；最後一幕只能點已經解鎖的世界，地圖放大停格後呼叫 done(第幾個世界)。
      note(i) 回傳 [說明, 解鎖了嗎] */
   function intro(done = () => {}, note = () => ['', true]) {
-    const box = el('div', 'intro'), cap = el('p', 'cap'), skip = el('button', 'skip', 'Skip'), tap = el('button', 'tap', 'Tap to continue'), end = el('div', 'end', '<b>Word Puzzle</b><span>The Lost Memories</span><small role="status">Restore one world to unlock the next.</small>'), go = el('button', 'w-go', 'Begin Your Journey'), back = document.activeElement; let T = [], at = -1;
-    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'The story of Word Puzzle'); cap.setAttribute('aria-live', 'polite'); skip.type = go.type = tap.type = 'button'; end.append(go); end.hidden = true; mouth(box);
+    const box = el('div', 'intro'), cap = el('p', 'cap'), skip = el('button', 'skip', 'Skip'), tap = el('button', 'tap', 'Tap to continue'), end = el('div', 'end', '<b>Word Puzzle</b><span>The Lost Memories</span><small role="status">Restore one world to unlock the next.</small>'), go = el('button', 'w-go', 'Begin Your Journey'), back = document.activeElement, vo = el('button', 'vo', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z" fill="currentColor"/><path class="w" d="M15 9a4.200 4.200 0 0 1 0 6M17.500 6.500a7.800 7.800 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="x" d="M15.500 9.500l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'), V = narrate(vo, () => { tap.textContent = 'Tap to start' }); let T = [], at = -1;
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'The story of Word Puzzle'); cap.setAttribute('aria-live', 'polite'); skip.type = go.type = tap.type = vo.type = 'button'; end.append(go); end.hidden = true; mouth(box);
     const S = ['s1', 's2', 's3', 's4', 's6', 's5', 's7'].map(n => el('div', 'sc ' + n)), SIX = S.pop(), LAST = S.length;
     S[0].append(pic(A.sky), el('div', 'glow'), words('up', 12)); S[1].append(pic(A.eater), words('in', 16), el('div', 'fl'));
     S[2].append(pic(A.sealed)); A.ghosts.forEach((u, i) => { const g = el('img', 'gst'); g.alt = ''; g.src = u; g.style.cssText = `left:${[22, 74, 46, 84, 14][i]}%;top:${[30, 22, 47, 52, 58][i]}%;--n:${i}`; S[2].append(g) });
@@ -67,16 +79,17 @@ const World = (() => {
     WORLDS.forEach(([n, l, t, g], i) => { const o = el('button', 'o' + (open[i] ? i === now ? ' now' : '' : ' shut'), `<i>${open[i] ? '' : LK}</i><span>${n}</span>`); o.type = 'button'; if (!open[i]) o.setAttribute('aria-label', n + ', locked'); o.onclick = () => look(i, o); o.style.cssText = `left:${l}%;top:${t}%;--l2:${7 + i * 14.3}%;--t2:${[58, 44, 36, 33, 36, 44, 58][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = `url("${A.worlds[i]}") 50% 50%/cover`; w7.append(o) }); S[LAST - 1].append(dn, w7); SIX.append(pic(A.sealed)); { const r = el('div', 'six'); r.setAttribute('aria-hidden', 'true'); for (let i = 0; i < 6; i++) { const f = el('i', '', LK); f.style.cssText = `--n:${i};--g:${WORLDS[i][3]};--u:url("${Guards.url(i)}")`; r.append(f) } SIX.append(r) } S.splice(2, 0, SIX);
     const TXT = ['Chien Kuo High School was once a school of magic. Every word spoken here came alive.', 'Then the Word Eater came, and swallowed every word.', 'Six guardians tried to stop him. He sealed them inside six paintings, one in each world.', 'No words, no magic. The school was sealed, and the ghosts moved in.', 'But he missed the library. Lex, a small fox, was there, asleep on a vocabulary book.', 'The words sank into his dreams, and told him who could save the school: the Guardian of Words from Class 227. That is you!', 'Lex will be your guide. Learn the words, free the six guardians, and wake the school.'], END = 4200;
     const last = () => { cap.hidden = true; skip.hidden = true; end.hidden = false; go.focus({ preventScroll: true }) };
-    const show = n => { T.forEach(clearTimeout); at = n; if (n === LAST && !navigator.connection?.saveData) for (const [i, u] of ALL.entries()) if (open[i]) new Image().src = u; S.forEach((s, i) => s.classList.toggle('on', i === n)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); tap.hidden = n === LAST; if (n < LAST) tap.focus({ preventScroll: true }); T = n < LAST ? [] : [setTimeout(last, END)] };
-    const gone = () => { T.forEach(clearTimeout); document.removeEventListener('keydown', key); removeEventListener('resize', size); box.remove() }, size = () => mouth(box);
-    const close = () => { T.forEach(clearTimeout); document.removeEventListener('keydown', key); box.classList.add('bye'); setTimeout(() => { gone(); back?.focus?.({ preventScroll: true }) }, still ? 0 : 600); done() };
+    const show = n => { T.forEach(clearTimeout); at = n; if (n === LAST && !navigator.connection?.saveData) for (const [i, u] of ALL.entries()) if (open[i]) new Image().src = u; S.forEach((s, i) => s.classList.toggle('on', i === n)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); tap.hidden = n === LAST; if (n < LAST) tap.focus({ preventScroll: true }); V.say(n); T = n < LAST ? [] : [setTimeout(last, END)] };
+    const gone = () => { V.end(); T.forEach(clearTimeout); document.removeEventListener('keydown', key); removeEventListener('resize', size); box.remove() }, size = () => mouth(box);
+    const close = () => { V.end(); T.forEach(clearTimeout); document.removeEventListener('keydown', key); box.classList.add('bye'); setTimeout(() => { gone(); back?.focus?.({ preventScroll: true }) }, still ? 0 : 600); done() };
     let busy = false; const look = async (i, o) => {
       if (busy || at !== LAST) return; const [text, ok] = note(i); if (!ok) { if (end.hidden) { T.forEach(clearTimeout); last() } hint.textContent = text; o.classList.remove('no'); void o.offsetWidth; o.classList.add('no'); return }
       busy = true; T.forEach(clearTimeout); const leave = await visit(i, o.firstChild, text); gone(); await Promise.race([Promise.resolve(done(i)).catch(() => {}), new Promise(f => setTimeout(f, 8000))]); leave()
     };
-    const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && at >= 0 && at < LAST) show(at + 1); else if (e.key === 'Tab') { e.preventDefault(); const a = [...(at === LAST ? w7.children : []), ...(end.hidden ? at < LAST && at >= 0 ? [tap, skip] : [skip] : [go])], n = a.indexOf(document.activeElement); a[(n + (e.shiftKey ? -1 : 1) + a.length) % a.length].focus() } };
-    box.onclick = e => { if ((e.target === tap || !e.target.closest('button')) && at >= 0 && at < LAST) show(at + 1) };
-    skip.onclick = go.onclick = () => close(); document.addEventListener('keydown', key); addEventListener('resize', size); box.append(...S, cap, tap, skip, end); document.body.append(box); skip.focus({ preventScroll: true });
+    const next = () => { if (V.start()) { tap.textContent = 'Tap to continue'; return } show(at + 1) };
+    const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && at >= 0 && at < LAST) next(); else if (e.key === 'Tab') { e.preventDefault(); const a = [...(at === LAST ? w7.children : []), ...(end.hidden ? at < LAST && at >= 0 ? [tap, vo, skip] : [vo, skip] : [vo, go])], n = a.indexOf(document.activeElement); a[(n + (e.shiftKey ? -1 : 1) + a.length) % a.length].focus() } };
+    box.onclick = e => { if ((e.target === tap || !e.target.closest('button')) && at >= 0 && at < LAST) next() };
+    skip.onclick = go.onclick = () => close(); document.addEventListener('keydown', key); addEventListener('resize', size); box.append(...S, cap, tap, skip, vo, end); document.body.append(box); skip.focus({ preventScroll: true });
     /* 前兩幕的圖先載好再開始，網路慢的話最多等 4 秒 */
     const begin = () => { if (at >= 0 || !box.isConnected || box.classList.contains('bye')) return; show(0); for (const u of [A.dawn, ...A.worlds]) new Image().src = u };
     Promise.all([A.sky, A.eater].map(u => { const i = new Image(); i.src = u; return i.decode() })).then(begin, begin); T.push(setTimeout(begin, 4000));
@@ -137,5 +150,5 @@ const World = (() => {
     box.classList.add('on'); await Promise.race([full, wait(2500)]); await wait(HOLD);
     return () => { if (done) return; done = true; document.removeEventListener('keydown', key, true); box.onclick = null; if (document.activeElement === box) back?.isConnected && back.focus({ preventScroll: true }); box.style.pointerEvents = 'none'; const a = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 200 : 600, fill: 'forwards' }); a.onfinish = () => box.remove(); setTimeout(() => box.remove(), 1000) };
   }
-  return { visit, pass, scene, intro, duel, escape, piko, cheer, names: WORLDS.map(w => w[0]), scenes: [...FULL, A.sky] };
+  return { visit, pass, scene, intro, duel, escape, piko, cheer, names: WORLDS.map(w => w[0]), scenes: [...FULL, A.sky], talking };
 })();

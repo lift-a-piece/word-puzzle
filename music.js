@@ -5,7 +5,7 @@ const Music = (() => {
   let on = true, h = {}, au = null, ac = null, g = null, level = 0, timer = 0, woke = false;
   let buf = null, loading = null, src = null, tg = null, tl = 0, pause = 0;      // 緊張音樂：整段解碼後循環，接頭才不會斷
   try { on = localStorage.getItem(KEY) !== '0' } catch {}
-  const aim = () => 'speechSynthesis' in self && speechSynthesis.speaking ? TALK : h.quiz?.() ? LOW : FULL;
+  const aim = () => h.talk?.() || 'speechSynthesis' in self && speechSynthesis.speaking ? TALK : h.quiz?.() ? LOW : FULL;
   const fade = (p, v, s) => { const t = ac.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(v, t, s / 3) };
   // iPhone 不能直接改 <audio> 的音量，所以音量交給 Web Audio
   function set(v, s = .5) { if (v === level) return; level = v; if (g) { fade(g.gain, v, s) } else if (au) au.volume = v }
