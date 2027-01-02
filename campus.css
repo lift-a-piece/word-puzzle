@@ -37,3 +37,6 @@
 
 /* 路線加深色邊：在沙漠和雪地上也看得清楚 */
 .cp-m .g1{stroke:#3a2410;stroke-opacity:.6;stroke-width:12}.cp-m .lit{stroke:#ffe7a6;stroke-width:6}
+/* 地圖下面的按鈕：一樣寬、上下排好，中間留空隙 */
+@media(max-width:999px){#path .cp-r{display:grid;grid-template-columns:100%;gap:14px;box-sizing:border-box;padding:0;width:min(100%,340px);margin:16px auto 0}#path .cp-r>button{width:100%;max-width:none;margin:0}#path>:is(#lv-gd,#lv-back):not([hidden]){display:block;width:min(100%,340px);margin:14px auto 0}}
+@media(min-width:1000px){#path .cp-r{gap:12px}#path>#lv-gd{margin-top:12px}}
