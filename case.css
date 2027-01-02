@@ -12,3 +12,10 @@
 .cn-w{display:grid;gap:8px;margin:0;padding:0;list-style:none}.cn-w li{display:grid;gap:1px;padding:10px 14px;border-radius:14px;background:#fffaf0;border:1px solid #dcc48e;font-size:17px;line-height:1.45}.cn-w b{color:#4a1524;font-size:18px}
 #cn-l{display:grid;gap:14px}#cn-l section{padding:16px 18px;border-radius:18px;background:#fffaf0;border:1px solid #dcc48e;overflow:hidden}#cn-l .no{background:#eee2c4}.cn-p{height:118px;margin:-16px -18px 12px}#cn-l .cn-q{margin-top:8px;color:#6b5a3c;font-size:17px}#cn-f{color:#6b5a3c;font-size:16px}#cn-x{min-height:50px}
 @media(max-height:620px){#cs-p{height:110px}#cs-b{padding:6px 18px 18px}#cs-t{font-size:18px;line-height:1.5}}
+
+/* 首頁和拼圖頁的筆記本 */
+#b-case{position:relative}#b-case>i{flex:none;display:block;width:50px;height:50px}#b-case .cs-art{width:100%;height:100%;fill:revert;stroke:revert;color:inherit}#b-case>em,#h-case>em{position:absolute;right:-6px;top:-9px;min-width:28px;height:28px;box-sizing:border-box;padding:0 7px;border:2px solid #fff;border-radius:14px;background:#d3202f;color:#fff;font:700 16px/24px var(--n);text-align:center;box-shadow:0 2px 5px #0009}#b-case>em[hidden]{display:none}
+#b-two #b-case{grid-column:1/-1;border:2px solid #f0bf55;background:linear-gradient(100deg,#7c2433,#3d0d18);--face0:#6a1d2b}#b-two #b-case:hover{background:linear-gradient(100deg,#8f2c3d,#4a1120)}#b-two #b-case .cs-art{display:block;width:50px;height:50px;fill:revert-layer;stroke:none}
+/* 拼圖頁：筆記本在進度條的終點，拼完就拿得到線索 */
+.h-b{position:relative}.h-b:has(#h-case:not([hidden])){display:flex;align-items:center;margin:2px 0}.h-b:has(#h-case:not([hidden])) .mb{flex:1;min-width:0;margin-right:-6px}
+#game #h-case{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:52px;height:52px;min-height:0;margin:0;padding:0;border:2px solid #d99a2b;border-radius:50%;background:radial-gradient(circle at 50% 30%,#ffe7a0,#d8953a);box-shadow:0 0 0 1.500px #5b3208,0 2px 5px #0006;cursor:pointer}#game #h-case[hidden]{display:none}#h-case .cs-art{width:42px;height:42px}#h-case>em{min-width:25px;height:25px;padding:0 5px;font-size:15px;line-height:21px}
