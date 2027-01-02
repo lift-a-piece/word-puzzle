@@ -54,12 +54,12 @@ const World = (() => {
 
   /* 開場故事的旁白（標準美式發音的電腦語音）：每一幕一個檔案，沒有檔案的那幕只有字幕。可以關掉，記在這台裝置。
      瀏覽器不讓網頁自己出聲的時候，先請玩家點一下（blocked），點了從第一幕開始唸 */
-  const VOICE = [1, 2, 3, 4, 5, 8, 7]; let talk = null;
+  const VOICE = [1, 2, 3, 4, 5, 6, 7]; let talk = null;
   const talking = () => !!talk && !talk.paused && !talk.ended;
   function narrate(b, blocked) {
     const K = 'word-puzzle-voice', a = new Audio(); let on = true, wait = false, cur = -1; try { on = localStorage.getItem(K) !== '0' } catch {}
     a.preload = 'auto'; talk = a; const draw = () => { b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', 'Narration'); b.title = 'Narration: ' + (on ? 'on' : 'off') }; draw();
-    const src = n => `voice/k${VOICE[n]}.mp3`, play = () => { if (!on || !VOICE[cur] || document.hidden) return; a.src = src(cur); if (cur === 0 && navigator.userActivation?.hasBeenActive === false) { wait = true; blocked(true) } a.play().then(() => { if (wait) { wait = false; blocked(false) } }, e => { if (e.name === 'NotAllowedError' && cur === 0) { wait = true; blocked(true) } }) }, hide = () => { if (document.hidden) a.pause() };
+    const src = n => `voice/t${VOICE[n]}.mp3`, play = () => { if (!on || !VOICE[cur] || document.hidden) return; a.src = src(cur); if (cur === 0 && navigator.userActivation?.hasBeenActive === false) { wait = true; blocked(true) } a.play().then(() => { if (wait) { wait = false; blocked(false) } }, e => { if (e.name === 'NotAllowedError' && cur === 0) { wait = true; blocked(true) } }) }, hide = () => { if (document.hidden) a.pause() };
     document.addEventListener('visibilitychange', hide);
     b.onclick = () => { on = !on; try { localStorage.setItem(K, on ? '1' : '0') } catch {} draw(); if (wait) { wait = false; blocked(false) } on ? play() : a.pause() };
     return { say(n) { cur = n; wait = false; a.pause(); play(); if (on && VOICE[n + 1]) fetch(src(n + 1)).catch(() => {}) }, start() { if (!wait) return false; wait = false; play(); return true }, end() { a.pause(); document.removeEventListener('visibilitychange', hide); if (talk === a) talk = null } };
