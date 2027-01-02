@@ -1,4 +1,6 @@
-// 六位失蹤的守護者：恢復一個世界，就救出封印在那裡的人。S.fr = 已經救出的（永久），S.fq = 還沒播放救援畫面的，S.six = 看過六位到齊的故事
+// 六位失蹤的守護者：每個世界封印一位，整個世界恢復到 100% 才救得出來。
+// 還沒救出來的人一律不載入照片，改放那個世界的風景（seal），長按或看原始圖片都看不到是誰。
+// S.fr = 已經救出的（永久），S.fq = 還沒播放救援畫面的，S.six = 看過六位到齊的故事
 const Guards = (() => {
   const L = [
     { k: 's', name: 'Guardian of Life', c: '#7fdc74', line: 'The forest is breathing again. So am I.' },
@@ -9,6 +11,7 @@ const Guards = (() => {
     { k: 'p', name: 'Creator', c: '#b995ff', line: 'I drew this world. Thank you for saving it.' }];
   const $ = i => document.getElementById(i), el = (t, c, h = '') => { const e = document.createElement(t); if (c) e.className = c; e.innerHTML = h; return e };
   const url = (i, big) => new URL(`guardians/${L[i].k}${big ? '' : '-s'}.webp`, document.baseURI).href, at = k => L.findIndex(g => g.k === k), full = i => 'The ' + L[i].name;
+  const seal = i => new URL(`world/w${i}.webp`, document.baseURI).href;
   const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches || document.documentElement.classList.contains('still');
   let h, asked = false;
   /* 守護者徽章：中間是校徽，六顆寶石圍著它。on = 亮起的那幾顆 */
@@ -28,11 +31,11 @@ const Guards = (() => {
     const fr = update(s);
     ul.classList.add('gd'); ul.replaceChildren(...L.map((g, i) => {
       const on = fr.includes(i), w = h.world(s, 4 + (i >> 1)), pct = w.i === i ? w.pct : 0, n = s.rare?.[g.k] || 0, li = el('li', (on ? 'on' : 'off') + (n ? ' gold' : '')), b = el('button'); li.style.setProperty('--g', g.c);
-      b.type = 'button'; b.disabled = !on; b.dataset.k = g.k; b.innerHTML = `<i><img src="${url(i)}" alt="" width="374" height="467" loading="lazy">${on ? '' : '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#ffe9b0" stroke-width="2.4"/><rect x="4.5" y="10.5" width="15" height="11" rx="2.5" fill="#e9b04a" stroke="#7a4309"/></svg>'}</i><b>${on ? full(i) : 'Sealed'}</b><small>${on ? h.names[i] : `Restore ${h.names[i]} to free this guardian.`}</small>` + (on ? n ? `<em>Golden portrait${n > 1 ? ' × ' + n : ''}</em>` : '' : `<span class="pb" role="img" aria-label="${pct}% restored"><i style="width:${pct}%"></i></span>`);
+      b.type = 'button'; b.disabled = !on; b.dataset.k = g.k; b.innerHTML = `<i><img src="${on ? url(i) : seal(i)}" alt="" width="374" height="467" loading="lazy">${on ? '' : '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#ffe9b0" stroke-width="2.4"/><rect x="4.5" y="10.5" width="15" height="11" rx="2.5" fill="#e9b04a" stroke="#7a4309"/></svg>'}</i><b>${on ? full(i) : 'Sealed'}</b><small>${on ? h.names[i] : `Restore all of ${h.names[i]} to free this guardian.`}</small>` + (on ? n ? `<em>Golden portrait${n > 1 ? ' × ' + n : ''}</em>` : '' : `<span class="pb" role="img" aria-label="${pct}% restored"><i style="width:${pct}%"></i></span>`);
       b.onclick = () => pick(i); li.append(b); return li;
     })); return fr;
   }
-  const count = s => `${update(s).length} of 6 guardians are free. ` + (s.fr.length < 6 ? 'Restore a world to free the guardian sealed inside it. After that, you may find a golden portrait of them while you play.' : 'The badge is complete!');
+  const count = s => `${update(s).length} of 6 guardians are free. ` + (s.fr.length < 6 ? 'One is sealed in each world. Restore the whole world to free its guardian. After that, you may find a golden portrait of them while you play.' : 'The badge is complete!');
   /* 守護者的卡片：台詞、重玩畫像 */
   function card(i, s) {
     const d = $('gc'); d.style.setProperty('--g', L[i].c); $('gc-i').src = url(i, true); $('gc-i').alt = full(i); $('gc-h').textContent = full(i); $('gc-w').textContent = h.names[i]; $('gc-q').textContent = `“${L[i].line}”`;
@@ -76,5 +79,5 @@ const Guards = (() => {
     try { while (h.state() === s && s.fq?.length) { const i = s.fq[0], n = s.fr.length - s.fq.length + 1; await rescue(i, n); s.fq.shift(); if (h.state() === s) h.save() } if (h.state() === s && s.fr.length === 6 && !s.six) { s.six = 1; h.save(); await ending() } } finally { busy = false }
   }
   function init(x) { h = x; $('gd-e').onclick = () => ending(); for (const i of ['gd', 'gc']) { const d = $(i); d.querySelector('.x').onclick = () => d.close(); d.onclick = e => { if (e.target === d) d.close() } } }
-  return { init, L, url, at, full, grid, count, card, open, wake, update, badge, ending, rescue };
+  return { init, L, url, seal, at, full, grid, count, card, open, wake, update, badge, ending, rescue };
 })();
