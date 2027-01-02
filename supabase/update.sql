@@ -2098,6 +2098,38 @@ grant execute on function public.class_memory(), public.class_photo(uuid) to ano
 grant execute on function public.class_open(uuid, int), public.admin_memory(), public.admin_memory_image(uuid), public.admin_memory_add(text, text, int, int), public.admin_memory_do(uuid, text, text) to authenticated;
 
 -- ---------- 檢查資料庫和這份檔案是否相同：只回傳每個功能內容的指紋，沒有任何玩家資料 ----------
+-- ---------- Lex's Arcade：小遊戲每週最高分 ----------
+create table if not exists private.arcade_best (
+  user_id uuid not null references auth.users on delete cascade,
+  game    text not null check (game in ('books', 'ghosts')),
+  week    date not null,
+  n       int  not null check (n between 1 and 300),
+  at      timestamptz not null default now(),
+  primary key (user_id, game, week)
+);
+create index if not exists arcade_rank on private.arcade_best (game, week, n desc, at);
+alter table private.arcade_best enable row level security;
+revoke all on private.arcade_best from public, anon, authenticated;
+create or replace function public.arcade_score(p_game text, p_n int) returns json      -- 記下這次的分數，回傳本週前三名
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); w date := private.this_week(); r json;
+begin
+  if private.account() is null then raise exception 'SIGN_IN'; end if;
+  if p_game is null or p_game not in ('books', 'ghosts') or p_n is null or p_n not between 0 and 300 then raise exception 'BAD_SCORE'; end if;
+  if p_n > 0 and not exists (select 1 from private.score_blocks where user_id = me) then
+    insert into private.arcade_best as b (user_id, game, week, n) values (me, p_game, w, p_n)
+      on conflict (user_id, game, week) do update set n = excluded.n, at = now() where excluded.n > b.n;
+    delete from private.arcade_best where week < w - 28;
+  end if;
+  select json_build_object('top', coalesce(json_agg(json_build_object('n', t.n, 'me', t.user_id = me, 'name', case when h.user_id is null then private.duel_name(t.user_id) end) order by t.n desc, t.at), '[]')) into r
+    from (select b.user_id, b.n, b.at from private.arcade_best b where b.game = p_game and b.week = w
+            and not exists (select 1 from private.score_blocks s where s.user_id = b.user_id) order by b.n desc, b.at limit 3) t
+    left join private.rank_hidden h on h.user_id = t.user_id;
+  return r;
+end $$;
+revoke execute on function public.arcade_score(text, int) from public, anon, authenticated;
+grant execute on function public.arcade_score(text, int) to authenticated;
+
 create or replace function public.db_check() returns json
 language sql stable security definer set search_path = '' as $$
   select json_object_agg(f, h order by f) from (

@@ -284,12 +284,14 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
      資料庫還沒有這項功能時（plOn = false），按鈕和鈴鐺都不出現 */
   let plOn = false, bellT = 0; const PL = {};
   const plReady = rpc0 => rpc0.then(() => true, e => /permission denied|SIGN_IN/.test(e.message));
+  /* 主畫面圖示上的未讀標記：和鈴鐺的數字一樣。全部看完就清掉，Android 的圓點跟著通知列，所以把舊通知也收掉 */
+  async function mark(n) { try { if (n) await navigator.setAppBadge?.(n); else { await navigator.clearAppBadge?.(); const g = await navigator.serviceWorker?.getRegistration?.(); for (const x of await g?.getNotifications?.() || []) x.close() } } catch {} }
   async function bell() {
     let s = null; try { s = await session() } catch {}
     const no = ++bellT, show = n => { if (no === bellT) document.querySelectorAll('.bell').forEach(b => { b.hidden = !s || !plOn; b.classList.toggle('lit', n > 0); b.querySelector('b').textContent = n > 99 ? '99+' : n || ''; b.setAttribute('aria-label', n ? `Menu: ${n} new` : 'Menu') }) };
-    if (!s) { got = null; toggle(null) }
+    if (!s) { got = null; toggle(null); mark(0) }
     if (!s || !plOn) { show(0); return null }
-    const r = await rpc('my_likes'); r.people ??= new Set(r.items.map(x => x.name.toLowerCase())).size; r.total ??= r.items.length; const lt = await (hooks.letters?.() ?? 0).catch?.(() => hooks.news?.()?.n || 0) || 0; show(r.unread + (r.c_unread || 0) + lt); if (no === bellT) { got = r; fill() } return r;
+    const r = await rpc('my_likes'); r.people ??= new Set(r.items.map(x => x.name.toLowerCase())).size; r.total ??= r.items.length; const lt = await (hooks.letters?.() ?? 0).catch?.(() => hooks.news?.()?.n || 0) || 0; show(r.unread + (r.c_unread || 0) + lt); if (no === bellT) mark(r.unread + (r.c_unread || 0) + lt); if (no === bellT) { got = r; fill() } return r;
   }
   // 選單：從鈴鐺旁邊滑出來。got = 最近一次讀到的讚
   let got = null, at = null;

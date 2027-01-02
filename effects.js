@@ -103,5 +103,6 @@ const Effects = (() => {
   function laugh() { if (!fun) return; try { wake(); if (ac.state === 'running') chuckle(ac, ac.currentTime + .01, turn++) } catch {} }
   function laughs(b) { const draw = () => { b.textContent = 'Laughs: ' + (fun ? 'on' : 'off') }; draw(); b.onclick = () => { fun = !fun; try { localStorage.setItem(LAUGH, fun ? '1' : '0') } catch {} draw(); if (!fun) { ac?.close(); ac = null } else laugh() }; return b }
   addEventListener('resize', clear);
-  return { skin: k => { skin = SKIN[k] ? k : '' }, fly, laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
+  const beep = k => notes(k === 'bad' ? [[196, 0, .25, .1], [147, .1, .35, .1]] : k === 'good' ? [[1319, 0, .25, .08]] : [[523, 0, .12, .07]]);      // 小遊戲的短音
+  return { beep, skin: k => { skin = SKIN[k] ? k : '' }, fly, laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
 })();
