@@ -19,3 +19,4 @@
 /* 拼圖頁：筆記本在進度條的終點，拼完就拿得到線索 */
 .h-b{position:relative}.h-b:has(#h-case:not([hidden])){display:flex;align-items:center;margin:2px 0}.h-b:has(#h-case:not([hidden])) .mb{flex:1;min-width:0;margin-right:-6px}
 #game #h-case{position:relative;z-index:1;flex:none;display:grid;place-items:center;width:52px;height:52px;min-height:0;margin:0;padding:0;border:2px solid #d99a2b;border-radius:50%;background:radial-gradient(circle at 50% 30%,#ffe7a0,#d8953a);box-shadow:0 0 0 1.500px #5b3208,0 2px 5px #0006;cursor:pointer}#game #h-case[hidden]{display:none}#h-case .cs-art{width:42px;height:42px}#h-case>em{min-width:25px;height:25px;padding:0 5px;font-size:15px;line-height:21px}
+#b-two #b-case>i,#b-two #b-case .cs-art{width:62px;height:62px}#b-two #b-case>i{margin:-10px 0}#game #h-case .cs-art{width:54px;height:54px;margin-top:-4px;filter:drop-shadow(0 2px 2px #0007)}

@@ -60,3 +60,6 @@
 @media(prefers-reduced-motion:reduce){.cp-n>i{animation:none!important}}html.still .cp-n>i{animation:none!important}
 @media(max-width:600px){.cp-j{gap:12px 3px;margin-inline:-12px}#path .cp-i{width:64px}.cp-i>b{display:grid;place-items:center;min-height:42px;font-size:13px;padding-inline:0}#path .cp-n{width:76px}.cp-n>b{font-size:14px}#path .cp-u{width:77px}#path .cp-y{width:56px}}
 @media(max-width:385px){.cp-j{flex-wrap:wrap;gap:12px 10px}#path .cp-i,#path .cp-y{width:80px}.cp-i>b{min-height:0}}
+/* 手繪圖示：稍微超出圓框，看得更清楚 */
+.cp-i>i>img{flex:none;width:112%!important;height:112%!important;margin-top:-24%!important;filter:drop-shadow(0 3px 2px #000a)}.cp-u>i>img{width:100%!important;height:100%!important;margin-top:-20%!important}.cp-i.off>i>img{filter:grayscale(1) brightness(.75)}#path .cp-j{padding-top:16px}
+.cp-j{position:relative}.cp-h1{top:-6px;max-width:min(280px,90%);z-index:9}
