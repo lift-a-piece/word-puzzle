@@ -921,9 +921,8 @@ Arcade.init({state:()=>S?.g?S:null,save:()=>save(),today,coins,spend,earn,signed
 Bag.init({state:()=>S.g?S:null,guest:()=>{const n=known();return n?saved(n):null},on:()=>Community.on,session:Community.session,rpc:Community.rpc,uid:()=>S.wu&&Community.name()?S.wu:null,save:()=>save(),coins,spend,skip:()=>Wander.choose(),help:()=>Wander.fill(),why:skipWhy,cost:skipCost,shown:()=>{purse();if(atHome())bagPill()},piko:World.piko,freed:()=>S.fr||[],guards:()=>Guards.L.map((g,i)=>({src:Guards.url(i),name:g.name.replace(/^Guardian of /,'')})),badges:()=>[4,5,6].flatMap(l=>Campus.badges(`${KEY}-campus:${S.name.toLowerCase()}:${l}`,l))});
 Guards.init({world,names:World.names,state:()=>S.g?S:null,save:()=>save(),can:()=>!!S.g,play:portrait,fr:()=>S.fr||[],pay:bounty});
 /* 紅樓大火：每個世界剩最後 50 個字（第 10 關）的時候 */
-/* 緊張音樂：紅樓大火、愛心剩 1 顆、翹課被懷疑、即時對戰、校園地圖還有鬼的時候 */
-Music.init({quiz:()=>view==='game'&&!!S?.g?.open||view==='duel'&&Conquest.hot(),tense:()=>{if($('sneak').open)return true;if(view==='duel')return Conquest.hot();if(view==='level')return!!document.querySelector('.cp:not(.day),.cp.day .gh');const g=S?.g;if(view!=='game'||!g||g.won||g.skip||letter()||rev())return false;return blaze()!=null||!tired()&&g.tr===TIRE-1}});
-const blaze=()=>{const g=S.g,x=g.wd!=null?1:(world(S,LV).got-GOAL+50)/50;return x>=0&&x<1?x:null};
+/* 輕快的音樂只在首頁、Letters（拆信的拼圖也算）和 Words（和首頁同一個畫面），還有登入畫面；其他地方都是緊張音樂。校園全部亮起來之後，地圖頁也恢復輕快 */
+Music.init({quiz:()=>view==='game'&&!!S?.g?.open||view==='duel'&&Conquest.hot(),tense:()=>{if($('sneak').open)return true;if(['bank','letters','who','sign'].includes(view)||view==='game'&&(!S?.g||letter()))return false;return!(view==='level'&&document.querySelector('.cp.day'))}});
 Fire.init({state:()=>{const g=S.g;if(!g||view!=='game'||g.pic==='l'||rev())return null;const me=S,w=world(S,LV),i=g.wd??w.i,x=g.wd!=null?1:(w.got-GOAL+50)/50;if(x<0||x>=1&&g.wd==null)return null;
  return{x,name:World.names[i],seen:g.won||!!S.rh?.includes(i),calm:quiet,mark:()=>{(me.rh??=[]).push(i);if(me===S)save()}}}});
 $('lv-gd').onclick=()=>{const n=known(),s=S.g?S:n&&saved(n);Guards.open(s||{ok:[],path:[]})};
