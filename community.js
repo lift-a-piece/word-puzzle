@@ -237,7 +237,7 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
     if (!on) return hooks.start();
     const s = await account(); s ? hooks.start() : hooks.go('sign');
   }
-  async function makeForm() {
+  async function makeForm() { $('m-20').classList.remove('got'); $('m-20').innerHTML = hooks.canMake?.() ? '<i class="coin" aria-hidden="true"></i> Make a puzzle today and get 20 coins.' : '';
     let s = null; try { s = await session() } catch {}
     ready = null; $('mf').reset(); $('m-pre').hidden = true; $('m-err').textContent = $('m-dmsg').textContent = '';
     $('mf').hidden = !s; $('m-sign').hidden = !!s; $('m-done').hidden = true; $('m-by').textContent = userOf(s); mine(); open('make');
@@ -521,7 +521,7 @@ NOT_MATCH: 'Not approved. This seat number and student ID do not match.',
           store.set(MINE, [{ code: l.code, del: l.delete_code, title: l.title, exp: l.expires_at }, ...(store.get(MINE) || [])]);
           $('m-url').textContent = location.host + location.pathname.replace(/\/$/, ''); $('m-name').textContent = l.title; $('m-code').textContent = l.code; $('m-who').textContent = by; $('m-del').textContent = l.delete_code;
           $('m-exp').textContent = new Date(l.expires_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-          $('m-all').hidden = !pub; $('mf').hidden = true; $('m-done').hidden = false; mine(); $('make').scrollTop = 0; $('m-play').focus();
+          { const n = hooks.made?.() || 0; $('m-20').innerHTML = n ? `<i class="coin" aria-hidden="true"></i> You get ${n} coins for this puzzle!` : ''; $('m-20').classList.add('got') } $('m-all').hidden = !pub; $('mf').hidden = true; $('m-done').hidden = false; mine(); $('make').scrollTop = 0; $('m-play').focus();
         } catch (x) { if (x.message === 'SIGN_IN') { $('mf').hidden = true; $('m-sign').hidden = false; $('m-sign').querySelector('.err').textContent = message(x) } else err(message(x)) }
       });
     };

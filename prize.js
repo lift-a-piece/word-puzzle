@@ -3,7 +3,7 @@
 const Prize = (() => {
   const $ = i => document.getElementById(i), COIN = 'ui/coin.webp', OVER = '#arc,#bagd,#wg,#wa,#rest,#hlp', TAPS = 4, SAY = ['Tap the chest to open it!', 'It moved! Tap again!', 'Something is shining inside!', 'One more time!'];
   let h = {}, sum = 0, t = 0, line = Promise.resolve(), close = null;
-  const free = () => !document.hidden && !h.busy() && ![...document.querySelectorAll('dialog[open]')].some(d => !d.matches(OVER)) && !document.querySelector('.esc');
+  const free = () => !document.hidden && !h.busy() && ![...document.querySelectorAll('dialog[open]')].some(d => !d.matches(OVER)) && !document.querySelector('.esc, .gx');
   const spark = (e, n) => { if (h.still()) return; e.replaceChildren(...Array.from({ length: n }, (_, i) => { const s = document.createElement('i'), a = Math.random() * 6.283, l = 110 + Math.random() * 190; s.style.cssText = `--x:${(Math.cos(a) * l).toFixed()}px;--y:${(Math.sin(a) * l).toFixed()}px;--t:${(Math.random() * .9).toFixed(2)}s;--z:${(.5 + Math.random()).toFixed(2)}`; if (i % 3 === 0) s.className = 'st'; return s })) };
   // 馬上顯示一個獎勵；自己關掉，或點一下就關
   const show = o => line = line.then(() => new Promise(done => {
