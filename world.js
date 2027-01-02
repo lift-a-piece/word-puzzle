@@ -54,7 +54,7 @@ const World = (() => {
 
   /* 開場故事的旁白（作者本人朗讀）：每一幕一個檔案，沒有檔案的那幕只有字幕。可以關掉，記在這台裝置。
      瀏覽器不讓網頁自己出聲的時候，先請玩家點一下（blocked），點了從第一幕開始唸 */
-  const VOICE = [1, 2, 3, 4, 5, 6, 0]; let talk = null;
+  const VOICE = [1, 2, 3, 4, 5, 6, 7]; let talk = null;
   const talking = () => !!talk && !talk.paused && !talk.ended;
   function narrate(b, blocked) {
     const K = 'word-puzzle-voice', a = new Audio(); let on = true, wait = false, cur = -1; try { on = localStorage.getItem(K) !== '0' } catch {}
