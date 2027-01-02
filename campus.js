@@ -11,7 +11,7 @@ const Campus = (() => {
   const at = (e, x, y) => { e.style.left = x / W * 100 + '%'; e.style.top = y / H * 100 + '%'; return e };
   const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches || document.documentElement.classList.contains('still');
   const get = k => { try { return JSON.parse(localStorage.getItem(k)) || {} } catch { return {} } }, set = (k, v) => { try { localStorage.setItem(k, JSON.stringify({ ...v, v: 2 })) } catch {} };
-  const NAME = ['', 'Campus Guardian', 'Dawn Keeper'];
+  const NAME = ['', 'Campus Unsealer', 'Dawn Keeper'];
   let uid = 0, busy = Promise.resolve();
   const nap = ms => new Promise(f => setTimeout(f, ms)), GEM = '<svg viewBox="-4 -4 32 32" aria-hidden="true"><path d="M2 6h6.200a3.200 3.200 0 1 1 5.600 0H20v6.200a3.200 3.200 0 1 1 0 5.600V22H2z" fill="#ffe08a" stroke="#fff7d8" stroke-width="1.500"/></svg>';
   const SIDE = i => P[i][1] < 130 || i < 2 ? 1 : -1, spot = i => [P[i][1], P[i][2] + 4], OFF = 62, by = (e, v) => { e.style.marginLeft = `calc(${v * OFF}px*var(--z,1))`; return e };

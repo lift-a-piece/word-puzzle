@@ -1,6 +1,6 @@
 // 世界觀：七個世界的場景（隨學會的單字恢復）、嚮導 Piko 和開場動畫
 const World = (() => {
-  const P = f => new URL(`world/${f}.webp`, document.baseURI).href, A = { piko: P('piko'), forest: P('forest'), sky: P('sky'), eater: P('eater'), sealed: P('campus-night'), sleep: P('sleep'), wake: P('wake'), face: P('duel0'), clash: P('duel1'), day: P('campus-day'), ghosts: [0, 1, 2, 3, 4].map(i => P('ghost' + i)), dawn: P('dawn'), worlds: ['w0', 'w1', 'w2', 'w3', 'w4', 'w5', 'red'].map(P) };
+  const P = f => new URL(`world/${f}.webp`, document.baseURI).href, A = { piko: P('piko'), forest: P('forest'), sky: P('sky'), eater: P('eater'), sealed: P('campus-night'), sleep: P('sleep'), wake: P('wake'), face: P('duel0'), clash: P('duel1'), day: P('campus-day'), ghosts: [0, 1, 2, 3, 4].map(i => P('ghost' + i)), dawn: P('dawn'), worlds: ['w0', 'w1', 'w2', 'w3', 'w4', 'w5'].map(P) };
   const FULL = ['forest', 'ocean', 'sakura', 'desert', 'frozen', 'galaxy'].map(P), TINT = [['#9fce4f', '#e2b64a'], ['#c9f4ff', '#8fe3f2'], ['#ffc4da', '#ff9dc2'], ['#ffe09a', '#f2b75c'], ['#ffffff', '#d5ecff'], ['#e5ccff', '#a9b8ff']];
   const el = (t, c, h = '') => { const e = document.createElement(t); if (c) e.className = c; e.innerHTML = h; return e }, still = matchMedia('(prefers-reduced-motion:reduce)').matches;
   const PZ = 'M10 10h11c-3-5-1-9 4-9s7 4 4 9h11v11c5-3 9-1 9 4s-4 7-9 4v11H29c3-5 1-9-4-9s-7 4-4 9H10V29c5 3 9 1 9-4s-4-7-9-4z';
@@ -43,7 +43,7 @@ const World = (() => {
     return { set, world, burst };
   }
 
-  const WORLDS = [['Whispering Forest', 50, 16, '#8ee08a'], ['Crystal Ocean', 82, 27, '#5fd4e8'], ['Sakura Valley', 87, 59, '#ffb3d1'], ['Golden Desert', 66, 95, '#ffc35e'], ['Frozen Kingdom', 34, 95, '#bfe8ff'], ['Galaxy of Dreams', 13, 59, '#c08bff'], ['Sky Island', 18, 27, '#fff0b8']];
+  const WORLDS = [['Whispering Forest', 30, 18, '#8ee08a'], ['Crystal Ocean', 70, 18, '#5fd4e8'], ['Sakura Valley', 87, 57, '#ffb3d1'], ['Golden Desert', 67, 95, '#ffc35e'], ['Frozen Kingdom', 33, 95, '#bfe8ff'], ['Galaxy of Dreams', 13, 57, '#c08bff']];
 
   /* 飛舞的單字：up 往上飄、in 被吸進嘴裡、out 從嘴裡噴出來 */
   const SPELL = ['dream', 'brave', 'magic', 'shine', 'wonder', 'curious', 'memory', 'hope', 'spark', 'light', 'create', 'forest', 'kind', 'explore', 'friend', 'bright'];
@@ -54,7 +54,7 @@ const World = (() => {
 
   /* 開場故事的旁白（標準美式發音的電腦語音）：每一幕一個檔案，沒有檔案的那幕只有字幕。可以關掉，記在這台裝置。
      瀏覽器不讓網頁自己出聲的時候，先請玩家點一下（blocked），點了從第一幕開始唸 */
-  const VOICE = [1, 2, 3, 4, 5, 6, 7]; let talk = null;
+  const VOICE = [1, 2, 3, 4, 5, 8, 7]; let talk = null;
   const talking = () => !!talk && !talk.paused && !talk.ended;
   function narrate(b, blocked) {
     const K = 'word-puzzle-voice', a = new Audio(); let on = true, wait = false, cur = -1; try { on = localStorage.getItem(K) !== '0' } catch {}
@@ -64,7 +64,7 @@ const World = (() => {
     b.onclick = () => { on = !on; try { localStorage.setItem(K, on ? '1' : '0') } catch {} draw(); if (wait) { wait = false; blocked(false) } on ? play() : a.pause() };
     return { say(n) { cur = n; wait = false; a.pause(); play(); if (on && VOICE[n + 1]) fetch(src(n + 1)).catch(() => {}) }, start() { if (!wait) return false; wait = false; play(); return true }, end() { a.pause(); document.removeEventListener('visibilitychange', hide); if (talk === a) talk = null } };
   }
-  /* 開場故事：建中是魔法學校 → 噬字魔吞掉單字 → 六位守護者被封進畫裡 → 學校被封印 → Lex 在圖書館睡著 → 夢裡知道玩家（227 班）是單字守護者，醒來當玩家的嚮導 → 七個世界。
+  /* 開場故事：建中是魔法學校 → 噬字魔吞掉單字 → 六位守護者被封進畫裡 → 學校被封印 → Lex 在圖書館睡著 → 夢裡的單字選中 227 班的玩家當 The Unsealer（解封者），Lex 醒來當玩家的嚮導 → 六個世界。
      每一幕都等玩家點一下才繼續，也可以跳過。結束或跳過後呼叫 done；最後一幕只能點已經解鎖的世界，地圖放大停格後呼叫 done(第幾個世界)。
      note(i) 回傳 [說明, 解鎖了嗎] */
   function intro(done = () => {}, note = () => ['', true]) {
@@ -76,8 +76,8 @@ const World = (() => {
     S[3].append(pic(A.sleep), el('div', 'zz', '<i>z</i><i>z</i><i>Z</i>')); S[4].append(pic(A.wake), el('div', 'glow'), words('up', 9));
     const dn = el('div', 'dn'), w7 = el('div', 'w7'), hint = end.querySelector('small'), LK = '<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#ffe9b0" stroke-width="2.400"/><rect x="4.500" y="10.500" width="15" height="11" rx="2.500" fill="#e9b04a" stroke="#7a4309"/><path d="M12 14.500v3.200" stroke="#7a4309" stroke-width="2.200" stroke-linecap="round"/></svg>'; dn.style.setProperty('--u', `url("${A.dawn}")`);
     const open = WORLDS.map((_, i) => note(i)[1]), now = open.lastIndexOf(true);
-    WORLDS.forEach(([n, l, t, g], i) => { const o = el('button', 'o' + (open[i] ? i === now ? ' now' : '' : ' shut'), `<i>${open[i] ? '' : LK}</i><span>${n}</span>`); o.type = 'button'; if (!open[i]) o.setAttribute('aria-label', n + ', locked'); o.onclick = () => look(i, o); o.style.cssText = `left:${l}%;top:${t}%;--l2:${7 + i * 14.3}%;--t2:${[58, 44, 36, 33, 36, 44, 58][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = `url("${A.worlds[i]}") 50% 50%/cover`; w7.append(o) }); S[LAST - 1].append(dn, w7); SIX.append(pic(A.sealed)); { const r = el('div', 'six'); r.setAttribute('aria-hidden', 'true'); for (let i = 0; i < 6; i++) { const f = el('i', '', LK); f.style.cssText = `--n:${i};--g:${WORLDS[i][3]};--u:url("${Guards.seal(i)}")`; r.append(f) } SIX.append(r) } S.splice(2, 0, SIX);
-    const TXT = ['Chien Kuo High School was once a school of magic. Every word spoken here came alive.', 'Then the Word Eater came, and swallowed every word.', 'Six guardians tried to stop him. He sealed them inside six paintings, one in each world.', 'No words, no magic. The school was sealed, and the ghosts moved in.', 'But he missed the library. Lex, a small fox, was there, asleep on a vocabulary book.', 'The words sank into his dreams, and told him who could save the school: the Guardian of Words from Class 227. That is you!', 'Lex will be your guide. Learn the words, free the six guardians, and wake the school.'], END = 5200;
+    WORLDS.forEach(([n, l, t, g], i) => { const o = el('button', 'o' + (open[i] ? i === now ? ' now' : '' : ' shut'), `<i>${open[i] ? '' : LK}</i><span>${n}</span>`); o.type = 'button'; if (!open[i]) o.setAttribute('aria-label', n + ', locked'); o.onclick = () => look(i, o); o.style.cssText = `left:${l}%;top:${t}%;--l2:${8 + i * 16.8}%;--t2:${[56, 43, 35, 35, 43, 56][i]}%;--n:${i};--g:${g}`; o.firstChild.style.background = `url("${A.worlds[i]}") 50% 50%/cover`; w7.append(o) }); S[LAST - 1].append(dn, w7); SIX.append(pic(A.sealed)); { const r = el('div', 'six'); r.setAttribute('aria-hidden', 'true'); for (let i = 0; i < 6; i++) { const f = el('i', '', LK); f.style.cssText = `--n:${i};--g:${WORLDS[i][3]};--u:url("${Guards.seal(i)}")`; r.append(f) } SIX.append(r) } S.splice(2, 0, SIX);
+    const TXT = ['Chien Kuo High School was once a school of magic. Every word spoken here came alive.', 'Then the Word Eater came, and swallowed every word.', 'Six guardians tried to stop him. He sealed them inside six paintings, one in each world.', 'No words, no magic. The school was sealed, and the ghosts moved in.', 'But he missed the library. Lex, a small fox, was there, asleep on a vocabulary book.', 'The words sank into his dreams, and chose one student from Class 227 to break the seal: The Unsealer. That is you!', 'Lex will be your guide. Learn the words, free the six guardians, and wake the school.'], END = 5200;
     const last = () => { cap.hidden = true; skip.hidden = true; end.hidden = false; go.focus({ preventScroll: true }) };
     const show = n => { T.forEach(clearTimeout); at = n; if (n === LAST && !navigator.connection?.saveData) for (const [i, u] of ALL.entries()) if (open[i]) new Image().src = u; S.forEach((s, i) => s.classList.toggle('on', i === n)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); tap.hidden = n === LAST; if (n < LAST) tap.focus({ preventScroll: true }); V.say(n); T = n < LAST ? [] : [setTimeout(last, END)] };
     const gone = () => { V.end(); T.forEach(clearTimeout); document.removeEventListener('keydown', key); removeEventListener('resize', size); box.remove() }, size = () => mouth(box);
@@ -103,7 +103,7 @@ const World = (() => {
       box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'The story of Word Conquest'); cap.setAttribute('aria-live', 'polite'); skip.type = go.type = 'button'; go.hidden = true; mouth(box);
       const S = ['s2', 'd2', 'd3'].map(n => el('div', 'sc ' + n)), tag = (t, c, x, y) => { const e = el('b', c, t); e.setAttribute('aria-hidden', 'true'); e.at = [x, y]; return e }, tags = [tag('VS', 'vs', .5, .172), tag('Lex', 'nm red', .28, .312), tag('Vox', 'nm blue', .745, .312), tag('', 'win', .512, .156)], size = () => { mouth(box); for (const e of tags) spot(e, ...e.at) };
       S[0].append(pic(A.eater), words('in', 10), el('div', 'fl')); S[1].append(pic(A.face), ...tags.slice(0, 3)); S[2].append(pic(A.clash), tags[3]);
-      const TXT = ['The Word Eater will be back. One Guardian is not enough.', 'So Class 227 trains in two teams. Lex guides one, and his rival Vox guides the other.', 'Answer fast. Claim the pieces. The loser buys the drinks!'], HOLD = [4400, 5400];
+      const TXT = ['The Word Eater will be back. One Unsealer is not enough.', 'So Class 227 trains in two teams. Lex guides one, and his rival Vox guides the other.', 'Answer fast. Claim the pieces. The loser buys the drinks!'], HOLD = [4400, 5400];
       const show = n => { clearTimeout(T); at = n; S.forEach((s, i) => s.classList.toggle('on', i === n)); cap.textContent = TXT[n]; cap.classList.remove('ch'); void cap.offsetWidth; cap.classList.add('ch'); const last = n === 2; tap.hidden = skip.hidden = last; go.hidden = !last; box.classList.toggle('last', last); if (last) go.focus({ preventScroll: true }); else T = setTimeout(() => show(n + 1), HOLD[n]) };
       const close = () => { if (over) return; over = true; clearTimeout(T); document.removeEventListener('keydown', key, true); removeEventListener('resize', size); box.classList.add('bye'); setTimeout(() => box.remove(), still ? 0 : 600); if (back?.isConnected) back.focus({ preventScroll: true }); f() };
       const key = e => { e.stopPropagation(); if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight' && at >= 0 && at < 2) show(at + 1); else if (e.key === 'Tab') { e.preventDefault(); (at === 2 ? go : skip).focus() } };
@@ -123,7 +123,7 @@ const World = (() => {
   }
   /* 進入世界：從點的地方放大到整張地圖，停格幾秒讓玩家欣賞，再進遊戲。點一下可以提早進去。
      回傳 leave()，呼叫後地圖淡出 */
-  const ALL = [...FULL, A.sky];
+  const ALL = FULL;
   /* 轉動的齒輪：載入和轉場共用 */
   const gears = () => el('div', 'v-load', `<svg viewBox="0 0 128 112" aria-hidden="true"><g transform="translate(48 52)"><circle r="34"/><path class="a" d="M34.3 -6.8L43.7 -4.9L43.7 4.9L34.3 6.8L33.1 11.3L40.3 17.6L35.4 26.1L26.3 23.1L23.1 26.3L26.1 35.4L17.6 40.3L11.3 33.1L6.8 34.3L4.9 43.7L-4.9 43.7L-6.8 34.3L-11.3 33.1L-17.6 40.3L-26.1 35.4L-23.1 26.3L-26.3 23.1L-35.4 26.1L-40.3 17.6L-33.1 11.3L-34.3 6.8L-43.7 4.9L-43.7 -4.9L-34.3 -6.8L-33.1 -11.3L-40.3 -17.6L-35.4 -26.1L-26.3 -23.1L-23.1 -26.3L-26.1 -35.4L-17.6 -40.3L-11.3 -33.1L-6.8 -34.3L-4.9 -43.7L4.9 -43.7L6.8 -34.3L11.3 -33.1L17.6 -40.3L26.1 -35.4L23.1 -26.3L26.3 -23.1L35.4 -26.1L40.3 -17.6L33.1 -11.3ZM23 0A23 23 0 1 0 -23 0A23 23 0 1 0 23 0Z"/><g transform="scale(.82) translate(-27 -27)"><path class="p" d="${PZ}"/></g></g><g transform="translate(99 84)"><path class="b" d="M15.8 -4.8L22.7 -3.8L22.7 3.8L15.8 4.8L14.6 7.8L18.7 13.3L13.3 18.7L7.8 14.6L4.8 15.8L3.8 22.7L-3.8 22.7L-4.8 15.8L-7.8 14.6L-13.3 18.7L-18.7 13.3L-14.6 7.8L-15.8 4.8L-22.7 3.8L-22.7 -3.8L-15.8 -4.8L-14.6 -7.8L-18.7 -13.3L-13.3 -18.7L-7.8 -14.6L-4.8 -15.8L-3.8 -22.7L3.8 -22.7L4.8 -15.8L7.8 -14.6L13.3 -18.7L18.7 -13.3L14.6 -7.8ZM7 0A7 7 0 1 0 -7 0A7 7 0 1 0 7 0Z"/></g></svg><span>Loading<i>.</i><i>.</i><i>.</i></span>`);
   /* 換頁的轉場：地圖淡入蓋住畫面，在後面換頁，再淡出。swap() 換頁並等到換好 */
@@ -150,5 +150,5 @@ const World = (() => {
     box.classList.add('on'); await Promise.race([full, wait(2500)]); await wait(HOLD);
     return () => { if (done) return; done = true; document.removeEventListener('keydown', key, true); box.onclick = null; if (document.activeElement === box) back?.isConnected && back.focus({ preventScroll: true }); box.style.pointerEvents = 'none'; const a = box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: calm ? 200 : 600, fill: 'forwards' }); a.onfinish = () => box.remove(); setTimeout(() => box.remove(), 1000) };
   }
-  return { visit, pass, scene, intro, duel, escape, piko, cheer, names: WORLDS.map(w => w[0]), scenes: [...FULL, A.sky], talking };
+  return { visit, pass, scene, intro, duel, escape, piko, cheer, names: WORLDS.map(w => w[0]), scenes: FULL, talking };
 })();
