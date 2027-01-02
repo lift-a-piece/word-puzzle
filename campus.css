@@ -34,3 +34,6 @@
 /* 還沒走到的地方都在霧裡，走到哪裡散到哪裡 */
 .fg{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:#3a4668;-webkit-mask-size:100% 100%;mask-size:100% 100%;transition:opacity 2.4s ease-in}.fg i{position:absolute;inset:0 -62% 0 0;background:url(world/fog.webp) 0 0/38.3% auto;opacity:.46;animation:fg-a 70s linear infinite}.fg i+i{inset:0 0 0 -62%;background-size:61.7% auto;opacity:.34;animation:fg-b 105s linear infinite}.fg.off{opacity:0}.two .fg{background:#3b161d}.two .fg i{opacity:.2}.fg-w{position:absolute;inset:0;overflow:hidden;pointer-events:none}.fg-w i{position:absolute;inset:0 -62% 0 0;background:url(world/fog.webp) 0 40%/38.3% auto;opacity:.2;animation:fg-a 48s linear infinite}
 @keyframes fg-a{to{transform:translateX(-38.3%)}}@keyframes fg-b{to{transform:translateX(38.3%)}}@media(prefers-reduced-motion:reduce){:is(.fg,.fg-w) i{animation:none}}html.still :is(.fg,.fg-w) i{animation:none}
+
+/* 路線加深色邊：在沙漠和雪地上也看得清楚 */
+.cp-m .g1{stroke:#3a2410;stroke-opacity:.6;stroke-width:12}.cp-m .lit{stroke:#ffe7a6;stroke-width:6}

@@ -353,7 +353,7 @@ const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}
 const slot=n=>KEY+':'+n.toLowerCase();
 let S={v:2,g:null,wrong:[],};
 const save=()=>{try{localStorage.setItem(slot(S.name),JSON.stringify(S));localStorage.setItem(KEY+'-last',JSON.stringify(S.name))}catch{}};
-const DIM={12:[4,3],24:[6,4],48:[8,6]};
+const DIM={12:[4,3],25:[5,5],24:[6,4],48:[8,6]};
 /* 每張畫像：檔名、守護者（代號沿用以前的六隻動物，收藏才不會不見）、徽章裁切（原圖 1122x1402 的左、上、邊長） */
 const MAP={p:['guardians/p.webp','Creator',395,55,330],t:['guardians/t.webp','Guardian of Stories',250,75,340],c:['guardians/c.webp','Guardian of Forces',385,50,320],s:['guardians/s.webp','Guardian of Life',410,55,330],d:['guardians/d.webp','Guardian of Elements',330,40,360],o:['guardians/o.webp','Guardian of Numbers',335,45,330]};
 /* 朋友分享的關卡：目前載入的圖片。S.x = 代碼與名稱，S.hold = 先放一旁的官方進度，S.cx = 沒玩完的分享關卡 */
@@ -424,7 +424,7 @@ async function sendRank(){if(!S.g)return;const me=S,l0=LV,no=++rkN,nm=await Comm
   if(l===LV&&no===rkN)RK={...k,l,s:me}}prog()}
 const rankSoon=ms=>{Bag.soon(ms+1500);clearTimeout(rkT);if(rkOn&&Community.on)rkT=setTimeout(()=>{if(view==='game')sendRank().catch(e=>{if(/SIGN_IN|BLOCKED|permission denied/.test(e.message)){RK=null;prog()}})},ms)};
 /* 答對一個字：記到總數、這一週，稍後送出 */
-function learned(w){const W=week(),l=byWord[w].l;let hit=false;if(!S.ok.includes(w)){const a=world(S,l).i;S.ok.push(w);hit=true;if(world(S,l).i!==a){(S.wb??={})[l]=(track(S,l).path?.length||0)+1}}if(S.base?.includes(w)){S.base=S.base.filter(x=>x!==w);hit=true}
+function learned(w){const W=week(),l=byWord[w].l;let hit=false;if(!S.ok.includes(w)){S.ok.push(w);hit=true;}if(S.base?.includes(w)){S.base=S.base.filter(x=>x!==w);hit=true}
  if(S.wk?.w!==W)S.wk={w:W,ok:[]};if(!S.wk.ok.includes(w)){S.wk.ok.push(w);hit=true}if(hit){if(!(S.dirty??=[]).includes(l))S.dirty.push(l);rankSoon(900)}}
 const worldNote=g=>{if(rev())return'';const w=world(S,LV),N=World.names;return g.wd!=null?` ${N[g.wd]} is fully restored!`+(w.i!==g.wd?` Your next world is ${N[w.i]}.`:g.wd%2&&g.wd<5?` ${N[g.wd+1]} is now open.`:''):` ${N[w.i]} is ${w.pct}% restored.`};
 /* 結算卡：答對、答錯和世界的恢復進度。句子版本留給螢幕閱讀器 */
@@ -439,13 +439,15 @@ function idle(){hearts();const g=S.g,sh=g.pic==='x';$('game').classList.toggle('
  else if(rev()&&!g.rid){const n=pend(S).length;$('it').textContent=n?'A Lost Memory Awaits':'All mistakes reviewed!';$('ip').textContent=n?`This round uses ${n>=g.n?`${g.n} of your ${words(n)} to review`:`your ${words(n)} to review and some words you already know`}. Get a word right in two rounds in a row, and it leaves your list. If you miss it, it starts again from 0/2.`:NOREV;if(!n)$('ib').append(btn('My path',()=>level(true),1))}
  else{$('it').textContent=g.gone.length?'Choose a Memory Fragment':'A Lost Memory Awaits';$('ip').textContent=g.gone.length?'Each right answer breaks one seal.':'Select a fragment to uncover the hidden memory.'}$('tip').textContent=$('ib').children.length?'':$('ip').textContent;tellRev()}
 function draw(){Effects.clear();tour();Community.social(null);const sh=S.g.pic==='x',lt=S.g.pic==='l';$('board').setAttribute('viewBox',`0 0 ${W} ${bh()}`);$('game').classList.toggle('lt',lt);$('shared').hidden=!sh;{const n=sh&&S.x.named&&X.author;$('now').hidden=!n&&!lt;$('now').textContent=lt?`You are opening a letter from ${LT.from}`:n?`You are currently playing ${n}’s map`:''}$('ct').textContent=sh?X.title:'';if(sh&&X.author){const e=document.createElement('span');e.textContent=` (by ${X.author})`;$('ct').append(e)}drawPic();drawPieces();stat();Guess.show(S.g.pic==='x'&&!S.box?X.code:null,S.g.gone.length,S.g.n);S.g.open&&!S.g.won?show():idle()}
-/* 世界：每個級數有兩個，各佔該級數一半的字（題庫補滿 1000 字時就是各 500）。恢復程度 = 學會的字。
-   S.wb[級數] = 走進第二個世界時已經拼完幾張，用來算「這個世界的第幾張」 */
-const half=l=>Math.ceil(QUESTIONS.filter(q=>(q[6]??6)===l).length/2);
-const world=(s,l)=>{const n=new Set((s?.ok||[]).filter(w=>byWord[w]?.l===l)).size,h=half(l),T=QUESTIONS.filter(q=>(q[6]??6)===l).length,b=n>=h&&T>h?1:0,goal=b?T-h:h,got=Math.min(goal,b?n-h:n);return{i:(l-4)*2+b,got,goal,pct:Math.floor(got/goal*100)}};
-const nth=(s,l)=>{const n=track(s,l).path?.length||0,b=world(s,l).i%2?Math.min(n,s.wb?.[l]??Math.ceil(half(l)/12)):0;return n-b+1};
+/* 世界：每個級數有兩個，各 500 字。走完校園一圈（10 關，每關 2 張 25 片的拼圖）= 學會 500 字 = 恢復一個世界。
+   s.sc[級數] = 翹課時 Lex 幫忙拼的片數，也算進度；但字沒有學會，之後還會出現 */
+const GOAL=500,cnt=(s,l)=>new Set((s?.ok||[]).filter(w=>byWord[w]?.l===l)).size+(s?.sc?.[l]||0);
+const world=(s,l)=>{const n=cnt(s,l),b=n>=GOAL?1:0,got=Math.min(GOAL,n-b*GOAL);return{i:(l-4)*2+b,got,goal:GOAL,pct:Math.floor(got/GOAL*100)}};
+const nth=(s,l)=>Math.min(20,Math.floor(world(s,l).got/25)+1);
+/* 一張拼圖 25 片。私人信和錯題複習維持 12 片 */
+const PC=()=>rev()?12:25;
 /* 級數：4 = 5000 單，5 = 6000 單，6 = 7000 單。進度共用，只換題目 */
-let LV=[4,5,6].includes(read(KEY+'-level'))?read(KEY+'-level'):6;
+let LV=[4,5,6].includes(read(KEY+'-level'))?read(KEY+'-level'):4;
 /* 先出還沒答對過的字，全部答對過就重新輪 */
 const order1=all=>{if(all.every(w=>S.used?.includes(w)))S.used=S.used.filter(w=>!all.includes(w));const old=S.used||[];return[...mix(all.filter(w=>!old.includes(w))),...mix(all.filter(w=>old.includes(w)))]};
 const deck=()=>Object.keys(byWord).filter(w=>byWord[w].l===LV);
@@ -503,11 +505,11 @@ const bounty=i=>{if((S.wr??=[]).includes(i))return 0;S.wr.push(i);earn(50);save(
 $('h-buy').onclick=()=>{const o=S.g?.open;if(!o||o.done!=null||o.hint||!pay())return;aid(o);save();show();$('qh').focus({preventScroll:true})};
 /* Lex 從旁邊探頭：同一張拼圖每錯三題一次。三題裡有兩題答得太快就請他慢慢來；不是太快就問要不要買下一題的提示。S.hint = 已經付了錢、還沒用的提示 */
 const tooFast=o=>o.t&&Date.now()-o.t<1500+170*byWord[o.w].s.split(' ').length;
-/* 同一張圖錯六題，Lex 就拔到手軟：拼圖鎖住十分鐘，付金幣可以馬上繼續。g.tr = 這張圖錯了幾題，S.tk = 鎖到什麼時候。私人信不算 */
-const TIRE=6,REST=6e5,DRINK=20,letter=()=>S.g?.pic==='l',left=()=>Math.min(REST,Math.max(0,(S?.tk||0)-Date.now())),tired=()=>!letter()&&left()>0;
+/* 同一張圖錯五題，Lex 就拔到手軟：拼圖鎖住十分鐘，付金幣可以馬上繼續。g.tr = 這張圖錯了幾題，S.tk = 鎖到什麼時候。私人信不算 */
+const TIRE=5,REST=6e5,DRINK=20,letter=()=>S.g?.pic==='l',left=()=>Math.min(REST,Math.max(0,(S?.tk||0)-Date.now())),tired=()=>!letter()&&left()>0;
 function tire(g){if(letter())return false;g.tr=(g.tr||0)+1;if(g.tr<TIRE){hearts(1);return false}g.tr=0;g.bad=[];S.tk=Date.now()+REST;unlean();hearts(1);return true}
 /* 六顆愛心：這張圖每錯一題少一顆，全部沒了 Lex 就沒力氣 */
-function hearts(lose){const e=$('hrt'),g=S.g;e.hidden=!g||letter()||g.won||!!g.skip;if(e.hidden)return;const n=tired()?0:TIRE-(g.tr||0);e.setAttribute('aria-label',`${n} of ${TIRE} hearts left`);e.innerHTML=Array.from({length:TIRE},(_,i)=>`<svg viewBox="0 0 24 22"${i<n?'':` class="no${lose&&i===n?' br':''}"`}><path class="b" d="M12 21C5 15.500 1.500 12 1.500 7.300A5.700 5.700 0 0 1 12 4.300 5.700 5.700 0 0 1 22.500 7.300C22.500 12 19 15.500 12 21z"/><path class="g" d="M5.200 7.200C5.400 5.600 6.400 4.700 7.700 4.500"/></svg>`).join('');e.classList.toggle('low',n===1)}
+function hearts(lose){const e=$('hrt'),g=S.g;e.hidden=!g||letter()||g.won||!!g.skip;if(e.hidden)return;const n=tired()?0:Math.max(1,TIRE-(g.tr||0));e.setAttribute('aria-label',`${n} of ${TIRE} hearts left`);e.innerHTML=Array.from({length:TIRE},(_,i)=>`<svg viewBox="0 0 24 22"${i<n?'':` class="no${lose&&i===n?' br':''}"`}><path class="b" d="M12 21C5 15.500 1.500 12 1.500 7.300A5.700 5.700 0 0 1 12 4.300 5.700 5.700 0 0 1 22.500 7.300C22.500 12 19 15.500 12 21z"/><path class="g" d="M5.200 7.200C5.400 5.600 6.400 4.700 7.700 4.500"/></svg>`).join('');e.classList.toggle('low',n===1)}
 let restT;function rest(woke){const d=$('rest'),me=S;clearInterval(restT);$('rs-go').className='main';
  const draw=()=>{if(me!==S){clearInterval(restT);return d.close()}const on=woke||!left(),sec=Math.ceil(left()/1e3),can=coins()>=DRINK;d.className=on?'up':'';$('rs-h').textContent=on?'Lex is strong again!':'My wings are too tired!';
   $('rs-t').textContent=on?`You have all ${TIRE} hearts again, and your map is just as you left it. Read each sentence slowly this time.`:`You lost all ${TIRE} hearts on this map. Lex pulled at the pieces again and again, and now he cannot pull any more.`;
@@ -535,11 +537,11 @@ function lift(i){const e=$('p'+i);if(!e)return;const f=e.querySelector('.fc');Ti
  Effects.piece(f);Effects.fly(f,$('mb').parentElement);setTimeout(()=>e.remove(),820)}
 function close(){const g=S.g,o=g.open;if(!o||o.done==null)return;g.open=null;Tiles.light($('p'+o.i),false);
  if(g.gone.includes(o.i)){lift(o.i);if(g.gone.length===g.n){seeBoard();shine();if(g.pic==='z')star(g);else{Effects.done();if(g.pic!=='l')setTimeout(()=>Guards.wake().then(()=>{if(S.g===g&&view==='game'&&!g.skip&&!document.querySelector('dialog[open]'))return Prize.show({n:g.ok+5,t:`Map finished! You got ${g.ok+5} coins.`})}).then(()=>finale(g)),1100)}}}
- const half=g.gone.length===g.n/2&&!S.inv&&[S,...Object.values(S.tr||{})].some(t=>t.path?.length);if(half)setTimeout(async()=>{const me=S;if(quiet()&&S.g===g&&!g.won&&await Community.invite(true)){me.inv=1;if(me===S)save()}},1000);
+ const half=g.gone.length===(g.n>>1)&&!S.inv&&[S,...Object.values(S.tr||{})].some(t=>t.path?.length);if(half)setTimeout(async()=>{const me=S;if(quiet()&&S.g===g&&!g.won&&await Community.invite(true)){me.inv=1;if(me===S)save()}},1000);
  Guess.soon();if(g.gone.length===g.n){if(g.pic!=='l'&&g.pic!=='z'&&!g.skip)Guess.map(`${LV}:${g.pic==='x'?X.code:g.pic}`);if(g.pic!=='z')setTimeout(Community.gifts,4000);else if(!S.egg){S.egg=1;(S.path??=[]).push({k:'z',r:1})}g.won=true;if(!g.skip)earn(5,g.pic!=='z');const was=S.lv||0,pn0=(S.path||[]).length;clear();if(S.lv>was)fresh1=g.pic;if(g.rare)foundRare(g);else if(SIDE.includes(g.pic))log({k:g.pic,r:1});else if(g.pic==='l')letterDone(g);else if(g.pic==='x')guest();else if(!g.re)log({k:g.pic});if(g.pic!=='l'&&(S.path||[]).length===pn0)S.hc=(S.hc||0)+1;sync();PWA.finished([S,...Object.values(S.tr||{})].reduce((n,t)=>n+(t.path?.length||0),0));const me=S,had=way();loadPub().then(()=>{if(me===S&&S.g===g&&way()!==had)idle()})}save();idle();document.querySelector('.p:not(.off)')?.focus({preventScroll:true});if(!g.won&&tired()&&view==='game')rest()}
 /* 翹一堂英文課：Lex 幫忙把這張圖剩下的拼完，地圖往前走一站。不算學會單字、沒有金幣和 XP，一天一次。S.sk = 上次翹課的日期，g.lw = Lex 回答的字 */
 const skipCost=()=>S?.sk===today()?200:120,skipWhy=()=>{const g=S.g;return!S.own?.includes('cap')?'Lex needs the Chien Kuo cap to look like a student. You can buy it in the Closet.':!g||g.won?'Start a new map first.':left()>0?'Lex is too tired now. Let him rest first.':g.skip?'Lex is finishing this map. Please wait.':S.sk===today()&&S.sn>1?'You already skipped two classes today. See you tomorrow!':['l','z','x'].includes(g.pic)||g.rare||g.re||rev()||!(g.pic in MAP)?'Lex can only help with a new map on My path.':coins()<skipCost()?`You need ${cn(skipCost()-coins())} more.`:''};
-function skipClass(){if(skipWhy())return null;const g=S.g,left=[...Array(g.n).keys()].filter(i=>!g.gone.includes(i));const again=S.sk===today();spend(skipCost());S.sn=again?2:1;S.sk=today();g.skip=1;g.lw=order1(deck()).filter(w=>!g.w?.includes(w)).slice(0,left.length);g.open=null;g.gone.push(...left);save();return()=>{if(S.g!==g||g.won)return;if(view!=='game')go('game');Tiles.light($('p'+left[0]),false);document.querySelectorAll('#board .p').forEach(e=>Tiles.light(e,false));stat();idle();
+function skipClass(){if(skipWhy())return null;const g=S.g,left=[...Array(g.n).keys()].filter(i=>!g.gone.includes(i));const again=S.sk===today();spend(skipCost());S.sn=again?2:1;S.sk=today();g.skip=1;g.lw=order1(deck()).filter(w=>!g.w?.includes(w)).slice(0,left.length);g.open=null;g.gone.push(...left);if(!rev()){const a=world(S,LV);(S.sc??={})[LV]=(S.sc[LV]||0)+left.length;const b=world(S,LV);if(a.pct<100&&(b.i!==a.i||b.pct>99))g.wd=a.i}save();return()=>{if(S.g!==g||g.won)return;if(view!=='game')go('game');Tiles.light($('p'+left[0]),false);document.querySelectorAll('#board .p').forEach(e=>Tiles.light(e,false));stat();idle();
  $('coach').hidden=true;lean(0,'Go! I will cover for you.','Shh… Lex is sitting in your English class.');const live=Magic.live?.()&&!Bag.still();left.slice(0,-1).forEach((i,k)=>setTimeout(()=>{if(S.g===g&&!g.won)lift(i)},live?900+k*170:0));setTimeout(()=>{unlean();classEnd(g)},live?1100+left.length*170:50)}}
 /* 存檔裡已經全部打開、只差完成這一步（動畫途中關掉網頁，下次進來也會補上） */
 const classEnd=g=>{if(S.g!==g||!g.skip||g.won)return;g.open={i:g.gone[g.gone.length-1],done:0};close()};
@@ -566,7 +568,7 @@ function portrait(k){const g=S.g;if(S.box)return putAway('You are back on your o
  if(g.pic==='x'&&!RM()){go('game');leave();$('msg').textContent='You are back on your own map.';return}
  if(k===g.pic&&!g.won){go('game');return scrollTo({top:0,behavior:'smooth'})}
  if(!g.won&&g.gone.length&&armed!==k){armed=k;go('game');scrollTo({top:0});$('msg').textContent='You have not finished this map. Choose the same portrait again to leave it and start over there.';return}
- if(g.pic==='x')leave();go('game');start(k,12,'all')}
+ if(g.pic==='x')leave();go('game');start(k,PC(),'all')}
 /* 分享關卡：官方進度放在 S.hold，離開時原封不動放回來 */
 const CODE=KEY+'-code',keep=c=>{try{c?localStorage.setItem(CODE,JSON.stringify(c)):localStorage.removeItem(CODE)}catch{}};
 /* 稀有動物：公開照片夠多時由資料庫自動打開。平常玩玩家的照片，六隻動物約 10 張遇到 1 次。
@@ -592,7 +594,7 @@ $('ra-ok').onclick=()=>$('rare').close();
 /* 稀有動物模式的下一張：先抽動物，沒抽到就隨機一張玩家照片，全部玩過了就重複 */
 async function nextRare(me,here){const wait=t=>{$('msg').textContent=t;document.querySelectorAll('#ib button,#skip').forEach(b=>b.disabled=true)};wait('Finding your next map…');
  const gone=()=>me!==S||here!==S.g||view!=='game',k=here.won?await drawRare():'';if(gone()){$('skip').disabled=false;return idle()}
- if(k){$('skip').disabled=false;leave();start(k,12,'all');S.g.rare=1;delete S.g.re;return save()}
+ if(k){$('skip').disabled=false;leave();start(k,PC(),'all');S.g.rare=1;delete S.g.re;return save()}
  const cur=here.pic==='x'?S.x.code:'';let c=mix(fresher(S)),l;{const p=Shop.first(c);if(p)c=[p,...c.filter(x=>x!==p)]}const old=mix(others());c=[...c,...old.filter(x=>!c.includes(x)&&x!==cur),...(old.includes(cur)&&here.won?[cur]:[])];
  try{for(let i=0;i<4&&c.length&&!l;i++){const x=c.shift();l=await Community.getLevel(x);if(!l)PUB=PUB.filter(y=>y!==x)}}catch(e){$('skip').disabled=false;if(gone())return idle();idle();if(here.open)show();$('msg').textContent=Community.message(e);return}
  $('skip').disabled=false;if(gone())return idle();$('msg').textContent='';if(!l){idle();if(here.open)show();return}leave();share(l,true)}
@@ -619,24 +621,24 @@ async function next(){if(S.box){putAway();if(!S.g.won)return scrollTo({top:0})}i
   if(view!=='game'){S.q.unshift(code);save();return idle()}leave();return share(l,true,!Community.mine().includes(code))}
  if(halfway()){leave();return scrollTo({top:0})}
  if(S.hold?.egg&&!S.hold.won){leave();return scrollTo({top:0})}
- if(here.won&&!here.egg&&lucky()){leave();start('z',12,'all');S.g.egg=1;return save()}
- if(here.won&&!SIDE.includes(here.pic)&&!rev()){const no=SIDE.filter(k=>!S.path?.some(x=>x.k===k));if(Math.random()<(no.length?.3:.03)){leave();start(mix(no.length?no:SIDE)[0],12,'all');S.g.egg=1;return save()}}
+ if(here.won&&!here.egg&&lucky()){leave();start('z',PC(),'all');S.g.egg=1;return save()}
+ if(here.won&&!SIDE.includes(here.pic)&&!rev()){const no=SIDE.filter(k=>!S.path?.some(x=>x.k===k));if(Math.random()<(no.length?.3:.03)){leave();start(mix(no.length?no:SIDE)[0],PC(),'all');S.g.egg=1;return save()}}
  if(RM())return nextRare(me,here);
  const h=here.pic==='x'?S.hold:here;if(own()!==h.pic||blank(h))reshuffle();
  let o=own(),c=fresher(S);if(blank(h)&&o)o=ORDER[S.lv||0]||o;
  /* 全部玩過了：從所有地圖裡隨機再玩，不會連續兩次同一張 */
- if(!o&&!c.length){const me=Community.mine(),cur=here.pic==='x'?S.x.code:here.pic,k=mix([...KEYS,...PUB.filter(x=>!me.includes(x))].filter(x=>x!==cur))[0];if(k in MAP){leave();return start(k,12,'all')}c=[k]}
+ if(!o&&!c.length){const me=Community.mine(),cur=here.pic==='x'?S.x.code:here.pic,k=mix([...KEYS,...PUB.filter(x=>!me.includes(x))].filter(x=>x!==cur))[0];if(k in MAP){leave();return start(k,PC(),'all')}c=[k]}
  const n=o?KEYS.length-(S.lv||0):0;let r=Math.random()*(n+c.length)|0;{const p=Shop.first(c);if(p)r=n+c.indexOf(p)}
  if(r>=n&&c.length){const code=c[r-n];$('msg').textContent='Finding your next map…';document.querySelectorAll('#ib button,#skip').forEach(b=>b.disabled=true);let l,err;try{l=await Community.getLevel(code)}catch(e){err=e}
   $('skip').disabled=false;if(me!==S||here!==S.g)return;$('msg').textContent='';if(l&&view==='game'){leave();return share(l,true)}
   PUB=err?[]:PUB.filter(x=>x!==code);if(view!=='game')return idle();if(!o){if(err){$('msg').textContent=Community.message(err);return skipEnd()}return next()}}
- if(!o)return skipEnd();leave();if(S.g.pic===o&&!S.g.won)scrollTo({top:0});else start(o,12,'all')}
+ if(!o)return skipEnd();leave();if(S.g.pic===o&&!S.g.won)scrollTo({top:0});else start(o,PC(),'all')}
 /* 沒有下一張時：留在原地，或從跳過的照片回到自己的地圖 */
 function skipEnd(){if(S.g.pic==='x'&&!S.g.won){leave();scrollTo({top:0})}else idle()}
 $('skip').onclick=()=>{if(S.x.pool||S.g.won){(S.seen??=[]).push(S.x.code);S.seen=S.seen.slice(-600)}next()};
 function share(l,pool,named){if(S.box){unbox(S);LT=null}named=named??!!(S.x?.code===l.code&&S.x.named); /* named = 玩家自己填或選了這個人 */
  pool=true; /* 沒玩完的照片，下次會自動接著玩 */X=l;armed=null;$('msg').textContent='';const c=S.cx,same=S.x?.code===l.code&&c&&!c.won;S.hold=S.g;S.x={code:l.code,title:l.title,pool,named};delete S.cx;keep(pool?'':l.code);
- if(!same)return start('x',12,'all');
+ if(!same)return start('x',PC(),'all');
  S.g=c;if(c.open&&(c.open.done!=null||!byWord[c.open.w]))c.open=null;if(c.gone.length===c.n){c.won=true;guest()}save();sync();draw();scrollTo({top:0})}
 function leave(){if(S.box){unbox(S);LT=null;if(S.g.pic!=='x'){save();sync();return draw()}}if(S.g.pic!=='x')return;if(!S.g.won)S.cx=S.g;S.g=S.hold;delete S.hold;X=null;keep();$('msg').textContent='';save();sync();draw()}
 async function guest(){const me=S,l=X;keep();(me.seen??=[]).includes(l.code)||me.seen.push(l.code);log({c:l.code,t:l.title});let th='';try{th=await Community.thumb(l.src)}catch{}
@@ -721,7 +723,7 @@ const setLV=l=>{stay=false;LV=l;try{localStorage.setItem(KEY+'-level',LV)}catch{
 /* 換到另一段：接著玩那一段的地圖；第一次走就隨機選一張 */
 async function toTrack(l){if(l==='m')stay=true;else setLV(l);if(S.tl===l)return;putAway();if(S.g.open?.done!=null)close();const me=S;swap(S,l);X=null;keep();let c='',named;
  if(S.hold){if(S.g?.pic==='x'){if(!S.g.won){c=S.x.code;named=S.x.named}S.cx=S.g}S.g=S.hold;delete S.hold}
- if(S.g){order();if(early())start(ORDER[Math.min(S.lv||0,5)],12,'all');save();sync();draw();if(!c&&RM()&&blank(S.g)&&!S.g.rare)c=pickPic(S)}else{order();start(ORDER[0],12,'all');c=pickPic(S)}
+ if(S.g){order();if(early())start(ORDER[Math.min(S.lv||0,5)],PC(),'all');save();sync();draw();if(!c&&RM()&&blank(S.g)&&!S.g.rare)c=pickPic(S)}else{order();start(ORDER[0],PC(),'all');c=pickPic(S)}
  if(c){let x;try{x=await Community.getLevel(c)}catch{}if(x&&me===S&&S.tl===l)share(x,true,!!named)}}
 /* 重玩路上的一張 */
 async function replay(l,e,b){const say=t=>{$('lv-m').textContent=t};b.disabled=true;say('');let x;
@@ -729,13 +731,13 @@ async function replay(l,e,b){const say=t=>{$('lv-m').textContent=t};b.disabled=t
   if(!playing){const n=known();if(!n)return;if(l==='m')stay=false;else setLV(l);enter(n)}if(playing||l==='m')await toTrack(l);go('game');prog();rankSoon(0);putAway();
   const g=S.g,at=g.pic==='x'?{c:S.x.code}:{k:g.pic};if(!g.won&&same(at,e))return;if(S.g.open?.done!=null)close();
   const h=e.k?(g.pic==='x'?S.hold:g):g.pic==='x'?g:null;if(h&&!h.won&&(h.gone.length||h.miss)&&!await askLeave(true))return;if(S.g!==g)return;
-  leave();e.k?start(e.k,12,'all'):share(x)}catch(er){say(Community.message(er))}finally{b.disabled=false}}
+  leave();e.k?start(e.k,PC(),'all'):share(x)}catch(er){say(Community.message(er))}finally{b.disabled=false}}
 const OFF=[0,.55,.9,.55,0,-.55,-.9,-.55],STEP=146;
 new ResizeObserver(()=>{if(view==='game')Flora.strip($('game'),$('game').querySelector('.play'),'game');if(view==='duel')Flora.strip($('conquest'),null,'duel')}).observe(document.querySelector('main#game'));new ResizeObserver(()=>{if(view==='duel')Flora.strip($('conquest'),null,'duel')}).observe($('conquest'));
 new ResizeObserver(()=>{if(view==='level')Flora.draw($('level'),$('path'))}).observe($('path'));
 const LOCK='<svg class="lk" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 10.5V7.8a4.5 4.5 0 0 1 9 0v2.7" fill="none" stroke="currentColor" stroke-width="2"/><rect x="5" y="10.5" width="14" height="10" rx="2" fill="currentColor"/></svg>';
 /* 照順序一個世界接一個世界：前面的世界都恢復後，下一個級數才會打開。已經玩過的級數維持開著 */
-const SEAL=true,sealed=(s,l)=>SEAL&&l>4&&front(s)<(l-4)*2&&!started(s,l);
+const SEAL=true,sealed=(s,l)=>SEAL&&l>4&&front(s)<(l-4)*2;
 let tab=null;const camp=(l,x)=>{tab=l;document.querySelectorAll('#lv section').forEach(c=>{const on=c.dataset.s===String(l),was=!c.hidden;c.hidden=!on;if(on&&(x!=null||!was))c.show?.(x)});$('lv-j').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.j===String(l)))};
 function paths(){const kept=document.querySelector(`#lv section[data-s="${tab}"]`)?.at?.(),s=playing?S:norm(read(slot(known()||''))||(known()?saved(known()):null)),a=[...KEYS];let at=0;
  const pn=pend(s).length;shut=!s?.mr,jm=$('lv-j').querySelector('[data-j=m]');jm.innerHTML=shut?`${LOCK} Mistakes ${pn}/${NEED}`:`Mistakes (${pn})`;jm.setAttribute('aria-label',shut?`Mistake Review, locked, ${pn} of ${NEED} missed words`:`Mistake Review, ${pn} to review`);
@@ -746,7 +748,7 @@ function paths(){const kept=document.querySelector(`#lv section[data-s="${tab}"]
    else{const q=(s.guests||[]).find(x=>x.code===e.c);b=mk('met',e.t||'Shared picture',q?.th?'':'✓',q?.th?`background-image:url("${q.th}")`:'');if(q&&!q.th)b.disabled=true}
    b.setAttribute('aria-label','Play again: '+b.lastChild.textContent);b.onclick=()=>replay(l,e,b);return b};if(M)done.forEach(pic);
   const off=M&&shut,none=M&&!off&&!pn&&!(mid&&g.rid),go=mk(off?'lock key':'go','',none?'✓':left||M?'?':'★'),em=document.createElement('em');go.disabled=none||off;if(off)go.firstChild.innerHTML=LOCK;em.textContent=off?'Locked':none?'All done!':!left&&!M?'Play a random map':mid&&(g.gone.length||g.miss)?'Continue':'Start';if(!off)go.prepend(em);go.dataset.l=l;go.setAttribute('aria-label',`${em.textContent}: ${M?'Mistake Review':l+1+'000 words'}`);if(s?.tl==='m'?M:l===LV&&read(KEY+'-level'))go.setAttribute('aria-current','true');
-  if(!M){const w=world(s,l),c=Campus.section({pad:LOCK,l,key:`${KEY}-campus:${(s?.name||'').toLowerCase()}:${l}`,total:done.length+(t.hc||0),done:done.length,world:`${World.names[w.i]}: ${w.pct}% restored`,go,pic:i=>done.length?pic(done[i%done.length]):mk('met','Done','✓'),lock:()=>{const b=mk('lock','','?');b.disabled=true;b.setAttribute('aria-label','Locked place');return b},
+  if(!M){const w=world(s,l),c=Campus.section({pad:LOCK,l,key:`${KEY}-campus:${(s?.name||'').toLowerCase()}:${l}`,total:Math.min(20,Math.floor(cnt(s,l)/50)),half:cnt(s,l)%50>=25,names:World.names,done:done.length,world:`${World.names[w.i]}: ${w.got} of ${GOAL} words`+(Object.keys(byWord).some(x=>byWord[x].l===l&&!(s?.ok||[]).includes(x))?'':'. New words are coming soon!'),go,pic:i=>done.length?pic(done[i%done.length]):mk('met','Done','✓'),lock:()=>{const b=mk('lock','','?');b.disabled=true;b.setAttribute('aria-label','Locked place');return b},
    pics:shut=>done.map(e=>{const b=pic(e),f=b.onclick;b.onclick=()=>{shut();f()};return b}),again:()=>{if(view==='level')paths()}});c.dataset.s=l;c.hidden=true;return c}
   for(let i=0;i<show;i++){const b=mk('lock','','?');b.disabled=true;b.setAttribute('aria-label','Locked map')}
   const w=document.createElement('div'),gap=done.length?46:0,pt=nodes.map((b,i)=>{const o=OFF[at++%8],y=i*STEP+(i>=done.length?gap:0);b.style.left=50+o*29+'%';b.style.top=y+'px';return[160+o*92.8,y+48]}),H=nodes.length*STEP+gap;w.className='way';w.style.height=H+'px';
@@ -773,7 +775,7 @@ const bank=(inGame,i)=>{const met=inGame?recent(S).map(w=>byWord[w]).sort((a,b)=
 let WS=null,wi=0;const bagPill=(s=S)=>$('b-bag').querySelector('small').innerHTML=COIN+cn(s.coin??10);const atHome=()=>view==='bank'&&$('bank').classList.contains('first');
 const SAY=(p,n)=>p>=100?`You did it! ${n} remembers everything.`:p>=75?`Can you feel it? ${n} is almost whole.`:p>=50?'The lights are on and the doors are open. You are more than halfway!':p>=25?'Look, the fog is lifting! Life is coming back.':p?'It is starting to wake up. Every word helps!':'The Word Eater sealed this place. Learn a word, and it starts to wake up.';
 function base(n,i){if(!WS){WS=World.scene($('wbg'));const k=World.piko();k.setAttribute('aria-hidden','true');$('w-pk').append(k);$('w-pk').onclick=()=>World.cheer(k)}
- const s=n?S.g?S:saved(n):null,w=i!=null?{i,pct:100,got:1,goal:1}:s?world(s,LV):{i:0,pct:0},N=World.names[w.i];if(i!=null)w.got=w.goal=i%2?QUESTIONS.filter(q=>(q[6]??6)===4+(i>>1)).length-half(4+(i>>1)):half(4+(i>>1));wi=w.i;
+ const s=n?S.g?S:saved(n):null,w=i!=null?{i,pct:100,got:1,goal:1}:s?world(s,LV):{i:0,pct:0},N=World.names[w.i];if(i!=null)w.got=w.goal=GOAL;wi=w.i;
  WS.world(w.i);if(i!=null)WS.set(60);WS.set(w.pct);$('w-c').hidden=!s;$('b-words').hidden=$('b-path').hidden=$('b-bag').hidden=!s;if(s)bagPill(s);Bag.dress();$('b-rank').hidden=!s||!rkOn;$('w-n').textContent=N;$('w-k').textContent=s?`${w.got} of ${w.goal} words`:'';$('w-q').textContent=w.pct+'% restored';$('w-b').style.width=w.pct+'%';
  $('b-pz').textContent=s?`Puzzle ${nth(s,LV)}`:'';$('w-say').textContent=s?SAY(w.pct,N):'I am Lex, your guide. You are the Guardian of Words! Learn a word to wake up this forest.'}
 const home=i=>{if(S.g?.open?.done!=null)close();if(S.g)save();Effects.clear();bank(false,i);scrollTo(0,0)};
@@ -782,12 +784,11 @@ $('g-home').onclick=()=>home();
 const into=async f=>{if(S.g)return f();if(await resume())f()};
 $('b-words').onclick=()=>into(()=>bank(true));$('b-bag').onclick=()=>into(()=>Bag.open());$('b-path').onclick=()=>into(()=>level(true));$('b-rank').onclick=e=>ranks(e.currentTarget);
 /* 開場故事：每台裝置第一次進來播放一次，之後可以從首頁或選單重看 */
-/* 世界一個一個解鎖：front = 第一個還沒完全恢復的世界。已經玩過的級數維持開著，不會鎖住老玩家 */
+/* 世界一個一個解鎖：front = 第一個還沒完全恢復的世界。每一級都要等前面的世界走完；以前學過的字、金幣和照片都留著 */
 const front=s=>{for(let i=0;i<6;i++){const w=world(s,4+(i>>1));if(w.i===i&&w.pct<100||w.i<i)return i}return 6};
-const started=(s,l)=>!!s&&((s.ok||[]).some(w=>byWord[w]?.l===l)||!!track(s,l).path?.length||s.tl===l);
 const STORY='word-puzzle-story',story=()=>World.intro(w=>{try{localStorage.setItem(STORY,'1')}catch{}if(w!=null)return toWorld(w)},i=>{
  const l=4+(i>>1),n=known(),s=n?S.g?S:saved(n):null,f=front(s);if(i>5)return[f>5?'Sky Island is not open yet. Come back soon!':'Restore all six worlds to reach Sky Island.',false];
- const w=world(s,l);if(!(i<=f||i<=w.i&&started(s,l)))return[`Restore ${World.names[i%2&&started(s,l)?i-1:f]} first.`,false];
+ const w=world(s,l);if(i>f)return[`Restore ${World.names[f]} first.`,false];
  return[`${l+1}000 words. `+(i<w.i||w.pct>99?'Fully restored!':w.pct?`${w.pct}% restored.`:'Learn a word, and it starts to wake up.'),true]});
 /* 在開場選了一個世界：新玩家直接填名字開始那一級，老玩家接著玩那一級 */
 let chosen=null;const toWorld=async i=>{const l=4+(i>>1);if(!known()){chosen=l;return Community.begin()}
@@ -848,7 +849,7 @@ $('lv').onclick=async e=>{const b=e.target.closest('[data-l]');if(!b||b.disabled
 $('lv-back').onclick=()=>bank(playing);$('b-lv').onclick=()=>level(true);
 function enter(name,lvl,pool,q,named){let s=read(slot(name));
  if(!s&&(s=read(KEY)))try{localStorage.removeItem(KEY)}catch{} /* 舊版沒有名字的進度，交給第一位填名字的人 */
- load(s,name);mineIn();if(blank(S.g)&&!S.g.rare&&S.g.pic===ORDER[S.lv||0]){reshuffle();start(ORDER[S.lv||0],12,'all')}if(q)S.q=q;if(lvl)share(lvl,pool,named);save();if(S.lgo&&Community.on){const me=S,id=S.lgo;delete S.lgo;Letters.load(id).then(l=>{if(me===S&&!S.box&&!l.solved&&!document.querySelector('dialog[open]'))openLetter(l,true)}).catch(()=>{})}tidy();$('gt').textContent=name+'’s Word Puzzle';go('game');rankSoon(0);if(S.g.skip&&!S.g.won){const g=S.g;setTimeout(()=>classEnd(g),600)}wordGift.pay();{const me=S,t=Date.now();Promise.race([Bag.sync(),new Promise(f=>setTimeout(f,5000))]).then(()=>{if(S===me)dayT=setTimeout(daily,Math.max(0,1200-Date.now()+t))})}}
+ load(s,name);mineIn();if(blank(S.g)&&!S.g.rare&&S.g.pic===ORDER[S.lv||0]){reshuffle();start(ORDER[S.lv||0],PC(),'all')}if(q)S.q=q;if(lvl)share(lvl,pool,named);save();if(S.lgo&&Community.on){const me=S,id=S.lgo;delete S.lgo;Letters.load(id).then(l=>{if(me===S&&!S.box&&!l.solved&&!document.querySelector('dialog[open]'))openLetter(l,true)}).catch(()=>{})}tidy();$('gt').textContent=name+'’s Word Puzzle';go('game');rankSoon(0);if(S.g.skip&&!S.g.won){const g=S.g;setTimeout(()=>classEnd(g),600)}wordGift.pay();{const me=S,t=Date.now();Promise.race([Bag.sync(),new Promise(f=>setTimeout(f,5000))]).then(()=>{if(S===me)dayT=setTimeout(daily,Math.max(0,1200-Date.now()+t))})}}
 /* 先用製作者名字找；找不到時，舊的分享碼仍然可以用。l = 第一張，q = 後面幾張 */
 const NONE='We cannot find pictures by this name. Check the spelling with your friend';
 async function byMaker(f,seen,pub){let q=await Community.maker(f,pub)||[],l;const c=f.replace(/[^a-z0-9]/gi,'');q=[...q.filter(x=>!seen.includes(x)),...q.filter(x=>seen.includes(x))];
@@ -883,11 +884,11 @@ $('nf').onsubmit=async e=>{e.preventDefault();const n=$('name').value.trim().rep
  if(view!=='who')return;if(l){$('code').value='';return enter(n,l,true,q,true)}
  $('ne').textContent=NONE+', or clear it to play other maps.';$('code').focus()};
 function load(s,name){
- s=norm(s);if(s){s.wrong=[...new Set(s.wrong||[])];unlock(s)}if(s&&!s.v)s.tl=LV;if(s&&s.tl!==LV&&!(s.tl==='m'&&stay&&s.g))swap(s,LV);
+ s=norm(s);if(s){s.wrong=[...new Set(s.wrong||[])];unlock(s)}if(s&&!s.v)s.tl=LV;if(sealed(s,LV))setLV(4+Math.min(2,front(s)>>1));if(s&&s.tl!==LV&&!(s.tl==='m'&&stay&&s.g))swap(s,LV);
  if(s?.hold){if(s.g?.pic==='x')s.cx=s.g;s.g=s.hold;delete s.hold}
  if(s&&s.g&&DIM[s.g.n]){S={wrong:[],...s,name};S.met??=[...new Set([...(S.used||[]),...S.wrong])];S.ok??=[...new Set([...(S.used||[]),...S.met.filter(w=>!S.wrong.includes(w))])];delete S.photo;delete S.tall;if(!S.v)S.g.pic='p';S.v=2;const odd=!(S.g.pic in MAP);if(odd)S.g.pic='p';if(S.g.open&&!byWord[S.g.open.w])S.g.open=null;
  if(S.g.open&&S.g.open.done!=null){S.g.open=null;S.g.won=S.g.gone.length===S.g.n}
- if(S.m2)S.lv=Math.max(S.lv||0,1);if(odd)S.g.pic='';order();if(odd||early())return start(ORDER[Math.min(S.lv||0,ORDER.length-1)],12,'all');clear();save();sync();draw()}else{S=s?.tr||s?.cq?{wrong:[],...s,name,g:null}:{v:2,g:null,wrong:[],met:[],ok:[],name};S.tl=LV;S.met??=[...new Set([...(S.used||[]),...S.wrong])];S.ok??=[...new Set([...(S.used||[]),...S.met.filter(w=>!S.wrong.includes(w))])];order();start(ORDER[0],12,'all')}}
+ if(S.m2)S.lv=Math.max(S.lv||0,1);if(odd)S.g.pic='';order();if(odd||early())return start(ORDER[Math.min(S.lv||0,ORDER.length-1)],PC(),'all');clear();save();sync();draw()}else{S=s?.tr||s?.cq?{wrong:[],...s,name,g:null}:{v:2,g:null,wrong:[],met:[],ok:[],name};S.tl=LV;S.met??=[...new Set([...(S.used||[]),...S.wrong])];S.ok??=[...new Set([...(S.used||[]),...S.met.filter(w=>!S.wrong.includes(w))])];order();start(ORDER[0],PC(),'all')}}
 const askLeave=lost=>new Promise(ok=>{const d=$('ask');$('a-t').textContent=lost?'You have not finished this picture. If you leave now, your progress on it will be lost.':'You have not finished this map. You can leave it now and come back to it later. Your progress on it is saved.';
  d.returnValue='';$('a-yes').onclick=()=>d.close('yes');$('a-no').onclick=()=>d.close();d.onclose=()=>ok(d.returnValue==='yes');d.showModal()});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({view,name:$('name').value}));
@@ -923,7 +924,7 @@ const wordGift=(()=>{const K='word-puzzle-words',rd=()=>{let x=null;try{x=JSON.p
  const pay=()=>{const x=rd();if(x.due&&S?.g&&Community.name()){const n=x.due;x.due=0;wr(x);earn(n);save()}};return{left:()=>Math.max(0,3-rd().n),take:n=>{const x=rd();if(x.n>=3)return 0;x.n++;x.due+=n;wr(x);pay();return n},made:()=>{const x=rd();if(x.mk===today())return 0;x.mk=today();x.due+=20;wr(x);pay();return 20},canMake:()=>rd().mk!==today(),add:n=>{const x=rd();x.due+=n;wr(x);pay()},pay}})();
 Letters.init({gift:wordGift,go,view:()=>view,playing:()=>!!S?.g,home:()=>S?.g?go('game'):(go('bank'),bank(false)),current:()=>S.box&&!S.g.won?S.g.lid:'',busy:()=>{const n=known()||Community.name(),s=S.g?S:norm(n&&read(slot(n)))||{},g=s.box?s.box.g:s.g;return !!g&&!g.won&&!!(g.gone?.length||g.miss)},start:l=>openLetter(l),
  queue:x=>{if(!S.g){const n=known()||Community.name();stay=false;enter(n)}if(!(S.lq??=[]).some(y=>y.id===x.id))S.lq.push(x);save();if(S.g.won&&!S.box)idle();go('game');$('msg').textContent=`The letter from ${x.name} will be your next map.`}});
-Conquest.init({go,view:()=>view,bar:()=>topBar(view),home:()=>S?.g?go('game'):(go('bank'),bank(false)),mix,shapes,word:w=>byWord[w],deck:l=>Object.keys(byWord).filter(w=>byWord[w].l===l),animal:k=>{const i=Guards.at(k);return i<0?'':`world/${['forest','ocean','sakura','desert','frozen','galaxy'][i]}.webp`}/* 對戰用世界的圖，不用守護者的照片 */,say:voice?say:null,level:()=>LV,setLevel:l=>{if(S?.g&&S.tl!=='m')toTrack(l);else setLV(l)},
+Conquest.init({go,view:()=>view,bar:()=>topBar(view),home:()=>S?.g?go('game'):(go('bank'),bank(false)),mix,shapes,word:w=>byWord[w],deck:l=>Object.keys(byWord).filter(w=>byWord[w].l===l),animal:k=>{const i=Guards.at(k);return i<0?'':`world/${['forest','ocean','sakura','desert','frozen','galaxy'][i]}.webp`}/* 對戰用世界的圖，不用守護者的照片 */,say:voice?say:null,level:()=>LV,setLevel:l=>{const n=known();if(sealed(S?.g?S:n?saved(n):null,l))return;if(S?.g&&S.tl!=='m')toTrack(l);else setLV(l)},
  study:(w,ok)=>{const n=Community.name();if(!n)return;const on=S?.g&&slot(S.name)===slot(n),s=on?S:read(slot(n))||{v:2,cq:1,g:null,wrong:[],met:[],ok:[],name:n};if(!ok)missWord(s,w);if(!(s.met??=[]).includes(w))s.met.push(w);stamp(s,w);if(on){save();stat()}else try{localStorage.setItem(slot(n),JSON.stringify(s))}catch{}}});
 hot?.ready?hot.ready(boot):boot(hot?.data);
 /* 班級驗證的畫面關掉之後才播放開場故事 */
