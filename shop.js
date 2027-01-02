@@ -60,7 +60,7 @@ const Shop = (() => {
     const s = h.state(), t = h.today(), used = s.bx?.d === t ? s.bx.n : 0; if (busy || used >= BOXES || h.coins() < BOX) return; h.spend(BOX); s.bx = { d: t, n: used + 1 };
     const r = Math.random(), any = a => a[Math.floor(Math.random() * a.length)]; let k = r < .6 ? '' : r < .85 ? any(FR.filter(k => !has(k))) : any([...h.clothes(), 'ngold'].filter(k => !has(k))), txt;
     if (r < .6 || !k) { const n = r < .6 ? 3 : 5; s.stk = (s.stk || 0) + n; txt = `You found ${n} free stickers!` } else { s.own = [...new Set([...s.own || [], k])]; txt = `You found: ${h.name(k) || GOODS.find(x => x[0] === k)[1]}! ${EXTRA.includes(k) ? 'Use it below.' : 'It is in the Closet.'}`; h.soon() }
-    h.save(); busy = true; const c = $('bx'); c.className = 'go'; $('bx-r').textContent = ''; h.draw(); const end = () => { busy = false; c.className = 'open'; $('bx-r').textContent = txt; if ($('bagd').open) h.draw() }; h.still() ? end() : setTimeout(end, 1300);
+    h.save(); busy = true; const c = $('bx'); c.className = 'go'; $('bx-r').textContent = ''; h.draw(); const end = () => { busy = false; c.className = 'open'; $('bx-r').textContent = txt; if ($('bagd').open) Prize.show({ img: 'ui/chest1.webp', t: txt }); if ($('bagd').open) h.draw() }; h.still() ? end() : setTimeout(end, 1300);
   }
   /* 置頂：一天內，還沒玩過的人會先抽到 */
   const mine = () => h.mine().filter(m => m.code);
