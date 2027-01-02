@@ -8,12 +8,16 @@ const Cheer = (() => {
   const end = () => { T.forEach(clearTimeout); T = []; box?.remove(); box = null };
   const talking = () => !!au && !au.paused && !au.ended;
   function pick() { if (!bag.length) { bag = SAY.map((_, i) => i).sort(() => Math.random() - .5); if (bag[0] === last) bag.push(bag.shift()) } return last = bag.shift() }
+  // 答錯：一句話加上好笑的喇叭聲（音檔裡已經混好）。n0 Oh no、n1 You're wrong、n2 Six seven、n3 Oops、n4 Not quite、n5 Nope、n6 So close、n7 Almost、n8 Try again、n9 Whoops
+  const NO = 10; let oops = [], was = -1;
+  const voice = f => { if (!h.sound()) return; au ??= new Audio(); au.src = `voice/${f}.mp3`; au.play().catch(() => {}) };
+  function miss() { end(); if (!oops.length) { oops = Array.from({ length: NO }, (_, i) => i).sort(() => Math.random() - .5); if (oops[0] === was) oops.push(oops.shift()) } voice('n' + (was = oops.shift())) }
   // 先載好聲音，第一次答對才不會慢半拍
-  function warm() { if (h.sound()) for (let i = 0; i < SAY.length; i++) fetch(`voice/y${i}.mp3`).catch(() => {}); new Image().src = 'ui/coin-big.webp' }
+  function warm() { if (h.sound()) for (const f of [...SAY.map((_, i) => 'y' + i), ...Array.from({ length: NO }, (_, i) => 'n' + i)]) fetch(`voice/${f}.mp3`).catch(() => {}); new Image().src = 'ui/coin-big.webp' }
   // from、to = 金幣數字（進框之前、之後）
   function coin(from, to) {
     end(); const i = pick(), still = h.still(), goal = document.getElementById('h-coin'), r = goal.getBoundingClientRect(), seen = r.width && r.top >= 0 && r.bottom < innerHeight * .6;
-    if (h.sound()) { au ??= new Audio(); au.src = `voice/y${i}.mp3`; au.play().catch(() => {}) }
+    voice('y' + i);
     box = el('div', 'chr' + (still ? ' chr-still' : '')); box.setAttribute('aria-hidden', 'true');
     const purse = el('div', 'chr-p' + (seen ? '' : ' chr-top'), `<img src="ui/bag0.webp" alt=""><i class="coin"></i><b>${from}</b>`), ray = el('div', 'chr-r'), c = el('div', 'chr-c', '<img src="ui/coin-big.webp" alt=""><em>+' + (to - from) + '</em>'), w = el('p', 'chr-w', SAY[i]);
     if (seen) purse.style.cssText = `left:${r.left}px;top:${r.top}px;min-width:${r.width}px;height:${r.height}px`;
@@ -29,5 +33,5 @@ const Cheer = (() => {
     }, 850), setTimeout(end, 4000));
   }
   addEventListener('resize', end);
-  return { init: x => { h = x }, coin, warm, end, talking, SAY };
+  return { init: x => { h = x }, coin, miss, warm, end, talking, SAY };
 })();
