@@ -1,4 +1,4 @@
-// 特效：答對一塊碎成金粉、完成整張噴彩帶，以及可以開關的鈴聲（預設關閉）
+// 特效：答對一塊碎成金粉、完成整張噴彩帶，以及可以開關的鈴聲和稱讚（預設開啟）
 const Effects = (() => {
   const KEY = 'word-puzzle-sound', GOLD = ['#f4e3bd', '#e6c98a', '#d3a955', '#fff6de'], PARTY = ['#a3182f', '#d3a955', '#f4e3bd', '#fbf7f3', '#d9a5a0', '#6b1a30'];
   const calm = matchMedia('(prefers-reduced-motion:reduce)'), R = (a, b) => a + Math.random() * (b - a), any = a => a[Math.random() * a.length | 0];
@@ -63,7 +63,7 @@ const Effects = (() => {
       for (let i = 0, n = small ? 46 : 70; i < n; i++) { const a = R(0, 6.283), v = power * Math.sqrt(R(.15, 1)); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 120, drag: 1.5, r: R(1.2, 3), c: any(c), a: 0, spin: 0, age: 0, life: R(1.1, 2), wait }) }
     }
   }
-  let ac = null, on = false; try { on = localStorage.getItem(KEY) === '1' } catch {}
+  let ac = null, on = true; try { on = localStorage.getItem(KEY) !== '0' } catch {}
   function notes(list) {
     if (!on) return;
     try {
@@ -104,5 +104,5 @@ const Effects = (() => {
   function laughs(b) { const draw = () => { b.textContent = 'Laughs: ' + (fun ? 'on' : 'off') }; draw(); b.onclick = () => { fun = !fun; try { localStorage.setItem(LAUGH, fun ? '1' : '0') } catch {} draw(); if (!fun) { ac?.close(); ac = null } else laugh() }; return b }
   addEventListener('resize', clear);
   const beep = k => notes(k === 'bad' ? [[196, 0, .25, .1], [147, .1, .35, .1]] : k === 'good' ? [[1319, 0, .25, .08]] : [[523, 0, .12, .07]]);      // 小遊戲的短音
-  return { beep, skin: k => { skin = SKIN[k] ? k : '' }, fly, laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
+  return { on: () => on, beep, skin: k => { skin = SKIN[k] ? k : '' }, fly, laugh, laughs, wake, chuckle, piece(path) { dust(path); ding() }, done(path) { dust(path); party(); fanfare() }, grand() { party(); fireworks(); grand() }, clear, button };
 })();
