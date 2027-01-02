@@ -16,7 +16,8 @@ const Fire = (() => {
     return new Promise(f => {
       const d = el('dialog', 'rh-d'), v = view(), t = el('div', 'rh-t'), a = el('h2', '', end ? 'You saved the Red House!' : 'The Red House is on fire!'), p = el('p', '', end ? `The last ghost of ${name} is gone, and the sun is coming up.` : 'This is the last place. Every right answer makes the fire smaller.'), b = el('button', 'w-go', end ? 'Good morning!' : 'Put out the fire');
       b.type = 'button'; b.onclick = () => d.close(); t.append(a, p, b); d.append(v, t); d.setAttribute('aria-label', a.textContent); set(v, end && calm() ? 1 : 0);
-      d.onclose = () => { d.remove(); busy = false; f() }; document.body.append(d); busy = true; d.showModal(); b.focus({ preventScroll: true });
+      Spook.fire(!end || !calm()); Spook.play(end ? 'hit' : 'boom'); if (!end) setTimeout(() => d.isConnected && Spook.play('wail', .8), 900); else setTimeout(() => { Spook.fire(false); Spook.play('gone'); setTimeout(() => Spook.play('dawn'), 1100) }, calm() ? 0 : 1700);
+      d.onclose = () => { Spook.fire(false); d.remove(); busy = false; f() }; document.body.append(d); busy = true; d.showModal(); b.focus({ preventScroll: true });
       if (end && !calm()) { d.classList.add('ending'); const t0 = performance.now() + 700, go = now => { if (!d.isConnected) return; const q = Math.min(1, Math.max(0, (now - t0) / 3200)); set(v, q); if (q < 1) requestAnimationFrame(go); else d.classList.remove('ending') }; requestAnimationFrame(go) }
     });
   }

@@ -53,7 +53,7 @@ const Campus = (() => {
     { let x = null, y, s, u, mv = 0; v.onpointerdown = e => { mv = 0; if (e.pointerType === 'mouse' && e.button === 0) { x = e.clientX; y = e.clientY; s = v.scrollLeft; u = v.scrollTop } }; v.onpointermove = e => { if (x === null) return; if (!(e.buttons & 1)) { x = null; return } if (Math.hypot(e.clientX - x, e.clientY - y) > 6) mv = 1; v.scrollTo(s - (e.clientX - x), u - (e.clientY - y)) }; addEventListener('pointerup', () => { x = null }, { passive: true }); v.addEventListener('click', e => { if (mv) { mv = 0; e.stopPropagation(); e.preventDefault() } }, true) }
     row.append(whole); if (o.done) { const a = el('button', 'cp-g', `My pictures (${o.done})`); a.type = 'button'; a.onclick = () => gallery(o); row.append(a) }
     c.append(ban, box, row);
-    c.show = keep => { fit(); if (keep && n) v.scrollTo(...keep); else mid(); tip(); new ResizeObserver(() => { fit(); tip() }).observe(v);
+    c.show = keep => { if (!day) Spook.haunt(c); fit(); if (keep && n) v.scrollTo(...keep); else mid(); tip(); new ResizeObserver(() => { fit(); tip() }).observe(v);
       const end = async () => { if (!wait || !c.isConnected || document.querySelector('dialog[open], .esc')) return; if (wait > 1) { await World.escape(); if (document.querySelector('dialog[open]') || get(k).b >= wait) return } party(wait, o, k) };
       const fin = () => { if (was < n) { const f = mist[1]; f.classList.add('off'); setTimeout(() => f.remove(), 2600) } ban.querySelector('.cp-t').innerHTML = tell(day, n); c.classList.toggle('red', red && !day); c.querySelectorAll('polygon.off').forEach(e => e.classList.remove('off')); if (day) { map.classList.add('dawn'); whole.disabled = false; whole.textContent = 'See the whole map' } };
       if (was === n) { if (m.v !== 2) set(k, { b, n: t }); if (wait) setTimeout(end, calm() ? 200 : 900); return }
@@ -68,11 +68,11 @@ const Campus = (() => {
   async function arm(pk, dir) { const a = await Promise.all([0, 1, 2, 3].map(async k => { const m = new Image(); m.alt = ''; m.className = 'cp-h h' + k; m.src = url('hero' + k); m.style.setProperty('--r', dir * (pk.style.getPropertyValue('--f') || 1)); try { await m.decode() } catch { return null } pk.append(m); return m })), ok = a.every(Boolean); pk.pose = k => { pk.classList.toggle('act', ok && k != null); a.forEach((m, j) => m?.classList.toggle('on', ok && j === k)) } }
   async function hunt(map, pk, g, i, red) {
     const [gx, gy] = P[i][4], [x, y] = spot(i), px = map.offsetWidth / W, dx = (x - gx) * px + SIDE(i) * OFF * (+map.style.getPropertyValue('--z') || 1), dy = (y - gy) * px, d = Math.hypot(dx, dy) || 1, hits = red ? i === N - 1 ? 3 : 2 : 1;
-    await arm(pk, dx > 0 ? -1 : 1); await nap(500); pk.pose(0); await nap(500); if (red) { setTimeout(() => pk.pose(2), 260); g.style.setProperty('--x', dx / d * Math.min(60, d * (i === N - 1 ? .12 : .5)) + 'px'); g.style.setProperty('--y', dy / d * Math.min(60, d * (i === N - 1 ? .12 : .5)) + 'px'); g.classList.add('mad'); await nap(950); pk.pose(0); await nap(260) }
+    await arm(pk, dx > 0 ? -1 : 1); await nap(500); pk.pose(0); await nap(500); if (red) { setTimeout(() => pk.pose(2), 260); g.style.setProperty('--x', dx / d * Math.min(60, d * (i === N - 1 ? .12 : .5)) + 'px'); g.style.setProperty('--y', dy / d * Math.min(60, d * (i === N - 1 ? .12 : .5)) + 'px'); g.classList.add('mad'); Spook.play('lunge'); await nap(950); pk.pose(0); await nap(260) }
     for (let h = 1; h <= hits; h++) {
       pk.rig?.react(); await nap(red && h > 1 ? 120 : 260); pk.pose(1); await nap(110); const s = by(at(el('span', 'cp-s', GEM), x, y), SIDE(i)); map.append(s);
       await s.animate([{ transform: 'translate(-50%,-50%) scale(.3) rotate(0)' }, { transform: `translate(calc(-50% - ${dx * .5}px),calc(-50% - ${dy * .5 + 34}px)) scale(1.3) rotate(300deg)`, offset: .5 }, { transform: `translate(calc(-50% - ${dx}px),calc(-50% - ${dy}px)) scale(1) rotate(560deg)` }], { duration: 620, easing: 'ease-in' }).finished; s.remove();
-      burst(map, gx, gy, h === hits ? 26 : 9, h === hits); if (h < hits) { g.classList.remove('hit'); void g.offsetWidth; g.classList.add('hit'); pk.pose(0); await nap(380) }
+      burst(map, gx, gy, h === hits ? 26 : 9, h === hits); Spook.play(h === hits ? 'gone' : 'hit'); if (h < hits) { g.classList.remove('hit'); void g.offsetWidth; g.classList.add('hit'); pk.pose(0); await nap(380) }
     }
     g.classList.remove('hit', 'mad'); g.classList.add('gone'); pk.pose(3); await nap(900); setTimeout(() => g.remove(), 900);
   }
