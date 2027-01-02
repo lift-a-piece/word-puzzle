@@ -1,11 +1,11 @@
 // 背景音樂：預設開啟、小聲，第一次點畫面才開始（手機不允許自動播放）。答題和唸單字時自動變小聲。
-// 和音效分開開關，記在這台裝置。緊張的時候（h.tense()）換成 music/tense.mp3，結束後主音樂從剛才停的地方接著播。
+// 和音效分開開關，記在這台裝置。緊張的時候（h.tense()）換成 music/tense.mp3，開場故事（h.story()）換成夢幻的 music/dream.mp3，結束後主音樂從剛才停的地方接著播。
 const Music = (() => {
-  const KEY = 'word-puzzle-music', EDGE = .1, LOOP = 39.9988, FULL = .3, LOW = .13, TALK = .04;
+  const KEY = 'word-puzzle-music', EDGE = .1, LOOP = { tense: 39.9988, dream: 48 }, FULL = .3, LOW = .13, TALK = .04, UNDER = .1;
   let on = true, h = {}, au = null, ac = null, g = null, level = 0, timer = 0, woke = false;
-  let buf = null, loading = null, src = null, tg = null, tl = 0, pause = 0;      // 緊張音樂：整段解碼後循環，接頭才不會斷
+  const buf = {}, loading = {}; let now = '', src = null, tg = null, tl = 0, pause = 0;      // 緊張音樂：整段解碼後循環，接頭才不會斷
   try { on = localStorage.getItem(KEY) !== '0' } catch {}
-  const aim = () => h.talk?.() || 'speechSynthesis' in self && speechSynthesis.speaking ? TALK : h.quiz?.() ? LOW : FULL;
+  const aim = () => h.talk?.() ? now === 'dream' ? UNDER : TALK : 'speechSynthesis' in self && speechSynthesis.speaking ? TALK : h.quiz?.() ? LOW : FULL;
   const fade = (p, v, s) => { const t = ac.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(v, t, s / 3) };
   // iPhone 不能直接改 <audio> 的音量，所以音量交給 Web Audio
   function set(v, s = .5) { if (v === level) return; level = v; if (g) { fade(g.gain, v, s) } else if (au) au.volume = v }
@@ -22,15 +22,15 @@ const Music = (() => {
     if (au.paused && !src) au.play().catch(() => {});
     set(src ? 0 : aim(), 1.5); clearInterval(timer); timer = setInterval(tick, 300);
   }
-  const load = () => loading ??= fetch('music/tense.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).then(b => ac.decodeAudioData(b)).then(b => { buf = b }).catch(() => { setTimeout(() => { loading = null }, 2e4) });
-  function rush() {
-    src = ac.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = EDGE; src.loopEnd = EDGE + LOOP; tg = ac.createGain(); tg.gain.value = 0; src.connect(tg).connect(ac.destination); src.start(0, EDGE);
-    tl = aim(); fade(tg.gain, tl, .5); set(0, .7); clearTimeout(pause); pause = setTimeout(() => { if (src) au.pause() }, 1200);
+  const load = k => loading[k] ??= fetch(`music/${k}.mp3`).then(r => { if (!r.ok) throw 0; return r.arrayBuffer() }).then(b => ac.decodeAudioData(b)).then(b => { buf[k] = b }).catch(() => { setTimeout(() => { loading[k] = null }, 2e4) });
+  function rush(k) {
+    if (src) ease(); now = k; src = ac.createBufferSource(); src.buffer = buf[k]; src.loop = true; src.loopStart = EDGE; src.loopEnd = EDGE + LOOP[k]; tg = ac.createGain(); tg.gain.value = 0; src.connect(tg).connect(ac.destination); src.start(0, EDGE);
+    tl = aim(); fade(tg.gain, tl, k === 'dream' ? 1.5 : .5); set(0, .7); clearTimeout(pause); pause = setTimeout(() => { if (src) au.pause() }, 1200);
   }
-  function ease(now) { if (!src) return; const s = src, x = tg; src = tg = null; clearTimeout(pause); try { if (now) { s.stop(); x.disconnect() } else { fade(x.gain, 0, 1.2); s.stop(ac.currentTime + 3) } } catch {} }
+  function ease(fast) { now = ''; if (!src) return; const s = src, x = tg; src = tg = null; clearTimeout(pause); try { if (fast) { s.stop(); x.disconnect() } else { fade(x.gain, 0, 1.2); s.stop(ac.currentTime + 3) } } catch {} }
   function tick() {
-    if (!au || !on || document.hidden) return; const hot = !!(ac && ac.state === 'running' && h.tense?.()); if (hot && !buf) load();
-    if (hot && buf) { if (!src) return rush(); const v = aim(); if (v !== tl) fade(tg.gain, tl = v, .5); return }
+    if (!au || !on || document.hidden) return; const k = ac && ac.state === 'running' ? h.story?.() ? 'dream' : h.tense?.() ? 'tense' : '' : ''; if (k && !buf[k]) load(k);
+    if (k && buf[k]) { if (!src || now !== k) return rush(k); const v = aim(); if (v !== tl) fade(tg.gain, tl = v, .5); return }
     if (src) { ease(); au.play().catch(() => {}); return set(aim(), 2) } if (!au.paused) set(aim());
   }
   function stop() { clearInterval(timer); ease(true); level = 0; if (g) { g.gain.cancelScheduledValues(ac.currentTime); g.gain.value = 0 } au?.pause(); ac?.suspend?.().catch(() => {}) }
@@ -43,5 +43,5 @@ const Music = (() => {
     for (const e of ['pointerup', 'keydown']) addEventListener(e, x => { if (x.target.closest?.('.mus')) return; woke = true; if (!au || au.paused && !src || ac && ac.state !== 'running') play() }, true);
     document.addEventListener('visibilitychange', () => document.hidden ? stop() : play()); addEventListener('pagehide', stop);
   }
-  return { audio, init, state: () => ({ on, playing: !!au && !au.paused, level, tense: !!src, tl }) };
+  return { audio, init, state: () => ({ on, playing: !!au && !au.paused, level, tense: now === 'tense', track: now || 'main', tl }) };
 })();
