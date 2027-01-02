@@ -32,8 +32,8 @@ language sql stable security definer set search_path = '' as $$
   where exists (select 1 from private.wallets w where w.user_id = private.name_owner(k) and 'ngold' = any (string_to_array(w.wear, ' ')))
 $$;
 revoke execute on function public.pin_level(text), public.pinned_levels(), public.name_styles(text[]) from public, anon, authenticated;
-grant execute on function public.pin_level(text) to authenticated;
-grant execute on function public.pinned_levels(), public.name_styles(text[]) to anon, authenticated;
+grant execute on function public.pin_level(text), public.name_styles(text[]) to authenticated;
+grant execute on function public.pinned_levels() to anon, authenticated;
 notify pgrst, 'reload schema';
 with want(f, h) as (values ('public.pin_level', 'ca67f5f7383bc81110902d5e18ba867e'), ('public.pinned_levels', 'bc6e7828bf4220f3c3b7057cb9f5540a'), ('public.name_styles', '2f9ea1f882ef51abc301687fe954fa63'))
 select coalesce('PART 4 IS DAMAGED, paste it again: ' || string_agg(w.f, ', '), 'PART 4 OK') as result from want w

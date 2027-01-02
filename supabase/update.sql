@@ -1820,8 +1820,8 @@ language sql stable security definer set search_path = '' as $$
   where exists (select 1 from private.wallets w where w.user_id = private.name_owner(k) and 'ngold' = any (string_to_array(w.wear, ' ')))
 $$;
 revoke execute on function public.pin_level(text), public.pinned_levels(), public.name_styles(text[]) from public, anon, authenticated;
-grant execute on function public.pin_level(text) to authenticated;
-grant execute on function public.pinned_levels(), public.name_styles(text[]) to anon, authenticated;
+grant execute on function public.pin_level(text), public.name_styles(text[]) to authenticated;
+grant execute on function public.pinned_levels() to anon, authenticated;
 
 -- ---------- 手機通知 ----------
 -- 事件（信、讚、留言、公告、每日提醒）先排進 push_queue，每分鐘由 pg_cron 叫醒 Edge Function「push」送出。

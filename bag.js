@@ -48,7 +48,7 @@ const Bag = (() => {
       const b = h.badges(); $('bg-bn').textContent = `${b.length} of 6`; $('bg-b').innerHTML = b.map(x => `<li>${x}</li>`).join(''); $('bg-b0').hidden = b.length > 0;
       $('bg-w').textContent = s.wu && s.wu === h.uid?.() ? 'Your coins and clothes are saved to your account.' : 'Your coins and clothes are saved on this device. Sign in to keep them on every device.';
     } else if (tab === 'lex') closet(s, c); else if (tab === 'shop') Shop.fill();
-    else { h.help(); const why = h.why(), b = $('sk-go'); b.innerHTML = `Skip ${h.cost() > 120 ? 'again' : 'class'} for ${COIN}${h.cost()}`; b.disabled = !!why; $('sk-t').textContent = why; b.onclick = () => { if (h.why()) return draw(); $('bagd').close(); h.skip() } }
+    else { h.help(); const why = h.why(), b = $('sk-go'); b.innerHTML = `Skip ${h.cost() > 120 ? 'again' : 'class'} for ${COIN}${h.cost()}`; const cap = !(s.own || []).includes('cap'); b.disabled = !!why && !cap; $('sk-t').textContent = why; if (cap) b.textContent = 'See the cap'; b.onclick = () => { if (!(h.state().own || []).includes('cap')) { $('bt-lex').click(); trial = mix(fit(trial), true); draw(); $('cl-l').querySelector('[data-k="cap"]').focus(); return } if (h.why()) return draw(); $('bagd').close(); h.skip() } }
   }
   function closet(s, c) {
     if (!rig && window.PikoRig) { const p = h.piko(); p.setAttribute('aria-hidden', 'true'); rig = p.rig; $('cl-x').prepend(p) }
