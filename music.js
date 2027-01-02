@@ -3,7 +3,7 @@
 const Music = (() => {
   const KEY = 'word-puzzle-music', EDGE = .1, LOOP = { tense: 39.9988, dream: 48 }, FULL = .3, LOW = .13, TALK = .04, UNDER = .1;
   let on = true, h = {}, au = null, ac = null, g = null, level = 0, timer = 0, woke = false;
-  const buf = {}, loading = {}; let now = '', src = null, tg = null, tl = 0, pause = 0;      // 緊張音樂：整段解碼後循環，接頭才不會斷
+  const buf = {}, loading = {}; let now = '', src = null, tg = null, tl = 0, pause = 0, at = 0, stuck = 0;      // 緊張音樂：整段解碼後循環，接頭才不會斷
   try { on = localStorage.getItem(KEY) !== '0' } catch {}
   const aim = () => h.talk?.() ? now === 'dream' ? UNDER : TALK : 'speechSynthesis' in self && speechSynthesis.speaking ? TALK : h.quiz?.() ? LOW : FULL;
   const fade = (p, v, s) => { const t = ac.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(v, t, s / 3) };
@@ -18,7 +18,7 @@ const Music = (() => {
     // 手機開靜音時跟著安靜，也不會打斷正在聽的音樂
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient' } catch {}
     if (!au) { build(); au.src = 'music/main.mp3' }
-    if (ac && ac.state !== 'running') ac.resume().catch(() => {});
+    if (ac) ac.resume().catch(() => {});      // 剛停下來時狀態還沒更新，所以一律再叫醒一次
     if (au.paused && !src) au.play().catch(() => {});
     set(src ? 0 : aim(), 1.5); clearInterval(timer); timer = setInterval(tick, 300);
   }
@@ -28,7 +28,14 @@ const Music = (() => {
     tl = aim(); fade(tg.gain, tl, k === 'dream' ? 1.5 : .5); set(0, .7); clearTimeout(pause); pause = setTimeout(() => { if (src) au.pause() }, 1200);
   }
   function ease(fast) { now = ''; if (!src) return; const s = src, x = tg; src = tg = null; clearTimeout(pause); try { if (fast) { s.stop(); x.disconnect() } else { fade(x.gain, 0, 1.2); s.stop(ac.currentTime + 3) } } catch {} }
+  // iPhone 有時說「正在播放」，其實時間沒有前進。連續約 1 秒沒動就算卡住，下次點畫面時整個重新打開
+  function pulse() { if (!ac) return; stuck = ac.currentTime === at ? stuck + 1 : 0; at = ac.currentTime }
+  function wake() {
+    woke = true; if (stuck > 2 && ac) { const o = ac; stop(); au = ac = g = null; stuck = 0; now = ''; o.close?.().catch(() => {}); return play() }
+    if (!au || au.paused && !src || ac && ac.state !== 'running') play();
+  }
   function tick() {
+    pulse();
     if (!au || !on || document.hidden) return; const k = ac && ac.state === 'running' ? h.story?.() ? 'dream' : h.tense?.() ? 'tense' : '' : ''; if (k && !buf[k]) load(k);
     if (k && buf[k]) { if (!src || now !== k) return rush(k); const v = aim(); if (v !== tl) fade(tg.gain, tl = v, .5); return }
     if (src) { ease(); au.play().catch(() => {}); return set(aim(), 2) } if (!au.paused) set(aim());
@@ -40,7 +47,8 @@ const Music = (() => {
   function init(hooks) {
     h = hooks; draw();
     document.querySelectorAll('.mus').forEach(b => { b.onclick = () => { on = !on; woke = true; try { localStorage.setItem(KEY, on ? '1' : '0') } catch {} draw(); on ? play() : stop() } });
-    for (const e of ['pointerup', 'keydown']) addEventListener(e, x => { if (x.target.closest?.('.mus')) return; woke = true; if (!au || au.paused && !src || ac && ac.state !== 'running') play() }, true);
+    // iPhone 只承認 click 和 touchend 可以開始播放，不承認 pointerup
+    for (const e of ['touchend', 'click', 'pointerup', 'keydown']) addEventListener(e, x => { if (!x.target.closest?.('.mus')) wake() }, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => document.hidden ? stop() : play()); addEventListener('pagehide', stop);
   }
   return { audio, init, state: () => ({ on, playing: !!au && !au.paused, level, tense: now === 'tense', track: now || 'main', tl }) };

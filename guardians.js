@@ -35,11 +35,11 @@ const Guards = (() => {
       b.onclick = () => pick(i); li.append(b); return li;
     })); return fr;
   }
-  const count = s => `${update(s).length} of 6 guardians are free. ` + (s.fr.length < 6 ? 'One is sealed in each world. Restore the whole world to free its guardian. After that, you may find a golden portrait of them while you play.' : 'The badge is complete!');
-  /* 守護者的卡片：台詞、重玩畫像 */
+  const count = s => `${update(s).length} of 6 guardians are free. ` + (s.fr.length < 6 ? 'One is sealed in each world. Restore the whole world to free its guardian.' : 'The badge is complete!');
+  /* 守護者的卡片：只看畫像和台詞，不能拿來拼 */
   function card(i, s) {
     const d = $('gc'); d.style.setProperty('--g', L[i].c); $('gc-i').src = url(i, true); $('gc-i').alt = full(i); $('gc-h').textContent = full(i); $('gc-w').textContent = h.names[i]; $('gc-q').textContent = `“${L[i].line}”`;
-    $('gc-p').hidden = !h.can(); $('gc-p').onclick = () => { d.close(); $('gd').open && $('gd').close(); h.play(L[i].k) }; d.showModal(); d.scrollTop = 0;
+    $('gc-p').hidden = true; d.showModal(); d.scrollTop = 0;
   }
   function open(s) { const d = $('gd'), fr = grid($('gd-l'), s, i => card(i, s)); $('gd-t').textContent = count(s); $('gd-s').innerHTML = badge(fr, fr.length === 6); $('gd-e').hidden = fr.length < 6; d.showModal(); d.scrollTop = 0 }
   /* 全螢幕畫面共用：resolve 於關閉時 */
