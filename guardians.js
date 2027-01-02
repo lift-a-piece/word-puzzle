@@ -11,11 +11,10 @@ const Guards = (() => {
   const url = (i, big) => new URL(`guardians/${L[i].k}${big ? '' : '-s'}.webp`, document.baseURI).href, at = k => L.findIndex(g => g.k === k), full = i => 'The ' + L[i].name;
   const calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches || document.documentElement.classList.contains('still');
   let h, asked = false;
-  /* 六角徽章：六片圍著中間一片。on = 亮起的那幾片 */
+  /* 守護者徽章：中間是校徽，六顆寶石圍著它。on = 亮起的那幾顆 */
   function badge(on, mid) {
-    const p = (r, a) => [50 + r * Math.sin(a), 50 - r * Math.cos(a)].map(n => n.toFixed(1)).join(' '), q = Math.PI / 3;
-    const off = '#2c4238', w = L.map((g, i) => { const a = i * q, b = a + q, f = on.includes(i) ? g.c : off; return `<g fill="${f}" stroke="#0a1f18" stroke-width="1.6" stroke-linejoin="round"><path d="M${p(19, a)}L${p(47, a)}L${p(47, b)}L${p(19, b)}Z"/><circle cx="${p(33, b).split(' ')[0]}" cy="${p(33, b).split(' ')[1]}" r="4.6"/></g>` }).join('');
-    return `<svg class="gd-b" viewBox="0 0 100 100" aria-hidden="true">${w}<path d="M${[0, 1, 2, 3, 4, 5].map(i => p(18, i * q)).join('L')}Z" fill="${mid ? '#ffe08a' : off}" stroke="#0a1f18" stroke-width="1.6"/></svg>`;
+    const U = n => new URL(`ui/${n}.webp`, document.baseURI).href, cone = L.map((_, i) => `${on.includes(i) ? '#000' : '#0000'} ${i * 60}deg ${i * 60 + 60}deg`).join(), m = `conic-gradient(from -30deg,${cone})`;
+    return `<i class="gd-b${mid ? ' all' : ''}" aria-hidden="true"><img src="${U('crest-off')}" alt="" width="360" height="360"><img src="${U('crest')}" alt="" width="360" height="360" style="-webkit-mask-image:${m};mask-image:${m}"></i>`;
   }
   const restored = (s, i) => { const w = h.world(s, 4 + (i >> 1)); return w.i > i || w.i === i && w.pct >= 100 };
   /* 更新名單。第一次執行時，已經收集過的直接算救出來，不播放畫面 */
