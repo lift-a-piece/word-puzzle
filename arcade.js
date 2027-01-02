@@ -1,15 +1,15 @@
 // Lex's Arcade：花金幣玩的小遊戲，和英文無關。疊課本（canvas）和趕鬼（按鈕）。
-// 開始時付 10 枚，獎金只看表現、沒有運氣。S.ar = {d 日期, books, ghosts}：今天各領過幾次獎金（一天最多 3 次）
+// 開始時付 10 枚，獎金只看表現、沒有運氣。S.ar = {d 日期, books, ghosts}：今天各領過幾次獎金（每個遊戲一天 1 次；只有最高獎比 10 枚的門票多，讓大家主要靠拼圖賺錢）
 const Arcade = (() => {
   const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e };
-  const COIN = '<i class="coin" aria-hidden="true"></i>', COST = 10, DAY = 3, n$ = n => n + (n === 1 ? ' coin' : ' coins');
+  const COIN = '<i class="coin" aria-hidden="true"></i>', COST = 10, DAY = 1, n$ = n => n + (n === 1 ? ' coin' : ' coins');
   const G = {
-    books: { name: 'Book Tower', how: 'Tap to drop each book. The part that hangs over the edge is cut off. Miss the tower and the game is over!', unit: ['book', 'books'], tier: [[20, 15], [12, 10], [6, 5]] },
-    ghosts: { name: 'Ghost Patrol', how: 'You have 30 seconds. Tap the ghosts in the windows. The ghost king gives 3 points, but do not tap Lex, or you lose 3!', unit: ['point', 'points'], tier: [[35, 15], [25, 10], [15, 5]] },
-    bricks: { name: 'Brick Breaker', how: 'You have 60 seconds and 3 balls. Move the board with your finger to keep the ball in the air. A gold brick gives 3 points!', unit: ['point', 'points'], tier: [[45, 15], [30, 10], [15, 5]] },
+    books: { name: 'Book Tower', how: 'Tap to drop each book. The part that hangs over the edge is cut off. Miss the tower and the game is over!', unit: ['book', 'books'], tier: [[40, 15], [25, 8], [15, 4]] },
+    ghosts: { name: 'Ghost Patrol', how: 'You have 30 seconds. Tap the ghosts in the windows. The ghost king gives 3 points, but do not tap Lex, or you lose 3!', unit: ['point', 'points'], tier: [[45, 15], [35, 8], [25, 4]] },
+    bricks: { name: 'Brick Breaker', how: 'You have 60 seconds and 3 balls. Move the board with your finger to keep the ball in the air. A gold brick gives 3 points!', unit: ['point', 'points'], tier: [[40, 15], [30, 8], [20, 4]] },
   };
   let h = {}, k = '', run = null, no = 0;
-  const used = g => { const a = h.state()?.ar; return a?.d === h.today() ? a[g] || 0 : 0 }, left = g => DAY - used(g), prize = (g, n) => (G[g].tier.find(x => n >= x[0]) || [0, 0])[1], unit = (g, n) => G[g].unit[+(n !== 1)];
+  const used = g => { const a = h.state()?.ar; return a?.d === h.today() ? a[g] || 0 : 0 }, left = g => Math.max(0, DAY - used(g)), prize = (g, n) => (G[g].tier.find(x => n >= x[0]) || [0, 0])[1], unit = (g, n) => G[g].unit[+(n !== 1)];
 
   /* 書包裡的遊戲頁 */
   function fill() {
@@ -18,7 +18,7 @@ const Arcade = (() => {
       const e = el('section', 'bx ar-c'), d = el('div'), b = el('button', 'main'); const pic = el('div', 'ar-p ' + g); pic.setAttribute('aria-hidden', 'true'); pic.innerHTML = g !== 'ghosts' ? '<i></i><i></i><i></i><i></i>' : '<img src="world/ghost2.webp" alt="" loading="lazy">';
       const ul = el('ul'); for (const [n, p] of [...x.tier].reverse()) { const li = el('li'); li.innerHTML = `<span>${n}+ ${x.unit[1]}</span><b>${COIN}${p}</b>`; ul.append(li) }
       b.type = 'button'; b.dataset.g = g; b.innerHTML = `Play for ${COIN}${COST}`; b.disabled = c < COST; b.onclick = () => start(g);
-      const t = el('p', 'ar-n', c < COST ? `You need ${n$(COST - c)} more. Play a map to earn them.` : left(g) ? `You can win coins ${left(g) === 1 ? 'one more time' : left(g) + ' more times'} today.` : 'No more prizes today, but you can still play for the best score.');
+      const t = el('p', 'ar-n', c < COST ? `You need ${n$(COST - c)} more. Play a map to earn them.` : left(g) ? 'You can win coins once a day in this game.' : 'You have won your prize for today, but you can still play for the best score.');
       d.append(el('h3', '', x.name), el('p', '', x.how), ul, b, t); e.append(pic, d); return e;
     }));
   }
@@ -33,7 +33,7 @@ const Arcade = (() => {
     run?.stop(); run = null; const s = h.state(), me = ++no, g = k, p = s && left(g) > 0 ? prize(g, n) : 0;
     if (p) { const a = s.ar?.d === h.today() ? s.ar : { d: h.today() }; a[g] = (a[g] || 0) + 1; s.ar = a; h.earn(p); h.save() }
     $('ar-s').hidden = true; $('ar-e').hidden = false; $('ar-r').textContent = `${n} ${unit(g, n)}`;
-    const next = [...G[g].tier].reverse().find(x => x[0] > n); $('ar-w').innerHTML = p ? `You win ${COIN}${p}` : ''; $('ar-q').textContent = !p && prize(g, n) ? 'You have won all your prizes for today. This one is for the record!' : next ? `Get ${next[0]} ${G[g].unit[1]} to win ${n$(next[1])}.` : 'That is the top prize. Amazing!';
+    const next = [...G[g].tier].reverse().find(x => x[0] > n); $('ar-w').innerHTML = p ? `You win ${COIN}${p}` : ''; $('ar-q').textContent = !p && prize(g, n) ? 'You already won your prize for today. This one is for the record!' : next ? `Get ${next[0]} ${G[g].unit[1]} to win ${n$(next[1])}.` : 'That is the top prize. Amazing!';
     const b = $('ar-go'); b.innerHTML = `Play again for ${COIN}${COST}`; b.disabled = h.coins() < COST; b.onclick = () => start(g); (b.disabled ? $('ar-no') : b).focus({ preventScroll: true });
     const t = $('ar-t'); t.replaceChildren(); $('ar-b').textContent = ''; if (!h.signed()) { $('ar-b').textContent = 'Sign in to join the class top three.'; return }
     h.rpc('arcade_score', { p_game: g, p_n: n }).then(r => { if (me !== no || $('ar-e').hidden) return; $('ar-b').textContent = r.top.length ? 'Best this week' : ''; const l = r.top.map(x => { const li = el('li', x.me ? 'me' : ''), a = el('span', '', x.name || (x.me ? 'You (name hidden)' : 'Anonymous')); li.append(a, el('b', '', x.n)); return [x.name, a, li] }); t.replaceChildren(...l.map(x => x[2])); h.tag(l.map(x => [x[0], x[1]])) }).catch(() => {});
